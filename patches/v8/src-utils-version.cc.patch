@@ -1,8 +1,8 @@
 diff --git a/src/utils/version.cc b/src/utils/version.cc
-index 550db661144947dbc31b5eb62c0da7ea2e6e1139..473a39216e7d37cfc5c730b28f8bf5e49094975d 100644
+index 550db661144947dbc31b5eb62c0da7ea2e6e1139..f2b36f3e3523a034564087d0ca8db6ad398f47d1 100644
 --- a/src/utils/version.cc
 +++ b/src/utils/version.cc
-@@ -27,9 +27,64 @@ bool Version::candidate_ = (V8_IS_CANDIDATE_VERSION != 0);
+@@ -27,9 +27,67 @@ bool Version::candidate_ = (V8_IS_CANDIDATE_VERSION != 0);
  const char* Version::soname_ = SONAME;
  const char* Version::version_string_ = V8_VERSION_STRING;
  
@@ -58,8 +58,11 @@ index 550db661144947dbc31b5eb62c0da7ea2e6e1139..473a39216e7d37cfc5c730b28f8bf5e4
 +// minus zero, which changes optimized code). 40 = the FlyWeb release after
 +// 3.2.1 (softmac seguridad/siguiente-2: the M159 Turboshaft merge a92c222bca,
 +// map loads are only constant-folded for tagged, non-atomic loads of a tagged
-+// representation, which changes optimized code).
-+constexpr int kFlyWebCacheEpoch = 40;
++// representation, which changes optimized code). 41 = the FlyWeb release
++// after 3.2.2 (softmac seguridad/siguiente-3: the M159 Intl merge 1faf157db2,
++// Intl.Locale tags through String::ToStdString, which changes the code of the
++// Intl builtins).
++constexpr int kFlyWebCacheEpoch = 41;
 +
  uint32_t Version::Hash() {
    base::Hasher hasher;
