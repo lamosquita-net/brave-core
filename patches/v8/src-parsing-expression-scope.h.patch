@@ -1,5 +1,5 @@
 diff --git a/src/parsing/expression-scope.h b/src/parsing/expression-scope.h
-index a448a4e50682811ac82956690005ffa7ee98960d..8d93d383afe80c5dc4fdeccfaaf17ae71d66890e 100644
+index a448a4e50682811ac82956690005ffa7ee98960d..3bfe7a62c56324d0a37aa1e76e91069febf8be8a 100644
 --- a/src/parsing/expression-scope.h
 +++ b/src/parsing/expression-scope.h
 @@ -128,12 +128,24 @@ class ExpressionScope {
@@ -219,3 +219,11 @@ index a448a4e50682811ac82956690005ffa7ee98960d..8d93d383afe80c5dc4fdeccfaaf17ae7
  
      if (!has_simple_parameter_list_) result->SetHasNonSimpleParameters();
      VariableKind kind = PARAMETER_VARIABLE;
+@@ -836,6 +887,7 @@ class ArrowHeadParsingScope : public ExpressionParsingScope<Types> {
+   void RecordDeclarationError(const Scanner::Location& loc,
+                               MessageTemplate message) {
+     DCHECK_IMPLIES(!this->has_error(), loc.IsValid());
++    if (declaration_error_location.IsValid()) return;
+     declaration_error_location = loc;
+     declaration_error_message = message;
+   }

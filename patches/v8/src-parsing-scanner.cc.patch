@@ -1,0 +1,13 @@
+diff --git a/src/parsing/scanner.cc b/src/parsing/scanner.cc
+index 374fc4616e1442839d261ba755ff1d3bbb3ba627..6e2f4927d2fc41c0fafda1c7a62310e9e3fcbae7 100644
+--- a/src/parsing/scanner.cc
++++ b/src/parsing/scanner.cc
+@@ -457,7 +457,7 @@ void Scanner::SeekForward(int pos) {
+   int current_pos = source_pos();
+   DCHECK_EQ(next().location.end_pos, current_pos);
+   // Positions inside the lookahead token aren't supported.
+-  DCHECK(pos >= current_pos);
++  CHECK_GE(pos, current_pos);
+   if (pos != current_pos) {
+     source_->Seek(pos);
+     Advance();
