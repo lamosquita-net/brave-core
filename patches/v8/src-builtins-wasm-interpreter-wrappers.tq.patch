@@ -1,0 +1,18 @@
+diff --git a/src/builtins/wasm-interpreter-wrappers.tq b/src/builtins/wasm-interpreter-wrappers.tq
+index 5a1f213f6fafdb5699098ca7efb4339e9892b217..861b254bf662825feb9df4f563e7f7f574d58d54 100644
+--- a/src/builtins/wasm-interpreter-wrappers.tq
++++ b/src/builtins/wasm-interpreter-wrappers.tq
+@@ -69,11 +69,8 @@ macro LocationAllocatorForWasmInterpreterReturns(stack: RawPtr):
+ 
+ 
+ transitioning javascript builtin JSToWasmInterpreterWrapper(
+-    js-implicit context: NativeContext, receiver: JSAny, target: JSFunction,
+-    dispatchHandle: DispatchHandle)(...arguments): JSAny {
+-  // This is a generic builtin that can be installed on functions with different
+-  // parameter counts, so we need to support that.
+-  SetSupportsDynamicParameterCount(target, dispatchHandle);
++    js-implicit context: NativeContext, receiver: JSAny, target: JSFunction)(
++    ...arguments): JSAny {
+   const functionData = target.shared_function_info.wasm_exported_function_data;
+ 
+   const internalFunction = functionData.internal;

@@ -1,0 +1,15 @@
+diff --git a/src/builtins/builtins-utils-gen.h b/src/builtins/builtins-utils-gen.h
+index 5e675fe2f508ca2850c1b7b59a27197732523f86..48ad9b8990ed73caa6d77d70273baeba5a303b9e 100644
+--- a/src/builtins/builtins-utils-gen.h
++++ b/src/builtins/builtins-utils-gen.h
+@@ -52,9 +52,7 @@ class CodeAssemblerState;
+   void Builtins::Generate_##Name(compiler::CodeAssemblerState* state) {     \
+     Name##Assembler assembler(state);                                       \
+     state->SetInitialDebugInformation(#Name, __FILE__, __LINE__);           \
+-    if (Builtins::KindOf(Builtin::k##Name) == Builtins::TFJ) {              \
+-      assembler.PerformStackCheck(assembler.GetJSContextParameter());       \
+-    }                                                                       \
++    assembler.EmitBuiltinProlog(Builtin::k##Name);                          \
+     assembler.Generate##Name##Impl();                                       \
+   }                                                                         \
+   void Name##Assembler::Generate##Name##Impl()

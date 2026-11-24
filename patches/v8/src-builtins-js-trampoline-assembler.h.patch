@@ -1,0 +1,14 @@
+diff --git a/src/builtins/js-trampoline-assembler.h b/src/builtins/js-trampoline-assembler.h
+index f0b342bb9863940559fbbf3aca47c004d91982ed..48b09f277d70f1fa85f4683da89a360440df36eb 100644
+--- a/src/builtins/js-trampoline-assembler.h
++++ b/src/builtins/js-trampoline-assembler.h
+@@ -24,8 +24,7 @@ class JSTrampolineAssembler : public CodeStubAssembler {
+   template <typename Function>
+   void TieringBuiltinImpl(const Function& Impl);
+ 
+-
+-  void CompileLazy(TNode<JSFunction> function, TNode<Context> context);
++  TNode<Uint16T> LoadIncomingParameterCount();
+ };
+ 
+ }  // namespace v8::internal

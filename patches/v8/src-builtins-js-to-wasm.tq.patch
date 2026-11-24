@@ -1,0 +1,45 @@
+diff --git a/src/builtins/js-to-wasm.tq b/src/builtins/js-to-wasm.tq
+index 8d72eccf7f4d1375bc49a1243e1bc4619b1882a1..b713833465d59fd8294b0b75bd9bb5b26a5d93fc 100644
+--- a/src/builtins/js-to-wasm.tq
++++ b/src/builtins/js-to-wasm.tq
+@@ -833,34 +833,22 @@ macro JSToWasmWrapperHelper(
+ }
+ 
+ transitioning javascript builtin JSToWasmWrapper(
+-    js-implicit context: NativeContext, receiver: JSAny, target: JSFunction,
+-    dispatchHandle: DispatchHandle)(...arguments): JSAny {
+-  // This is a generic builtin that can be installed on functions with different
+-  // parameter counts, so we need to support that.
+-  SetSupportsDynamicParameterCount(target, dispatchHandle);
+-
++    js-implicit context: NativeContext, receiver: JSAny, target: JSFunction)(
++    ...arguments): JSAny {
+   return JSToWasmWrapperHelper(
+       context, receiver, target, arguments, Promise::kNoPromise);
+ }
+ 
+ transitioning javascript builtin WasmPromising(
+-    js-implicit context: NativeContext, receiver: JSAny, target: JSFunction,
+-    dispatchHandle: DispatchHandle)(...arguments): JSAny {
+-  // This is a generic builtin that can be installed on functions with different
+-  // parameter counts, so we need to support that.
+-  SetSupportsDynamicParameterCount(target, dispatchHandle);
+-
++    js-implicit context: NativeContext, receiver: JSAny, target: JSFunction)(
++    ...arguments): JSAny {
+   return JSToWasmWrapperHelper(
+       context, receiver, target, arguments, Promise::kPromise);
+ }
+ 
+ transitioning javascript builtin WasmStressSwitch(
+-    js-implicit context: NativeContext, receiver: JSAny, target: JSFunction,
+-    dispatchHandle: DispatchHandle)(...arguments): JSAny {
+-  // This is a generic builtin that can be installed on functions with different
+-  // parameter counts, so we need to support that.
+-  SetSupportsDynamicParameterCount(target, dispatchHandle);
+-
++    js-implicit context: NativeContext, receiver: JSAny, target: JSFunction)(
++    ...arguments): JSAny {
+   return JSToWasmWrapperHelper(
+       context, receiver, target, arguments, Promise::kStressSwitch);
+ }

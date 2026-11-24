@@ -1,0 +1,15 @@
+diff --git a/src/torque/type-oracle.h b/src/torque/type-oracle.h
+index b96f347e1bb1c8289737d129f975468a08a971f6..18eddedb16b5168e048dc3bdecbfdd43e957a938 100644
+--- a/src/torque/type-oracle.h
++++ b/src/torque/type-oracle.h
+@@ -213,10 +213,6 @@ class TypeOracle : public base::ContextualClass<TypeOracle> {
+     return Get().GetBuiltinType(PROTECTEDPTR_TYPE_STRING);
+   }
+ 
+-  static const Type* GetDispatchHandleType() {
+-    return Get().GetBuiltinType(DISPATCH_HANDLE_TYPE_STRING);
+-  }
+-
+   static const Type* GetMapType() {
+     return Get().GetBuiltinType(MAP_TYPE_STRING);
+   }

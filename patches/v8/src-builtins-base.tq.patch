@@ -1,0 +1,14 @@
+diff --git a/src/builtins/base.tq b/src/builtins/base.tq
+index 3bbd3108699b15cdbbb3237fbb6400f905d44aa8..c4ec28960a27a6522f62331102584659bda680dd 100644
+--- a/src/builtins/base.tq
++++ b/src/builtins/base.tq
+@@ -753,9 +753,6 @@ extern macro Comment(constexpr string): void;
+ extern macro DebugBreak(): void;
+ extern macro PrintStringSimple(String): void;
+ 
+-extern macro SetSupportsDynamicParameterCount(
+-    JSFunction, DispatchHandle): void;
+-
+ // ES6 7.1.4 ToInteger ( argument )
+ transitioning macro ToIntegerImpl(
+     implicit context: Context)(input: JSAny): Number {

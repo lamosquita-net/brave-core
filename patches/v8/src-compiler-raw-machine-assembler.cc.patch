@@ -1,0 +1,23 @@
+diff --git a/src/compiler/raw-machine-assembler.cc b/src/compiler/raw-machine-assembler.cc
+index b93a2fdea0ae86887ab13e2359a4f4ee6379ea1a..42c370ad571869a07d0ac3191686b877cd300915 100644
+--- a/src/compiler/raw-machine-assembler.cc
++++ b/src/compiler/raw-machine-assembler.cc
+@@ -841,6 +841,18 @@ void RawMachineAssembler::SetInitialDebugInformation(
+ 
+ bool RawMachineAssembler::InsideBlock() { return current_block_ != nullptr; }
+ 
++bool RawMachineAssembler::IsAtStart() const {
++  if (current_block_ != schedule_->start()) return false;
++  for (Node* node : *current_block_) {
++    if (node->opcode() == IrOpcode::kCall ||
++        node->opcode() == IrOpcode::kAllocate ||
++        node->opcode() == IrOpcode::kAllocateRaw) {
++      return false;
++    }
++  }
++  return true;
++}
++
+ BasicBlock* RawMachineAssembler::CurrentBlock() {
+   DCHECK(current_block_);
+   return current_block_;

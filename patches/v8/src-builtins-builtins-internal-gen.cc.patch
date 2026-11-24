@@ -1,0 +1,14 @@
+diff --git a/src/builtins/builtins-internal-gen.cc b/src/builtins/builtins-internal-gen.cc
+index 74703bcdb5c8c8c6a377db0ae1dce4095e02f7c5..bf4a706842db0262aaaca9107e84f1d278813e50 100644
+--- a/src/builtins/builtins-internal-gen.cc
++++ b/src/builtins/builtins-internal-gen.cc
+@@ -89,8 +89,7 @@ TF_BUILTIN(DebugBreakTrampoline, CodeStubAssembler) {
+ #ifdef V8_JS_LINKAGE_INCLUDES_DISPATCH_HANDLE
+   auto dispatch_handle =
+       UncheckedParameter<JSDispatchHandleT>(Descriptor::kJSDispatchHandle);
+-  TNode<Uint16T> expected_parameter_count =
+-      LoadParameterCountFromJSDispatchTable(dispatch_handle);
++  TNode<Uint16T> expected_parameter_count = DynamicJSParameterCount();
+ #else
+   auto dispatch_handle = InvalidDispatchHandleConstant();
+   TNode<Uint16T> expected_parameter_count = Uint16Constant(0);

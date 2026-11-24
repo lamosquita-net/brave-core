@@ -1,0 +1,27 @@
+diff --git a/src/torque/implementation-visitor.cc b/src/torque/implementation-visitor.cc
+index eec2a04006dbe6f47084910d3507b1a1cce2da5d..be8120ad99cc1274f717a3b482375346ce99e0ed 100644
+--- a/src/torque/implementation-visitor.cc
++++ b/src/torque/implementation-visitor.cc
+@@ -660,22 +660,6 @@ void ImplementationVisitor::Visit(Builtin* builtin) {
+                      << "Descriptor::kJSTarget);\n";
+         csa_ccfile() << "  USE(" << generated_name << ");\n";
+         expected_types = {TypeOracle::GetJSFunctionType()};
+-      } else if (param_name == "dispatchHandle") {
+-        if (V8_JS_LINKAGE_INCLUDES_DISPATCH_HANDLE_BOOL) {
+-          csa_ccfile() << "  TNode<JSDispatchHandleT> " << generated_name
+-                       << " = "
+-                          "UncheckedParameter<JSDispatchHandleT>(Descriptor::"
+-                          "kJSDispatchHandle);\n";
+-        } else {
+-          csa_ccfile() << "  TNode<JSDispatchHandleT> " << generated_name
+-                       << " = "
+-                          "ReinterpretCast<JSDispatchHandleT>("
+-                          "LoadJSFunctionDispatchHandle("
+-                          "UncheckedParameter<JSFunction>("
+-                       << "Descriptor::kJSTarget)));\n";
+-        }
+-        csa_ccfile() << "  USE(" << generated_name << ");\n";
+-        expected_types = {TypeOracle::GetDispatchHandleType()};
+       } else {
+         Error(
+             "Unexpected implicit parameter \"", param_name,
