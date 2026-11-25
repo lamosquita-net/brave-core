@@ -260,8 +260,17 @@ class AccountService : public KeyedService,
     // cadena/cambiar and empezar-de-cero/confirmar sign with other keys
     // (owned by the caller's callback). Without them, a copy of this Mac's
     // chain keys is taken when the call starts.
-    const brave_sync::crypto::account::ChainKeys* proof_keys = nullptr;
-    const brave_sync::crypto::account::ChainKeys* new_chain_keys = nullptr;
+    // Not owned. They may outlive their pointee for a moment without being
+    // used: CallWithNonce() returns early before clearing them, the callback
+    // that owns the keys can be destroyed first, and `owned_keys` is
+    // destroyed before these two. They are only dereferenced in
+    // CallWithNonce() while the keys are alive.
+    raw_ptr<const brave_sync::crypto::account::ChainKeys,
+            DisableDanglingPtrDetection>
+        proof_keys = nullptr;
+    raw_ptr<const brave_sync::crypto::account::ChainKeys,
+            DisableDanglingPtrDetection>
+        new_chain_keys = nullptr;
     std::unique_ptr<brave_sync::crypto::account::ChainKeys> owned_keys;
   };
   void Call(CallSpec spec, AccountCallback callback);
