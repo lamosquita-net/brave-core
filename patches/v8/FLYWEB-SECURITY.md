@@ -1,3 +1,20 @@
+# FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 fix 4faa529e55 (crbug 587455884)
+
+SEGURIDAD-PORTES-33, 25-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0010`). V8 15.6 4faa529e55
+(15.6.75.86, 25-11; bugs 590347928 and 587455884; cherry-pick of main 83e9c391a7; M159 twin 548f85215d). Applied as is to
+15.6.75.66 (`isolate.cc` already had a FlyWeb patch; no conflict). Severity not published.
+
+- Fast C API calls jump from optimized JS to C++ without an ExitFrame, so the unwound caller JS frame has a null `sp()`.
+  With a `BackupIncumbentScope` active, `GetIncumbentContextSlow()` compared `sp()` against the scope address: in
+  release builds it read 0 and could pick the wrong incumbent context. The incumbent realm feeds security decisions
+  (e.g. the source of `postMessage`), so this is a cross-context confusion. Now it compares `fp()`, valid on those
+  frames.
+
+**Cache epoch:** covered by the single 40 -> 41 bump of `siguiente-3` (`brave-core/0001`); no bytecode change.
+
+To check (D8-LINUX): build and run mjsunit and `cctest/test-api/*` (incumbent, `BackupIncumbentScope`, fast API calls);
+`unittests` `*FastApi*`.
+
 # FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 fix 7ef85e6153 (crbug 587040688)
 
 SEGURIDAD-PORTES-33, 25-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0009`). V8 15.6 7ef85e6153
