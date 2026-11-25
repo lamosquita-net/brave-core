@@ -29,6 +29,8 @@ porte a Chromium 156, `FlyWeb/docs/brave-propio.md` §11.8.2 y §12.
     `patches/services-network-network_context.cc.patch`, con `Encryptor::DecryptFlags::temporarily_unavailable`).
   - **Valor `fw1` ilegible con la clave presente** (valor corrupto, o proveedor no registrado): se pierde esa cookie sola
     (se borra su fila con el mecanismo de las no canónicas de la 156), no todo su eTLD+1.
+  - Pruebas de los dos casos en `sqlite_cookie_store_flyweb_unittest.cc` (`brave_unit_tests`,
+    `FlyWebSQLiteCookieStoreTest.*`): `net_unittests` no compila en un árbol de brave.
 
 ## Linux (U3: clave en fichero, Titín 25-11)
 

@@ -5,7 +5,7 @@
 
 # FlyWeb `fw1` key providers for os_crypt_async: the keychain one on Mac
 # (FS.25, FM.51), the file one on Linux (U3), and the tests of FlyWeb's
-# Encryptor rules (Mac and Linux).
+# Encryptor and cookie store rules (Mac and Linux).
 assert(is_mac || is_linux)
 
 if (is_mac) {
@@ -51,13 +51,25 @@ if (is_linux) {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "encryptor_legacy_unittest.cc" ]
+  sources = [
+    "encryptor_legacy_unittest.cc",
+
+    # FlyWeb's undecryptable-row rules of SQLitePersistentCookieStore; here
+    # because net_unittests does not build in a brave tree.
+    "sqlite_cookie_store_flyweb_unittest.cc",
+  ]
   deps = [
     "//base",
     "//base/test:test_support",
     "//components/os_crypt/async/browser",
     "//components/os_crypt/async/browser:key_provider_interface",
     "//components/os_crypt/async/common",
+    "//crypto",
+    "//net",
+    "//net:extras",
+    "//sql",
+    "//sql:test_support",
+    "//testing/gmock",
     "//testing/gtest",
   ]
 
