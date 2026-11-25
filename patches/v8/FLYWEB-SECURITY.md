@@ -1,3 +1,21 @@
+# FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 fix 7ef85e6153 (crbug 587040688)
+
+SEGURIDAD-PORTES-33, 25-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0009`). V8 15.6 7ef85e6153
+(15.6.75.85, 25-11; bugs 588740578 and 587040688; cherry-pick of main b9c28af54c). Applied as is to 15.6.75.66.
+Severity not published.
+
+- When a loop backedge died in the middle of `PrePhiUntaggingPhase`, later uses and deopt frames unwrapped the
+  1-input Phi to its input while earlier uses still pointed at the Phi. `MaglevPhiRepresentationSelector` could then
+  untag (truncate or unbox) that Phi inconsistently with its unwrapped uses: a JIT miscompile, the classic path to
+  type confusion. Single-input Phis now stay tagged.
+- `maglev-phi-representation-selector.cc` is not touched by any other `patches/v8` file. Maglev is on by default
+  in 156, so this is reachable from any page.
+
+**Cache epoch:** covered by the single 40 -> 41 bump of `siguiente-3` (`brave-core/0001`); no bytecode change.
+
+To check (D8-LINUX): mjsunit `turbolev/regress-587040688` (`--turbolev`), `maglev/*` and `turbolev/*`, with and
+without `--maglev`.
+
 # FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 fix d76136bcef (crbug 589433702), ported from the M159 merge
 
 SEGURIDAD-PORTES-33, 25-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0008`). **Not merged to 15.6
