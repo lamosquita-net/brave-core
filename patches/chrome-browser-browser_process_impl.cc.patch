@@ -1,8 +1,16 @@
 diff --git a/chrome/browser/browser_process_impl.cc b/chrome/browser/browser_process_impl.cc
-index bed9453f156ba5b94a8daa5261085045e288098e..9472b6809b36e6dd7d069da649294997171e7b07 100644
+index bed9453f156ba5b94a8daa5261085045e288098e..55abdbc88006833ff8fa79cc76aa24f1bf441172 100644
 --- a/chrome/browser/browser_process_impl.cc
 +++ b/chrome/browser/browser_process_impl.cc
-@@ -1623,6 +1623,9 @@ void BrowserProcessImpl::PreMainMessageLoopRun() {
+@@ -883,6 +883,7 @@ void BrowserProcessImpl::EndSession() {
+       profile->GetPrefs()->CommitPendingWrite(
+           base::OnceClosure(), rundown_counter->GetRundownClosure());
+     }
++    BRAVE_BROWSER_PROCESS_IMPL_END_SESSION_FLUSH_COOKIES
+   }
+ 
+   // Tell the metrics service it was cleanly shutdown.
+@@ -1623,6 +1624,9 @@ void BrowserProcessImpl::PreMainMessageLoopRun() {
    base::CommandLine* cmd_line = base::CommandLine::ForCurrentProcess();
    const auto password_store =
        cmd_line->GetSwitchValueASCII(password_manager::kPasswordStore);
@@ -12,7 +20,7 @@ index bed9453f156ba5b94a8daa5261085045e288098e..9472b6809b36e6dd7d069da649294997
    if (password_store != "basic") {
      if (base::FeatureList::IsEnabled(features::kDbusSecretPortal)) {
        // Use a higher priority than the FreedesktopSecretKeyProvider.
-@@ -1634,15 +1637,28 @@ void BrowserProcessImpl::PreMainMessageLoopRun() {
+@@ -1634,15 +1638,28 @@ void BrowserProcessImpl::PreMainMessageLoopRun() {
                    features::kSecretPortalKeyProviderUseForEncryption)));
      }
    }
@@ -42,7 +50,7 @@ index bed9453f156ba5b94a8daa5261085045e288098e..9472b6809b36e6dd7d069da649294997
    providers.emplace_back(
        /*precedence=*/5u, std::make_unique<os_crypt_async::PosixKeyProvider>());
  #endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_LINUX)
-@@ -1654,6 +1670,7 @@ void BrowserProcessImpl::PreMainMessageLoopRun() {
+@@ -1654,6 +1671,7 @@ void BrowserProcessImpl::PreMainMessageLoopRun() {
          std::make_unique<os_crypt_async::KeychainKeyProvider>()));
    }
  #endif  // BUILDFLAG(IS_MAC)
