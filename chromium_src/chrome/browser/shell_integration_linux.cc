@@ -21,7 +21,8 @@ bool IsAnyBraveBrowserDefaultBrowser() {
   std::string browser;
   // We don't care about the return value here.
   base::GetAppOutput(base::CommandLine(argv), &browser);
-  return browser.find("brave-browser") != std::string::npos;
+  // FlyWeb: flyweb.desktop or flyweb-<channel>.desktop.
+  return browser.find("flyweb") != std::string::npos;
 }
 
 DefaultWebClientState GetDefaultBrowser() {

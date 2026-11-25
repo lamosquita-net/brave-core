@@ -53,6 +53,10 @@ std::string GetChannelSuffixForExtraFlagsEnvVarName() {
 #endif  // BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(IS_LINUX)
+// FlyWeb: the .desktop name gives the window class (WM_CLASS «flyweb» /
+// «Flyweb») and is what xdg-settings is asked about; it must match the
+// package (flyweb.desktop, StartupWMClass=flyweb). Other channels:
+// flyweb-<channel>.desktop.
 std::string GetDesktopName(base::Environment* env) {
   if (auto brave_snap = env->GetVar("BRAVE_SNAP");
       brave_snap && *brave_snap == "1") {
@@ -62,13 +66,13 @@ std::string GetDesktopName(base::Environment* env) {
   version_info::Channel product_channel(chrome::GetChannel());
   switch (product_channel) {
     case version_info::Channel::DEV:
-      return "brave-browser-dev.desktop";
+      return "flyweb-dev.desktop";
     case version_info::Channel::BETA:
-      return "brave-browser-beta.desktop";
+      return "flyweb-beta.desktop";
     case version_info::Channel::CANARY:
-      return "brave-browser-nightly.desktop";
+      return "flyweb-nightly.desktop";
     default:
-      return "brave-browser.desktop";
+      return "flyweb.desktop";
   }
 #else  // defined(OFFICIAL_BUILD)
   // Allow $CHROME_DESKTOP to override the built-in value, so that development
@@ -78,7 +82,7 @@ std::string GetDesktopName(base::Environment* env) {
       !name.empty()) {
     return name;
   }
-  return "brave-browser.desktop";
+  return "flyweb.desktop";
 #endif
 }
 #endif  // BUILDFLAG(IS_LINUX)
