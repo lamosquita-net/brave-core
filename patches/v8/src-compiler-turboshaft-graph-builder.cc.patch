@@ -1,0 +1,13 @@
+diff --git a/src/compiler/turboshaft/graph-builder.cc b/src/compiler/turboshaft/graph-builder.cc
+index 5866bba154e0ffedc919ed69ea46232f27c12b05..30f6308a82110ac555533e9389eb9a1bfaf25051 100644
+--- a/src/compiler/turboshaft/graph-builder.cc
++++ b/src/compiler/turboshaft/graph-builder.cc
+@@ -1036,6 +1036,8 @@ OpIndex GraphBuilder::Process(
+       return __ Convert(Map(node->InputAt(0)),
+                         ConvertOp::Kind::kNumberOrOddball,
+                         ConvertOp::Kind::kSmi);
++    case IrOpcode::kChangeTaggedToTaggedPointer:
++      return __ ConvertToHeapObject(Map(node->InputAt(0)));
+ 
+     case IrOpcode::kCheckedTaggedToTaggedSigned: {
+       DCHECK(dominating_frame_state.valid());

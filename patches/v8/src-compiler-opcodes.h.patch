@@ -1,0 +1,12 @@
+diff --git a/src/compiler/opcodes.h b/src/compiler/opcodes.h
+index d74406bfe7b02fce15675f6bcb4d084130b48b93..2ccf8ff93332bf70a4e2e57ca300293e45f14ea3 100644
+--- a/src/compiler/opcodes.h
++++ b/src/compiler/opcodes.h
+@@ -278,6 +278,7 @@
+   V(ChangeTaggedToUint32)                     \
+   V(ChangeTaggedToFloat64)                    \
+   V(ChangeTaggedToTaggedSigned)               \
++  V(ChangeTaggedToTaggedPointer)              \
+   V(ChangeSmiOrHoleToFloat64)                 \
+   V(ChangeNumberOrHoleToFloat64)              \
+   V(ChangeInt31ToTaggedSigned)                \

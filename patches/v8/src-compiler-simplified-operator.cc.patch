@@ -1,0 +1,12 @@
+diff --git a/src/compiler/simplified-operator.cc b/src/compiler/simplified-operator.cc
+index 47a492b0136328b4653e7196f74af3dd0b80ec6b..c8b9f8f723536050d90e4374579ceb958a51d3c0 100644
+--- a/src/compiler/simplified-operator.cc
++++ b/src/compiler/simplified-operator.cc
+@@ -936,6 +936,7 @@ bool operator==(AssertNotNullParameters const& lhs,
+   V(ChangeTaggedToUint32, Operator::kNoProperties, 1, 0)                     \
+   V(ChangeTaggedToFloat64, Operator::kNoProperties, 1, 0)                    \
+   V(ChangeTaggedToTaggedSigned, Operator::kNoProperties, 1, 0)               \
++  V(ChangeTaggedToTaggedPointer, Operator::kNoProperties, 1, 0)              \
+   V(ChangeSmiOrHoleToFloat64, Operator::kNoProperties, 1, 0)                 \
+   V(ChangeNumberOrHoleToFloat64, Operator::kNoProperties, 1, 0)              \
+   V(ChangeFloat64ToTaggedPointer, Operator::kNoProperties, 1, 0)             \

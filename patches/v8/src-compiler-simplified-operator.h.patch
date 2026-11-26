@@ -1,0 +1,12 @@
+diff --git a/src/compiler/simplified-operator.h b/src/compiler/simplified-operator.h
+index f97271fad95402724d2793ca42bcb8d46c0e32b6..ddf347620bde4c6aabb981fabb80dc96f4c47ea7 100644
+--- a/src/compiler/simplified-operator.h
++++ b/src/compiler/simplified-operator.h
+@@ -1070,6 +1070,7 @@ class V8_EXPORT_PRIVATE SimplifiedOperatorBuilder final
+   const Operator* ChangeTaggedToUint32();
+   const Operator* ChangeTaggedToFloat64();
+   const Operator* ChangeTaggedToTaggedSigned();
++  const Operator* ChangeTaggedToTaggedPointer();
+   const Operator* ChangeSmiOrHoleToFloat64();
+   const Operator* ChangeNumberOrHoleToFloat64();
+   const Operator* ChangeInt31ToTaggedSigned();

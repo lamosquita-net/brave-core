@@ -1,5 +1,5 @@
 diff --git a/src/compiler/simplified-lowering-verifier.cc b/src/compiler/simplified-lowering-verifier.cc
-index 6d41bbb8a324a69f3e08185c2394e5440cc9b32d..5e89b51737d35e19aa5db53e85b1c11e456dde19 100644
+index 6d41bbb8a324a69f3e08185c2394e5440cc9b32d..78d589f3b729a03a98301b4a9772b39885d39740 100644
 --- a/src/compiler/simplified-lowering-verifier.cc
 +++ b/src/compiler/simplified-lowering-verifier.cc
 @@ -280,7 +280,8 @@ void SimplifiedLoweringVerifier::VisitNode(Node* node,
@@ -12,7 +12,15 @@ index 6d41bbb8a324a69f3e08185c2394e5440cc9b32d..5e89b51737d35e19aa5db53e85b1c11e
        Truncation output_trunc =
            JoinTruncation(InputTruncation(node, 0), Truncation::Word64());
        CheckAndSet(node, InputType(node, 0), output_trunc);
-@@ -656,7 +657,6 @@ void SimplifiedLoweringVerifier::VisitNode(Node* node,
+@@ -513,6 +514,7 @@ void SimplifiedLoweringVerifier::VisitNode(Node* node,
+       CASE(ChangeTaggedToUint32)
+       CASE(ChangeTaggedToFloat64)
+       CASE(ChangeTaggedToTaggedSigned)
++      CASE(ChangeTaggedToTaggedPointer)
+       CASE(ChangeSmiOrHoleToFloat64)
+       CASE(ChangeNumberOrHoleToFloat64)
+       CASE(ChangeInt64ToTagged)
+@@ -656,7 +658,6 @@ void SimplifiedLoweringVerifier::VisitNode(Node* node,
        CASE(ChangeFloat64ToUint32)
        CASE(ChangeFloat64ToUint64)
        CASE(Float64SilenceNaN)

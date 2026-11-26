@@ -1,8 +1,16 @@
 diff --git a/src/compiler/turboshaft/operations.h b/src/compiler/turboshaft/operations.h
-index 6e87f793f6a09003160c73a2c405a6199e39f277..c39f612643704726df238f0318d5a755a2b6f6ed 100644
+index 6e87f793f6a09003160c73a2c405a6199e39f277..1d03adbd3f5c429f52f70561dabd0ada38b9d7e8 100644
 --- a/src/compiler/turboshaft/operations.h
 +++ b/src/compiler/turboshaft/operations.h
-@@ -7814,7 +7814,8 @@ struct RttCanonOp : FixedArityOperationT<1, RttCanonOp> {
+@@ -5341,6 +5341,7 @@ struct ObjectIsNumericValueOp
+ struct ConvertOp : FixedArityOperationT<1, ConvertOp> {
+   enum class Kind : uint8_t {
+     kObject,
++    kHeapObject,
+     kBoolean,
+     kNumber,
+     kNumberOrOddball,
+@@ -7814,7 +7815,8 @@ struct RttCanonOp : FixedArityOperationT<1, RttCanonOp> {
  struct WasmTypeCheckOp : OperationT<WasmTypeCheckOp> {
    WasmTypeCheckConfig config;
  
@@ -12,3 +20,14 @@ index 6e87f793f6a09003160c73a2c405a6199e39f277..c39f612643704726df238f0318d5a755
  
    WasmTypeCheckOp(V<Object> object, OptionalV<Map> rtt,
                    WasmTypeCheckConfig config)
+@@ -11376,8 +11378,8 @@ TURBOSHAFT_THROWING_OPERATIONS_LIST(THROWING_OP_LOOKS_VALID)
+ // instance, a SmiConstant is always a Smi, and a HeapObject constant is never a
+ // Smi.
+ enum class IsSmiDecision : uint8_t { kUnknown, kTrue, kFalse };
+-IsSmiDecision DecideObjectIsSmi(const Graph& graph, V<Object> idx,
+-                                int depth = 0);
++V8_EXPORT_PRIVATE IsSmiDecision DecideObjectIsSmi(const Graph& graph,
++                                                  V<Object> idx, int depth = 0);
+ 
+ }  // namespace v8::internal::compiler::turboshaft
+ 

@@ -1,0 +1,15 @@
+diff --git a/src/compiler/turboshaft/assembler.h b/src/compiler/turboshaft/assembler.h
+index 6ab086ea3768306acffd95c8bf582ea6cc1474f4..8d247fdddeae157e1ef180da918841359c364640 100644
+--- a/src/compiler/turboshaft/assembler.h
++++ b/src/compiler/turboshaft/assembler.h
+@@ -2222,6 +2222,10 @@ class AssemblerOpInterface : public Next {
+     return V<Boolean>::Cast(
+         Convert(input, ConvertOp::Kind::kObject, ConvertOp::Kind::kBoolean));
+   }
++  V<HeapObject> ConvertToHeapObject(V<Object> input) {
++    return V<HeapObject>::Cast(
++        Convert(input, ConvertOp::Kind::kObject, ConvertOp::Kind::kHeapObject));
++  }
+   V<String> ConvertNumberToString(V<Number> input) {
+     return V<String>::Cast(
+         Convert(input, ConvertOp::Kind::kNumber, ConvertOp::Kind::kString));

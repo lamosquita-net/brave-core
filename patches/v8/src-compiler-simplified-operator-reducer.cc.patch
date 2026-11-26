@@ -1,0 +1,30 @@
+diff --git a/src/compiler/simplified-operator-reducer.cc b/src/compiler/simplified-operator-reducer.cc
+index 1714eb3de8cde69acabac294b17bc756ab4726fd..de1e01fba6945d0a5f107142765cd24be5906384 100644
+--- a/src/compiler/simplified-operator-reducer.cc
++++ b/src/compiler/simplified-operator-reducer.cc
+@@ -31,7 +31,11 @@ Decision DecideObjectIsSmi(Node* const input) {
+   }
+   if (m.IsAllocate()) return Decision::kFalse;
+   if (m.IsChangeBitToTagged()) return Decision::kFalse;
++  if (m.IsChangeFloat64OrUndefinedToTagged()) return Decision::kFalse;
++  if (m.IsChangeFloat64ToTaggedPointer()) return Decision::kFalse;
++  if (m.IsChangeTaggedToTaggedPointer()) return Decision::kFalse;
+   if (m.IsChangeInt31ToTaggedSigned()) return Decision::kTrue;
++  if (m.IsChangeTaggedToTaggedSigned()) return Decision::kTrue;
+   if (m.IsHeapConstant()) return Decision::kFalse;
+   return Decision::kUnknown;
+ }
+@@ -237,6 +241,13 @@ Reduction SimplifiedOperatorReducer::Reduce(Node* node) {
+       }
+       break;
+     }
++    case IrOpcode::kChangeTaggedToTaggedPointer: {
++      Node* const input = node->InputAt(0);
++      if (DecideObjectIsSmi(input) == Decision::kFalse) {
++        return Replace(input);
++      }
++      break;
++    }
+     case IrOpcode::kCheckedTaggedToTaggedPointer: {
+       Node* const input = node->InputAt(0);
+       switch (DecideObjectIsSmi(input)) {
