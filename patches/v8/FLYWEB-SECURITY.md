@@ -1,3 +1,16 @@
+# FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 15.6 merge f869a0911b (crbug 587035145)
+
+SEGURIDAD-PORTES-33, 27-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0016`). V8 15.6 f869a0911b
+(15.6.75.91, 27-11 13:06 UTC), the M156 merge of the fix that `brave-core/0014` ported from M159 (4f37951e9a). Its
+`runtime-scopes.cc` change and the new inspector test are exactly those of `0014` (checked with `git apply -R`).
+
+- The M156 merge also changes the inspector test harness, `test/inspector/isolate-data.cc`: a module is now
+  registered before it is instantiated and stays registered if its evaluation throws; it is removed only if
+  instantiation fails. Before, it was registered only after a successful evaluation. Upstream put it in the 15.6
+  merge with the new test `debugger/evaluate-on-call-frame-module-tdz`. Test-only: it is not built into FlyWeb.
+
+To check (D8-LINUX): inspector `debugger/evaluate-on-call-frame-module-tdz` and `debugger/*`.
+
 # FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 fix 381fb31a06 (crbug 587212489)
 
 SEGURIDAD-PORTES-33, 27-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0015`). V8 15.9 381fb31a06
@@ -22,7 +35,8 @@ To check (D8-LINUX): build and run mjsunit `sandbox/regress-587212489` (`--sandb
 # FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 fix 4f37951e9a (crbug 587035145)
 
 SEGURIDAD-PORTES-33, 27-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0014`). V8 15.9 4f37951e9a
-(M159, 15.9.128.45, 27-11; bugs 590972031 and 587035145; cherry-pick of main a5a56b7673). No 15.6 merge yet.
+(M159, 15.9.128.45, 27-11; bugs 590972031 and 587035145; cherry-pick of main a5a56b7673). 15.6 merge f869a0911b
+(15.6.75.91, 27-11): same source change; its test-harness change is added by `brave-core/0016`.
 Adapted to 15.6.75.66: the M159 hunks did not apply because the surrounding code moved (and 15.6 passes `name` to
 `kConstAssign`); the added and removed lines are the same as upstream's. Severity not published.
 
