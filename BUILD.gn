@@ -14,6 +14,18 @@ import("//tools/grit/repack.gni")
 import("//tools/v8_context_snapshot/v8_context_snapshot.gni")
 import("//ui/base/ui_features.gni")
 
+# FlyWeb: a published build (flyweb_build_number > 0) must carry the product
+# version 156.1.99.N with the same N (updateChromeVersion.js writes it into
+# chrome/VERSION when FLYWEB_BUILD_NUMBER is set). Without it, Linux shows no
+# "restart to update" notice after an update.
+if (flyweb_build_number > 0) {
+  assert(
+      chrome_version_build == "99" &&
+          chrome_version_patch == "$flyweb_build_number",
+      "chrome/VERSION is $chrome_version_full; run apply_patches with " +
+          "FLYWEB_BUILD_NUMBER=$flyweb_build_number")
+}
+
 if (enable_library_cdms) {
   import("//media/cdm/library_cdm/cdm_paths.gni")
 }

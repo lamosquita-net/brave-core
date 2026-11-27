@@ -9,8 +9,28 @@ const fs = require('fs')
 const path = require('path')
 const Log = require('./logging')
 
+// FlyWeb: in a published build (FLYWEB_BUILD_NUMBER set, as flyweb-release.sh
+// and build.sh do), the product version is 156.1.99.N, with N the FlyWeb build
+// number (the same N as CFBundleVersion 198.63.N). It has to grow with every
+// release: on Linux the upgrade detector compares the installed binary's
+// --product-version with the running one, and with Brave's 1.98.63 it never
+// changed (156.1.98.63), so no "restart to update" notice was shown. BUILD=99
+// keeps it above every 156.1.98.x already installed. Nothing declared to
+// websites comes from here (UA and client hints use the engine level and
+// flyweb_engine_full_version). Without the variable (development builds),
+// Brave's version as before.
+function flywebVersionParts(braveVersionParts) {
+  const n = process.env.FLYWEB_BUILD_NUMBER
+  if (n === undefined || n === '') {
+    return braveVersionParts
+  }
+  assert(/^[0-9]{1,5}$/.test(n) && Number(n) > 0 && Number(n) <= 65535,
+    `FLYWEB_BUILD_NUMBER must be 1..65535, got "${n}"`)
+  return [braveVersionParts[0], '99', String(Number(n))]
+}
+
 function updateChromeVersion() {
-  const braveVersionParts = config.braveVersion.split('.')
+  const braveVersionParts = flywebVersionParts(config.braveVersion.split('.'))
   assert(braveVersionParts.length == 3)
 
   const versionFilePath = path.join(config.srcDir, 'chrome', 'VERSION')
@@ -57,3 +77,4 @@ function updateChromeVersion() {
 }
 
 module.exports = updateChromeVersion
+module.exports.flywebVersionParts = flywebVersionParts

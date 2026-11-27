@@ -13,12 +13,15 @@ const checkVersionsMatch = () => {
   const re = /MAJOR=(\d+)\s+MINOR=(\d+)\s+BUILD=(\d+)\s+PATCH=(\d+)/
   const found = versionData.match(re)
   const braveVersionFromChromeFile = `${found[2]}.${found[3]}.${found[4]}`
-  if (braveVersionFromChromeFile !== config.braveVersion) {
+  // FlyWeb: a published build writes 1.99.N (updateChromeVersion.js).
+  const expectedVersion = require('./updateChromeVersion')
+    .flywebVersionParts(config.braveVersion.split('.')).join('.')
+  if (braveVersionFromChromeFile !== expectedVersion) {
     // Only a warning. The CI environment will choose to proceed or not within its own script.
     Log.warn(
       `Version files do not match!\n` +
       `src/chrome/VERSION: ${braveVersionFromChromeFile}\n` +
-      `brave-core configured version: ${config.braveVersion}\n` +
+      `brave-core configured version: ${expectedVersion}\n` +
       `Did you forget to sync?`)
   }
 }
