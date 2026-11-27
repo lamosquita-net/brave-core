@@ -270,7 +270,7 @@ RegisterPolymerTemplateModifications({
     // Add Sync item
     const syncEl = createMenuElement(
       loadTimeData.getString('braveSync'),
-      '/braveSync',
+      '/flysync',
       'product-sync',
       'braveSync',
     )

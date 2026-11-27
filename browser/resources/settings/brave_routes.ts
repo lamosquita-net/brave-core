@@ -48,8 +48,17 @@ export default function addBraveRoutes(r: Partial<SettingsRoutes>) {
   }
   r.EXTENSIONS = r.BASIC.createSection('/extensions', 'extensions')
   if (pageVisibility.braveSync) {
-    r.BRAVE_SYNC = r.BASIC.createSection('/braveSync', 'braveSync')
-    r.BRAVE_SYNC_SETUP = r.BRAVE_SYNC.createChild('/braveSync/setup')
+    // FlyWeb: FlySync lives at /flysync. Bookmarks, history and old links to
+    // /braveSync[/setup] are rewritten here, before the Router reads the URL
+    // (createRoutes() runs before new Router()).
+    r.BRAVE_SYNC = r.BASIC.createSection('/flysync', 'braveSync')
+    r.BRAVE_SYNC_SETUP = r.BRAVE_SYNC.createChild('/flysync/setup')
+    const legacy = window.location.pathname.match(/^\/braveSync(\/setup)?\/?$/)
+    if (legacy) {
+      window.history.replaceState(window.history.state, '',
+          '/flysync' + (legacy[1] || '') + window.location.search +
+              window.location.hash)
+    }
   }
   if (pageVisibility.braveWeb3) {
     r.BRAVE_WEB3 = r.BASIC.createSection('/web3', 'web3')

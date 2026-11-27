@@ -181,7 +181,7 @@ IN_PROC_BROWSER_TEST_F(BraveContentBrowserClientTest, RewriteChromeSync) {
         contents->GetController().GetLastCommittedEntry()->GetVirtualURL(),
         GURL("chrome://sync"));
     EXPECT_EQ(contents->GetController().GetLastCommittedEntry()->GetURL(),
-              GURL("chrome://settings/braveSync"));
+              GURL("chrome://settings/flysync"));
   }
 }
 
@@ -198,7 +198,7 @@ IN_PROC_BROWSER_TEST_F(BraveContentBrowserClientTest,
       "chrome://settings/system",
       "chrome://settings/system/shortcuts",
       "chrome://settings/appearance",
-      "chrome://settings/braveSync",
+      "chrome://settings/flysync",
   };
   content::WebContents* contents =
       browser()->tab_strip_model()->GetActiveWebContents();

@@ -20,8 +20,10 @@ inline constexpr char kBraveNewTabJS[] = "brave_new_tab.js";
 inline constexpr char kBraveUIAdblockURL[] = "chrome://adblock/";
 inline constexpr char kBraveUIWebcompatReporterURL[] = "chrome://webcompat/";
 inline constexpr char kExtensionSettingsURL[] = "flyweb://settings/extensions";
-inline constexpr char kBraveSyncPath[] = "braveSync";
-inline constexpr char kBraveSyncSetupPath[] = "braveSync/setup";
+// FlyWeb: FlySync, our sync (account + chain), at flyweb://settings/flysync.
+// The old braveSync paths are redirected in brave_routes.ts.
+inline constexpr char kBraveSyncPath[] = "flysync";
+inline constexpr char kBraveSyncSetupPath[] = "flysync/setup";
 inline constexpr char kShieldsPanelURL[] = "chrome://brave-shields.top-chrome";
 inline constexpr char kShieldsPanelHost[] = "brave-shields.top-chrome";
 inline constexpr char kFederatedInternalsURL[] = "flyweb://federated-internals";
