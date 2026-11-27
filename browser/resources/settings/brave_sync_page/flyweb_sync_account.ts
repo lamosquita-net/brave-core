@@ -392,9 +392,17 @@ export class SettingsFlyWebSyncAccountElement
         return this.i18n('flywebAccountWarningMacAdded', name)
       case 'contrasena-acertada':
         return this.i18n('flywebAccountWarningPasswordGuessed')
-      case 'contrasena-fallos':
-        return this.i18n(
-            'flywebAccountWarningPasswordFailures', String(w.count))
+      case 'contrasena-fallos': {
+        // The name when the server knows the device (it came with a token);
+        // the model, as the computer gave it, always when there is one.
+        const device = w.mac && w.model && w.mac !== w.model ?
+            `${w.mac}, ${w.model}` :
+            (w.model || w.mac)
+        return device ?
+            this.i18n('flywebAccountWarningPasswordFailuresFrom',
+                      String(w.count), device) :
+            this.i18n('flywebAccountWarningPasswordFailures', String(w.count))
+      }
       case 'contrasena-cambiada':
         return this.i18n('flywebAccountWarningPasswordChanged')
       case 'email-cambiado':

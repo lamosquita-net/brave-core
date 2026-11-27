@@ -178,6 +178,8 @@ class AccountService : public KeyedService,
   // New seed (data.recoveryWords), every other Mac has to log in again.
   void ChainChange(std::string password, AccountCallback callback);
   void ListDevices(AccountCallback callback);
+  // After a listing: sends this computer's model if the server has another.
+  void UpdateModelIfChanged();
   void RemoveDevice(const std::string& device_id, AccountCallback callback);
   void RenameDevice(const std::string& device_id,
                     const std::string& name,
@@ -362,6 +364,8 @@ class AccountService : public KeyedService,
   base::TimeDelta poll_backoff_;
   bool polling_ = false;
   bool registering_ = false;
+  // aparatos/modelo already sent in this run (right or wrong, only once).
+  bool model_update_sent_ = false;
   // After joining an account, the first successful poll reads the account's
   // history without warnings: events up to `baseline_until_` (the joining
   // plus kBaselineMargin). Kept in a pref until that poll succeeds, so a

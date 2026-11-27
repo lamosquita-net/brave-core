@@ -325,8 +325,11 @@ Or change later at <ph name="SETTINGS_EXTENIONS_LINK">$2<ex>flyweb://settings/ex
       <message name="IDS_FLYWEB_SYNC_ACCOUNT_WARNING_PASSWORD_GUESSED" desc="Account warning: the password was typed right on a new computer">
         Someone typed your account password correctly on a new computer. If it wasn't you, change it now.
       </message>
-      <message name="IDS_FLYWEB_SYNC_ACCOUNT_WARNING_PASSWORD_FAILURES" desc="Account warning: failed password attempts">
-        <ph name="COUNT">$1<ex>3</ex></ph> failed password attempts on your sync account.
+      <message name="IDS_FLYWEB_SYNC_ACCOUNT_WARNING_PASSWORD_FAILURES" desc="Account warning: failed password attempts, from a computer that did not say which it is">
+        <ph name="COUNT">$1<ex>3</ex></ph> failed password attempts on your sync account, from an unknown computer.
+      </message>
+      <message name="IDS_FLYWEB_SYNC_ACCOUNT_WARNING_PASSWORD_FAILURES_FROM" desc="Account warning: failed password attempts, with the model (or name) the computer gave; not verified">
+        <ph name="COUNT">$1<ex>3</ex></ph> failed password attempts on your sync account, from a computer that identified itself as "<ph name="DEVICE">$2<ex>MacPro7,1</ex></ph>".
       </message>
       <message name="IDS_FLYWEB_SYNC_ACCOUNT_WARNING_PASSWORD_CHANGED" desc="Account warning: password changed">
         The password of your sync account was changed.

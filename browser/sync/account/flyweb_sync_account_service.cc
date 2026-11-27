@@ -1515,6 +1515,9 @@ void AccountService::ResendCode(AccountCallback callback) {
       spec.route = "entrar/empezar";
       spec.body.Set("email", flow_->email);
       spec.body.Set("kl", B64(flow_->keys->login_key.bytes()));
+      // Only for the failed-attempt warning: the server shows it as this
+      // computer gave it, without taking it as verified.
+      spec.body.Set("modelo", DeviceModel());
       break;
     case Flow::Kind::kPasswordChange:
       spec.route = "contrasena/codigo";
@@ -1741,6 +1744,7 @@ void AccountService::LoginStart(const std::string& email,
             spec.route = "entrar/empezar";
             spec.body.Set("email", email);
             spec.body.Set("kl", B64(self->flow_->keys->login_key.bytes()));
+            spec.body.Set("modelo", DeviceModel());
             self->Call(
                 std::move(spec),
                 base::BindOnce(
@@ -2409,12 +2413,46 @@ void AccountService::ListDevices(AccountCallback callback) {
              if (self && r.ok) {
                if (const base::ListValue* list = r.data.FindList("aparatos")) {
                  self->devices_ = list->Clone();
+                 self->UpdateModelIfChanged();
                }
                self->NotifyStatus();
              }
              std::move(callback).Run(std::move(r));
            },
            weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+}
+
+// The server keeps the model this computer sent when it joined (3.2.2-50 on
+// Linux sent «Mac»). If the list says another one, send DeviceModel() once per
+// run; a server without aparatos/modelo answers 404 and nothing else happens.
+void AccountService::UpdateModelIfChanged() {
+  if (model_update_sent_ || token_.empty()) {
+    return;
+  }
+  const std::string model = DeviceModel();
+  for (const base::Value& v : devices_) {
+    if (!v.is_dict() || !v.GetDict().FindBool("este").value_or(false)) {
+      continue;
+    }
+    if (GetStr(v.GetDict(), "modelo") == model) {
+      return;
+    }
+    model_update_sent_ = true;
+    CallSpec spec;
+    spec.route = "aparatos/modelo";
+    spec.op = "aparatos-modelo";
+    spec.auth = Auth::kToken;
+    spec.body.Set("modelo", model);
+    Call(std::move(spec),
+         base::BindOnce(
+             [](base::WeakPtr<AccountService> self, AccountResult r) {
+               if (self && r.ok) {
+                 self->ListDevices(base::DoNothing());
+               }
+             },
+             weak_ptr_factory_.GetWeakPtr()));
+    return;
+  }
 }
 
 void AccountService::RemoveDevice(const std::string& device_id,
