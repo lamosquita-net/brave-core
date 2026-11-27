@@ -1,5 +1,5 @@
 diff --git a/src/maglev/maglev-graph-builder.cc b/src/maglev/maglev-graph-builder.cc
-index 69fe4b26b5ef19e168e9dbde6525739d5623d34d..ad34e3586ce2f158572b6eb8f259c185a5c342f9 100644
+index 69fe4b26b5ef19e168e9dbde6525739d5623d34d..6e40f0c95faab00d1b6d85aed7a16c39f1a8da7d 100644
 --- a/src/maglev/maglev-graph-builder.cc
 +++ b/src/maglev/maglev-graph-builder.cc
 @@ -1807,9 +1807,13 @@ bool IsConsString(ValueNode* string) {
@@ -65,7 +65,17 @@ index 69fe4b26b5ef19e168e9dbde6525739d5623d34d..ad34e3586ce2f158572b6eb8f259c185
  
    // If the right hand side is a ConsString, then we can create a ConsString.
    // This doesn't work with the left hand side, since the right hand side of a
-@@ -15800,9 +15807,16 @@ ReduceResult MaglevGraphBuilder::VisitSwitchOnGeneratorState() {
+@@ -15555,6 +15562,9 @@ ReduceResult MaglevGraphBuilder::VisitForInNext() {
+       GET_VALUE_OR_ABORT(
+           key, BuildLoadFixedArrayElement(cache_array, index,
+                                           LoadType::kInternalizedString));
++      // Keep the enumerator map alive so that a GC before the load cannot
++      // right-trim the shared enum cache if the map check above is eliminated.
++      RETURN_IF_ABORT(AddNewNode<Retain>({cache_type}));
+       SetAccumulator(key);
+ 
+       current_for_in_state.receiver = receiver;
+@@ -15800,9 +15810,16 @@ ReduceResult MaglevGraphBuilder::VisitSwitchOnGeneratorState() {
        generator, new_state, offsetof(JSGeneratorObject, continuation_),
        StoreTaggedMode::kDefault));
  

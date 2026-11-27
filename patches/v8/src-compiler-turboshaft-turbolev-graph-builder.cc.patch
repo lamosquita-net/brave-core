@@ -1,0 +1,17 @@
+diff --git a/src/compiler/turboshaft/turbolev-graph-builder.cc b/src/compiler/turboshaft/turbolev-graph-builder.cc
+index a6e00c86105e3f2419d2228740e0cbb1fe298095..ce70e2d7d038d7d7cf662f125d1cff5d14690e6c 100644
+--- a/src/compiler/turboshaft/turbolev-graph-builder.cc
++++ b/src/compiler/turboshaft/turbolev-graph-builder.cc
+@@ -5770,6 +5770,12 @@ class GraphBuildingNodeProcessor {
+     return maglev::ProcessResult::kContinue;
+   }
+ 
++  maglev::ProcessResult Process(maglev::Retain* node,
++                                const maglev::ProcessingState&) {
++    __ Retain(Map(node->ValueInput()));
++    return maglev::ProcessResult::kContinue;
++  }
++
+   maglev::ProcessResult Process(maglev::TurbofanStaticAssert* node,
+                                 const maglev::ProcessingState&) {
+     V<Word32> condition = __ TaggedEqual(

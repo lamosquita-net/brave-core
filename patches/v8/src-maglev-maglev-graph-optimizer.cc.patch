@@ -1,0 +1,16 @@
+diff --git a/src/maglev/maglev-graph-optimizer.cc b/src/maglev/maglev-graph-optimizer.cc
+index 259732b5a518c64021353e22cea8af83d96e677b..5a53fb89ec0ceb2f78b253616d5b4bdc373b89f6 100644
+--- a/src/maglev/maglev-graph-optimizer.cc
++++ b/src/maglev/maglev-graph-optimizer.cc
+@@ -1284,6 +1284,11 @@ ProcessResult MaglevGraphOptimizer::VisitAssumeType(AssumeType*,
+   return ProcessResult::kContinue;
+ }
+ 
++ProcessResult MaglevGraphOptimizer::VisitRetain(Retain*,
++                                                const ProcessingState&) {
++  return ProcessResult::kContinue;
++}
++
+ ProcessResult MaglevGraphOptimizer::VisitTurbofanStaticAssert(
+     TurbofanStaticAssert*, const ProcessingState&) {
+   return ProcessResult::kContinue;

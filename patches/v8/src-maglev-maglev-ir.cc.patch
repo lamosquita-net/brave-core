@@ -1,0 +1,24 @@
+diff --git a/src/maglev/maglev-ir.cc b/src/maglev/maglev-ir.cc
+index 499f75cb9a360eab84f70e6f75a9e748854f997f..b80e8d4f8fe3b5f82b2dbe1bd0dc89cabb3718b2 100644
+--- a/src/maglev/maglev-ir.cc
++++ b/src/maglev/maglev-ir.cc
+@@ -5209,6 +5209,19 @@ void DebugBreak::GenerateCode(MaglevAssembler* masm,
+   __ DebugBreak();
+ }
+ 
++void Retain::SetValueLocationConstraints() {
++  // For non-constant values, UseAny extends the input's live range up to this
++  // node so safepoints keep it alive across GC without emitting code here.
++  UseAny(ValueInput());
++}
++void Retain::GenerateCode(MaglevAssembler* masm, const ProcessingState& state) {
++  // UseAny does not keep constants alive (they have no register/stack-slot
++  // safepoint entries), so retain HeapConstants on the code object directly.
++  if (HeapConstant* constant = ValueInput().node()->TryCast<HeapConstant>()) {
++    masm->code_gen_state()->Retain(constant->object().object());
++  }
++}
++
+ int Abort::MaxCallStackArgs() const {
+   DCHECK_EQ(Runtime::FunctionForId(Runtime::kAbort)->nargs, 1);
+   return 1;
