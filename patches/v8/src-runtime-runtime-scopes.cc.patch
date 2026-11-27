@@ -1,5 +1,5 @@
 diff --git a/src/runtime/runtime-scopes.cc b/src/runtime/runtime-scopes.cc
-index e3da91b80779270e86705756da411bee3778305a..9b79708761a14dd6242494064ea3579a568dd8dc 100644
+index e3da91b80779270e86705756da411bee3778305a..e0de47e75aa358561e0e8ee9d4233484d49416d3 100644
 --- a/src/runtime/runtime-scopes.cc
 +++ b/src/runtime/runtime-scopes.cc
 @@ -364,6 +364,17 @@ RUNTIME_FUNCTION(Runtime_HandleExceptionsInDisposeDisposableStack) {
@@ -102,7 +102,44 @@ index e3da91b80779270e86705756da411bee3778305a..9b79708761a14dd6242494064ea3579a
      // Sloppy varblock and function contexts might not have an extension object
      // yet. Sloppy eval will never have an extension object, as vars are hoisted
      // out, and lets are known statically.
-@@ -965,6 +1003,14 @@ MaybeDirectHandle<Object> StoreLookupSlot(
+@@ -826,9 +864,17 @@ MaybeDirectHandle<Object> LoadLookupSlot(
+ 
+   if (!holder.is_null() && IsSourceTextModule(*holder)) {
+     Handle<Object> receiver = isolate->factory()->undefined_value();
+-    if (receiver_return) *receiver_return = receiver;
+-    return SourceTextModule::LoadVariable(
++    Handle<Object> value = SourceTextModule::LoadVariable(
+         isolate, Cast<SourceTextModule>(holder), index);
++    // Check for uninitialized bindings. This looks at the value rather than
++    // at {flag}, so that it also covers imports, whose cell belongs to the
++    // exporting module. The hole must never escape as a value.
++    if (IsTdzHole(*value)) {
++      THROW_NEW_ERROR(isolate,
++                      NewReferenceError(MessageTemplate::kNotDefined, name));
++    }
++    if (receiver_return) *receiver_return = receiver;
++    return value;
+   }
+   if (index != Context::kNotFound) {
+     DCHECK(IsContext(*holder));
+@@ -946,9 +992,14 @@ MaybeDirectHandle<Object> StoreLookupSlot(
+     // In case of JSProxy, an exception might have been thrown.
+     if (isolate->has_exception()) return MaybeDirectHandle<Object>();
+   } else if (IsSourceTextModule(*holder)) {
++    DirectHandle<SourceTextModule> module = Cast<SourceTextModule>(holder);
++    // Check for uninitialized bindings, see LoadLookupSlot.
++    if (IsTdzHole(*SourceTextModule::LoadVariable(isolate, module, index))) {
++      THROW_NEW_ERROR(isolate,
++                      NewReferenceError(MessageTemplate::kNotDefined, name));
++    }
+     if ((attributes & READ_ONLY) == 0) {
+-      SourceTextModule::StoreVariable(Cast<SourceTextModule>(holder), index,
+-                                      value);
++      SourceTextModule::StoreVariable(module, index, value);
+     } else {
+       THROW_NEW_ERROR(isolate,
+                       NewTypeError(MessageTemplate::kConstAssign, name));
+@@ -965,6 +1016,14 @@ MaybeDirectHandle<Object> StoreLookupSlot(
      }
      if ((attributes & READ_ONLY) == 0) {
        Context::Set(holder_context, index, value, isolate);
