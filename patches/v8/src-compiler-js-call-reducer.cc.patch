@@ -1,8 +1,21 @@
 diff --git a/src/compiler/js-call-reducer.cc b/src/compiler/js-call-reducer.cc
-index ef2524264c242df6c4ba88c291fd4f0d895f0050..6df633eaf213550fac3523e0006ea1e370f6b531 100644
+index ef2524264c242df6c4ba88c291fd4f0d895f0050..75386e12ff1be58a20529e070adc0b07e0d7967e 100644
 --- a/src/compiler/js-call-reducer.cc
 +++ b/src/compiler/js-call-reducer.cc
-@@ -3137,7 +3137,9 @@ void JSCallReducer::Finalize() {
+@@ -1901,6 +1901,12 @@ TNode<Object> IteratingArrayBuiltinReducerAssembler::ReduceArrayPrototypeSort(
+         // Load elem = temp_array[j].
+         TNode<Object> elem = LoadElement<Object>(element_access, temp_array, j);
+ 
++        // Lowering the call can add eager deopts on its inputs, e.g. argument
++        // conversions for an inlined Wasm comparefn.  Earlier comparefn calls
++        // may have had side effects, so these deopts must not resume before
++        // the sort.
++        Checkpoint(SortContinueFromSnapshotEagerFrameState(frame_state_params));
++
+         TNode<Object> comparefn_this = UndefinedConstant();
+         TNode<Object> cmp_result =
+             JSCall2(comparefn, comparefn_this, pivot, elem,
+@@ -3137,7 +3143,9 @@ void JSCallReducer::Finalize() {
        Reduction const reduction = Reduce(node);
        if (reduction.Changed()) {
          Node* replacement = reduction.replacement();
