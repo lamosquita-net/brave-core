@@ -1,3 +1,23 @@
+# FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 15.6 merge 5d8ebf07bf (crbug 585624823)
+
+SEGURIDAD-PORTES-33, 29-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0018`). V8 15.6 5d8ebf07bf
+(15.6.75.92, 29-11 02:09 UTC; bugs 590699549 and 585624823; cherry-pick of main b2343687a3). Applies as is on
+15.6.75.66 with `brave-core/0001`–`0017`. Severity not published.
+
+- TurboFan (`JSCallReducer` for `hasOwnProperty` in for..in, and `JSNativeContextSpecialization` for
+  `JSForInNext`/keyed loads) looked through `JSToObject(receiver)` and used the receiver's enum cache. That is only
+  valid when the receiver is a JSReceiver: for a primitive, `JSToObject` makes a separate wrapper that can have its
+  own enumerable properties.
+- `JSToObject` now carries a `ToObjectMode` (`kExplicit` or `kForInOrWith`); the bytecode graph builder marks the
+  implicit `ToObject` of for..in/with. The unwrap is kept only if the receiver cannot be primitive, or if it is the
+  implicit kind, and then behind a new `CheckReceiver`. New test `mjsunit/compiler/regress-585624823.js`.
+
+**Cache epoch:** covered by the single 40 -> 41 bump of `siguiente-3` (`brave-core/0001`); optimizing compiler only,
+no bytecode change.
+
+To check (D8-LINUX): build and run mjsunit `compiler/regress-585624823`, `compiler/for-in-*`, `for-in*` and
+`compiler/regress-*`, with `--turbofan` and in the default variants.
+
 # FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 15.6 merge b1f20fbcab (crbug 586978794)
 
 SEGURIDAD-PORTES-33, 29-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0017`). V8 15.6 b1f20fbcab

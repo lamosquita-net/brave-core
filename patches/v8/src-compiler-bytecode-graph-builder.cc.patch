@@ -1,5 +1,5 @@
 diff --git a/src/compiler/bytecode-graph-builder.cc b/src/compiler/bytecode-graph-builder.cc
-index bdc98b4d3e8b5094d1f84814ef1fadb596cbb497..cb1856e306dd3ac588aa8b24a6ff295fbcf84b24 100644
+index bdc98b4d3e8b5094d1f84814ef1fadb596cbb497..cbbda5a7e39c980eeaa415f830ca508e04e9ce1e 100644
 --- a/src/compiler/bytecode-graph-builder.cc
 +++ b/src/compiler/bytecode-graph-builder.cc
 @@ -1733,9 +1733,13 @@ void BytecodeGraphBuilder::VisitLdaContextSlot() {
@@ -31,3 +31,12 @@ index bdc98b4d3e8b5094d1f84814ef1fadb596cbb497..cb1856e306dd3ac588aa8b24a6ff295f
    Node* node = NewNode(op);
    environment()->BindAccumulator(node);
  }
+@@ -3755,7 +3763,7 @@ void BytecodeGraphBuilder::VisitToName() {
+ }
+ 
+ void BytecodeGraphBuilder::VisitToObject() {
+-  BuildCastOperator(javascript()->ToObject());
++  BuildCastOperator(javascript()->ToObject(ToObjectMode::kForInOrWith));
+ }
+ 
+ void BytecodeGraphBuilder::VisitToString() {
