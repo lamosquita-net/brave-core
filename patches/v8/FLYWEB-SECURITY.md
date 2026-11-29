@@ -1,3 +1,22 @@
+# FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 15.9 merge 4e013abf27 (crbug 588253942)
+
+SEGURIDAD-PORTES-33, 29-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0019`). V8 15.9 4e013abf27
+(15.9.128.48, 29-11 21:28 UTC; bugs 591215561 and 588253942; cherry-pick of main fbefe4c731). No 15.6 merge yet.
+Adapted to 15.6.75.66 with `brave-core/0001`–`0018`: in `machine-lowering-reducer-inl.h` the 15.6 call passes
+`NoContextConstant()` instead of the native context, and that argument is kept. Severity not published.
+
+- When termination interrupted an optimized BigInt `*`, `/` or `%` (Turboshaft), `Isolate::Throw` still walked the
+  stack to build a message; summarizing a frame with escape-analyzed (not materialized) objects then failed.
+- `Isolate::Throw` no longer builds a message for exceptions JavaScript cannot catch (termination). The Turboshaft
+  `TerminateExecution` runtime call no longer takes a frame state (`kCanTriggerLazyDeopt = false`). New test
+  `mjsunit/regress/regress-588253942.js`.
+
+**Cache epoch:** covered by the single 40 -> 41 bump of `siguiente-3` (`brave-core/0001`); optimizing compiler and
+runtime only, no bytecode change.
+
+To check (D8-LINUX): build and run mjsunit `regress/regress-588253942`, `bigint/*` and `regress/regress-*terminat*`,
+with `--turbofan` and in the default variants; also `cctest/test-thread-termination`.
+
 # FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 15.6 merge 5d8ebf07bf (crbug 585624823)
 
 SEGURIDAD-PORTES-33, 29-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0018`). V8 15.6 5d8ebf07bf

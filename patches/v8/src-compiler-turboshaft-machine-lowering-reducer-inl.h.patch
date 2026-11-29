@@ -1,5 +1,5 @@
 diff --git a/src/compiler/turboshaft/machine-lowering-reducer-inl.h b/src/compiler/turboshaft/machine-lowering-reducer-inl.h
-index 46c384b0160ea42a6a53fb77bc407c02986fc9a3..45b9acc288d13e7c30637c4b6db9c706934f558c 100644
+index 46c384b0160ea42a6a53fb77bc407c02986fc9a3..e346375ac172f415343ce4f058bdff3c0325a8e4 100644
 --- a/src/compiler/turboshaft/machine-lowering-reducer-inl.h
 +++ b/src/compiler/turboshaft/machine-lowering-reducer-inl.h
 @@ -900,6 +900,15 @@ class MachineLoweringReducer : public Next {
@@ -18,3 +18,18 @@ index 46c384b0160ea42a6a53fb77bc407c02986fc9a3..45b9acc288d13e7c30637c4b6db9c706
        default:
          UNREACHABLE();
      }
+@@ -2543,13 +2552,8 @@ class MachineLoweringReducer : public Next {
+         // Check for exception sentinel: Smi 1 is returned to signal
+         // TerminationRequested.
+         IF (UNLIKELY(__ TaggedEqual(result, __ TagSmi(1)))) {
+-          // This FrameState will only be used for stack walking (to print the
+-          // stack trace or during interrupts) and we never resume execution
+-          // here, so only the Function and Receiver fields matter. It is
+-          // therefore safe to cast the EagerFrameState to a LazyFrameState.
+-          auto lazy_fs = V<LazyFrameState>::Cast(OpIndex(frame_state));
+           __ template CallRuntime<runtime::TerminateExecution>(
+-              lazy_fs, __ NoContextConstant(), {}, LazyDeoptOnThrow{false});
++              __ NoContextConstant(), {});
+           __ Unreachable();
+         }
+ 
