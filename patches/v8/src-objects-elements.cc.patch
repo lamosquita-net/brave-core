@@ -1,0 +1,16 @@
+diff --git a/src/objects/elements.cc b/src/objects/elements.cc
+index 410bd48dc1a60ed51a8ee0e5d0f7de77fda6268b..f502443e1da7beeebe0a17ac4a36d967e54cb994 100644
+--- a/src/objects/elements.cc
++++ b/src/objects/elements.cc
+@@ -5814,9 +5814,8 @@ class StringWrapperElementsAccessor
+       MAYBE_RETURN(GrowCapacityAndConvertImpl(isolate, object, new_capacity),
+                    Nothing<bool>());
+     }
+-    BackingStoreAccessor::AddImpl(isolate, object, index, value, attributes,
+-                                  new_capacity);
+-    return Just(true);
++    return BackingStoreAccessor::AddImpl(isolate, object, index, value,
++                                         attributes, new_capacity);
+   }
+ 
+   static void ReconfigureImpl(Isolate* isolate, DirectHandle<JSObject> object,

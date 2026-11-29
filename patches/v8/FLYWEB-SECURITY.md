@@ -1,3 +1,19 @@
+# FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 15.6 merge b1f20fbcab (crbug 586978794)
+
+SEGURIDAD-PORTES-33, 29-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0017`). V8 15.6 b1f20fbcab
+(15.6.75.92, 29-11 02:08 UTC; bugs 591216615 and 586978794; cherry-pick of main 4730342d69). Applies as is on
+15.6.75.66. Severity not published.
+
+- `StringWrapperElementsAccessor::AddImpl` ignored the `Maybe<bool>` of `BackingStoreAccessor::AddImpl` and always
+  returned `Just(true)`. When the dictionary backing store could not grow (capacity overflow), the exception was left
+  pending on a normal return. Now the result is returned as is. New test
+  `mjsunit/lower_limits_mode/regress/regress-586978794.js`.
+
+**Cache epoch:** covered by the single 40 -> 41 bump of `siguiente-3` (`brave-core/0001`); no bytecode change.
+
+To check (D8-LINUX): build and run mjsunit `lower_limits_mode/regress/regress-586978794` (in the
+`lower_limits_mode` variant), `es6/string-*` and `elements-*`.
+
 # FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 15.6 merge f869a0911b (crbug 587035145)
 
 SEGURIDAD-PORTES-33, 27-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0016`). V8 15.6 f869a0911b
