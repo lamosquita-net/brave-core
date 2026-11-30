@@ -1,3 +1,24 @@
+# FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 15.9 merge 07e86cdf22 (crbug 590064409)
+
+SEGURIDAD-PORTES-33, 30-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0021`). V8 15.9 07e86cdf22
+(15.9.128.50, 30-11 11:29 UTC; bugs 590971868 and 590064409; cherry-pick of main 283b138c7e). No 15.6 merge yet.
+Adapted to 15.6.75.66 with `brave-core/0001`–`0020`: the same two call sites and the helper are changed by hand in
+`debug.cc` (the 15.6 lacks the `ContinueSteppingIfSkipped()` branch that follows one of them in 15.9), and the new
+`inspector.status` entry goes into the 15.6 sandbox section. Severity not published.
+
+- V8 sandbox hardening. After `CheckBreakPoints()`, `Debug::Break` re-read the `BytecodeArray` from the in-sandbox
+  `SharedFunctionInfo` and indexed it with `location.code_offset()` without bounds checks, so an attacker who can
+  corrupt sandbox memory could make the debugger read out of bounds.
+- `Debug::Break` now uses `BreakLocation::IsDebuggerStatement()`, already computed from the validated `DebugInfo`
+  bytecode, and the helper `IsBreakOnDebuggerStatement()` and the unused `BreakLocation::code_offset()` are removed
+  (nothing else in 15.6 calls them). New test `inspector/regress/regress-590064409` (needs the memory corruption API;
+  skipped otherwise).
+
+**Cache epoch:** no change (debugger only, no bytecode change).
+
+To check (D8-LINUX): build `inspector-test` and run `inspector/debugger/*` and, with
+`v8_enable_memory_corruption_api`, `inspector/regress/regress-590064409`.
+
 # FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 15.6 merge 873b104cd0 (crbug 589436704)
 
 SEGURIDAD-PORTES-33, 30-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0020`). V8 15.6 873b104cd0

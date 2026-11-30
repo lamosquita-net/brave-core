@@ -1,0 +1,41 @@
+diff --git a/src/debug/debug.cc b/src/debug/debug.cc
+index 62b24a590e62bfc683f26813d26f802bdfb64ec9..6020f0b2dca75a096b1f737efc789ba2629826af 100644
+--- a/src/debug/debug.cc
++++ b/src/debug/debug.cc
+@@ -730,7 +730,7 @@ void Debug::Break(JavaScriptFrame* frame,
+     }
+     // If it's a debugger statement, add the reason and then mute the location
+     // so we don't stop a second time.
+-    bool is_debugger_statement = IsBreakOnDebuggerStatement(shared, location);
++    bool is_debugger_statement = location.IsDebuggerStatement();
+     if (is_debugger_statement) {
+       break_reasons.Add(debug::BreakReason::kDebuggerStatement);
+     }
+@@ -835,7 +835,7 @@ void Debug::Break(JavaScriptFrame* frame,
+     // If it's a debugger statement, add the reason and then mute the location
+     // so we don't stop a second time.
+     debug::BreakReasons break_reasons;
+-    bool is_debugger_statement = IsBreakOnDebuggerStatement(shared, location);
++    bool is_debugger_statement = location.IsDebuggerStatement();
+     if (is_debugger_statement) {
+       break_reasons.Add(debug::BreakReason::kDebuggerStatement);
+     }
+@@ -880,18 +880,6 @@ bool Debug::IsBreakOnInstrumentation(Handle<DebugInfo> debug_info,
+   return false;
+ }
+ 
+-bool Debug::IsBreakOnDebuggerStatement(
+-    DirectHandle<SharedFunctionInfo> function, const BreakLocation& location) {
+-  if (!function->HasBytecodeArray()) {
+-    return false;
+-  }
+-  Tagged<BytecodeArray> original_bytecode =
+-      function->GetBytecodeArray(isolate_);
+-  interpreter::Bytecode bytecode = interpreter::Bytecodes::FromByte(
+-      original_bytecode->get(location.code_offset()));
+-  return bytecode == interpreter::Bytecode::kDebugger;
+-}
+-
+ // Find break point objects for this location, if any, and evaluate them.
+ // Return an array of break point objects that evaluated true, or an empty
+ // handle if none evaluated true.
