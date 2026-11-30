@@ -1,5 +1,5 @@
 diff --git a/src/compiler/js-call-reducer.cc b/src/compiler/js-call-reducer.cc
-index ef2524264c242df6c4ba88c291fd4f0d895f0050..f03226d56a83d2369967298c0850878918a294cd 100644
+index ef2524264c242df6c4ba88c291fd4f0d895f0050..79c38aa624a4dbdbc84801b1fb467a9057b45fcb 100644
 --- a/src/compiler/js-call-reducer.cc
 +++ b/src/compiler/js-call-reducer.cc
 @@ -1901,6 +1901,12 @@ TNode<Object> IteratingArrayBuiltinReducerAssembler::ReduceArrayPrototypeSort(
@@ -60,3 +60,21 @@ index ef2524264c242df6c4ba88c291fd4f0d895f0050..f03226d56a83d2369967298c08508789
          // No need to repeat the map check if we can prove that there's no
          // observable side effect between {effect} and {name].
          if (!NodeProperties::NoObservableSideEffectBetween(effect, name)) {
+@@ -4866,8 +4884,15 @@ JSCallReducer::ReduceCallOrConstructWithArrayLikeOrSpreadOfCreateArguments(
+   // we can only optimize this in case the {node} was already inlined into
+   // some other function (and same for the {arguments_list}).
+   CreateArgumentsType const type = CreateArgumentsTypeOf(arguments_list->op());
+-  FrameState frame_state =
+-      FrameState{NodeProperties::GetFrameStateInput(arguments_list)};
++  Node* const frame_state_node =
++      NodeProperties::GetFrameStateInput(arguments_list);
++  if (frame_state_node->opcode() == IrOpcode::kDeadValue) {
++    // {arguments_list} may still be on the GraphReducer stack while its
++    // FrameState input has already been replaced with DeadValue by
++    // DeadCodeElimination.
++    return NoChange();
++  }
++  FrameState frame_state{frame_state_node};
+ 
+   int formal_parameter_count;
+   {

@@ -1,3 +1,21 @@
+# FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 15.6 merge 873b104cd0 (crbug 589436704)
+
+SEGURIDAD-PORTES-33, 30-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0020`). V8 15.6 873b104cd0
+(15.6.75.94, 30-11 11:17 UTC; bugs 591216228 and 589436704; cherry-pick of main a4519032bd). Applies as is on
+15.6.75.66 with `brave-core/0001`–`0019`. Severity not published.
+
+- During inlining, dead-code elimination can replace the FrameState input of a `JSCreateArguments` node with
+  `DeadValue` while the node is still on the GraphReducer stack. Reducing a spread/apply call across a loop backedge
+  then wrapped that `DeadValue` in a new FrameState: a DCHECK in debug builds, an out-of-bounds read in release.
+- `JSCallReducer` now bails out (`NoChange()`) when that FrameState input is `DeadValue`. New test
+  `mjsunit/compiler/regress-589436704.js`.
+
+**Cache epoch:** covered by the single 40 -> 41 bump of `siguiente-3` (`brave-core/0001`); optimizing compiler only,
+no bytecode change.
+
+To check (D8-LINUX): build and run mjsunit `compiler/regress-589436704` and `compiler/*spread*`, with `--turbofan`
+and in the default variants.
+
 # FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 15.9 merge 4e013abf27 (crbug 588253942)
 
 SEGURIDAD-PORTES-33, 29-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0019`). V8 15.9 4e013abf27
