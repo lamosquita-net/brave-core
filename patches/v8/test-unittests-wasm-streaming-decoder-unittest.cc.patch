@@ -1,0 +1,14 @@
+diff --git a/test/unittests/wasm/streaming-decoder-unittest.cc b/test/unittests/wasm/streaming-decoder-unittest.cc
+index e3b44391786d837f05a631cb510da80d1a52cee3..6e24480d9c4ece1410ddaa79db0f4cdfb09fa655 100644
+--- a/test/unittests/wasm/streaming-decoder-unittest.cc
++++ b/test/unittests/wasm/streaming-decoder-unittest.cc
+@@ -88,7 +88,8 @@ class MockStreamingProcessor : public StreamingProcessor {
+   void OnAbort() override {}
+ 
+   bool Deserialize(base::Vector<const uint8_t> module_bytes,
+-                   base::OwnedVector<const uint8_t>& wire_bytes) override {
++                   base::OwnedVector<const uint8_t>& wire_bytes,
++                   bool can_finish_synchronously) override {
+     return false;
+   }
+ 

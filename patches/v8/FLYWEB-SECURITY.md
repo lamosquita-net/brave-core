@@ -1,3 +1,22 @@
+# FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 15.6 merge c6795b2de3 (crbug 590127500)
+
+SEGURIDAD-PORTES-33, 30-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0022`). V8 15.6 c6795b2de3
+(15.6.75.95, 30-11 15:13 UTC; bugs 591422046 and 590127500; manual M156 backport of main 1344a52aea by the V8
+team, which also brings the needed parts of crrev.com/c/8726930 and crrev.com/c/8820108). Applies as is on
+15.6.75.66 with `brave-core/0001`–`0021`. Severity not published.
+
+- `WasmStreaming::Finish` could complete synchronously and run JavaScript while the embedder forbids it: Blink can
+  call it inside `blink::ScriptForbiddenScope`, which does not enter V8's `DisallowJavascriptExecutionScope`.
+- Completion is now always deferred to a non-nestable foreground task; synchronous completion is kept only for
+  cached-module deserialization in `WasmModuleCompilation::Finish`. `StreamingDecoder` keeps itself alive and updates
+  its state before `Deserialize`, and `FinishCompilation` holds the deserialized module in a global handle. New test
+  `mjsunit/wasm/regress-590127500.js`; cctest and unittests updated.
+
+**Cache epoch:** no change (WebAssembly streaming compilation only; no JavaScript bytecode change).
+
+To check (D8-LINUX): build and run mjsunit `wasm/regress-590127500` and `wasm/*streaming*`, cctest
+`test-streaming-compilation/*`, and unittests `ApiWasmTest.*` and `WasmStreamingDecoderTest.*`.
+
 # FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 15.9 merge 07e86cdf22 (crbug 590064409)
 
 SEGURIDAD-PORTES-33, 30-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0021`). V8 15.9 07e86cdf22

@@ -1,0 +1,18 @@
+diff --git a/test/cctest/cctest.status b/test/cctest/cctest.status
+index c488e07a8bec482a3f795ac18f36fa3effd62ca6..af6966f30d1f351792e6c9728815513660e70c31 100644
+--- a/test/cctest/cctest.status
++++ b/test/cctest/cctest.status
+@@ -291,9 +291,13 @@
+   'test-streaming-compilation/SingleThreadedTestDeserializationBypassesCompilation': [SKIP],
+   'test-streaming-compilation/SingleThreadedTestDeserializationFails': [SKIP],
+   'test-streaming-compilation/SingleThreadedTestIncrementalCaching': [SKIP],
++  'test-streaming-compilation/SingleThreadedFinishStreamInApiInterruptIsDeferred': [SKIP],
++  'test-streaming-compilation/SingleThreadedTestDestroyDuringDeserializationFinish': [SKIP],
+   'test-streaming-compilation/AsyncTestDeserializationFails': [SKIP],
+   'test-streaming-compilation/AsyncTestDeserializationBypassesCompilation': [SKIP],
+   'test-streaming-compilation/AsyncTestIncrementalCaching': [SKIP],
++  'test-streaming-compilation/AsyncFinishStreamInApiInterruptIsDeferred': [SKIP],
++  'test-streaming-compilation/AsyncTestDestroyDuringDeserializationFinish': [SKIP],
+ 
+   # %ObserveNode tests rely on TurboFan.
+   'test-calls-with-arraylike-or-spread/*': [SKIP],
