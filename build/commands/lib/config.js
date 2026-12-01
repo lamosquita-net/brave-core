@@ -428,11 +428,15 @@ Config.prototype.buildArgs = function () {
     use_remoteexec: this.useRemoteExec,
     use_libfuzzer: this.use_libfuzzer,
     enable_updater: this.isOfficialBuild(),
-    // FlyWeb: off. Updates come from Sparkle, not Keystone/Omaha. Chromium 116
-    // skipped UpgradeDetector on macOS without Keystone; 128 dropped that guard,
-    // so a Release flagged itself as an outdated install (build date = the
-    // Chromium 128 commit, > 8 weeks) and showed "Can't update FlyWeb".
-    enable_update_notifications: false,
+    // FlyWeb: off on Mac. Updates come from Sparkle, not Keystone/Omaha.
+    // Chromium 116 skipped UpgradeDetector on macOS without Keystone; 128
+    // dropped that guard, so a Release flagged itself as an outdated install
+    // (build date = the Chromium 128 commit, > 8 weeks) and showed "Can't
+    // update FlyWeb". On Linux it is on: apt replaces the files under the
+    // running browser and the InstalledVersionPoller asks the new binary for
+    // its version (--product-version) to show the relaunch prompt. The outdated
+    // build detector stays off on Linux (patch to upgrade_detector_impl.cc).
+    enable_update_notifications: this.getTargetOS() === 'linux',
     brave_services_production_domain: this.braveServicesProductionDomain,
     brave_services_staging_domain: this.braveServicesStagingDomain,
     brave_services_dev_domain: this.braveServicesDevDomain,

@@ -1,0 +1,13 @@
+diff --git a/chrome/browser/upgrade_detector/upgrade_detector_impl.cc b/chrome/browser/upgrade_detector/upgrade_detector_impl.cc
+index 2805ed52e2e0c8c4cf7772609e4b4df0fe2fed2c..28499adc8bea482d9e99d61ba22951e10d9d9ba7 100644
+--- a/chrome/browser/upgrade_detector/upgrade_detector_impl.cc
++++ b/chrome/browser/upgrade_detector/upgrade_detector_impl.cc
+@@ -68,7 +68,7 @@ constexpr auto kOutdatedBuildDetectorPeriod = base::Days(1);
+ constexpr auto kOutdatedBuildAge = base::Days(7) * 8;
+ 
+ bool ShouldDetectOutdatedBuilds() {
+-#if BUILDFLAG(ENABLE_UPDATE_NOTIFICATIONS) && !BUILDFLAG(IS_CHROMEOS)
++#if BUILDFLAG(ENABLE_UPDATE_NOTIFICATIONS) && !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_LINUX)
+   // Don't show the bubble if we have a brand code that is NOT organic
+   std::string brand;
+   if (google_brand::GetBrand(&brand) && !google_brand::IsOrganic(brand)) {
