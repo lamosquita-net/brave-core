@@ -1,0 +1,12 @@
+diff --git a/chrome/browser/ui/startup/BUILD.gn b/chrome/browser/ui/startup/BUILD.gn
+index 716f94e0dcb3b5a6d5c86596c64d493ddbfad2c7..880378d0960bffa632998fe07849861485f713e0 100644
+--- a/chrome/browser/ui/startup/BUILD.gn
++++ b/chrome/browser/ui/startup/BUILD.gn
+@@ -209,6 +209,7 @@ source_set("impl") {
+       "startup_tab_provider.cc",
+     ]
+     deps += [
++      "//brave/app:brave_generated_resources_grit",
+       ":startup_tab",
+       "//apps",
+       "//base:i18n",

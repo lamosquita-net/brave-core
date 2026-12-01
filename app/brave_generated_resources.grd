@@ -343,6 +343,12 @@ Or change later at <ph name="SETTINGS_EXTENIONS_LINK">$2<ex>flyweb://settings/ex
       <message name="IDS_FLYWEB_SYNC_ACCOUNT_WARNING_CHAIN_LINKED_EMAIL" desc="Account warning: the chain this Mac syncs was linked to the account of that email (K1)">
         This sync was linked to the account <ph name="EMAIL">$1<ex>nombre@example.com</ex></ph>. If you did not link it, delete the account and its data everywhere.
       </message>
+      <!-- FlyWeb (U3, Linux): without the fw1 key file nothing is encrypted, so nothing new is saved (no v10). -->
+      <if expr="is_linux">
+        <message name="IDS_FLYWEB_KEYRING_UNAVAILABLE_INFOBAR_MESSAGE" desc="Linux: infobar at startup when FlyWeb cannot read its fw1 key file (damaged, owned by another user, a symlink, or a folder it cannot write); saved passwords and sign-ins are neither used nor saved (they stay on disk). Shown with the upstream button. Kept short: the infobar is one line.">
+          FlyWeb can’t read its encryption key: passwords and sign-ins aren’t used or saved. Nothing is lost.
+        </message>
+      </if>
       <message name="IDS_FLYWEB_SYNC_ACCOUNT_WARNING_NOT_LINKED_BY_ME" desc="Button of the account warning bar when this Mac's chain was linked to an account">
         I didn't link it
       </message>

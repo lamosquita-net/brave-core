@@ -14,6 +14,11 @@ OVERRIDE_FEATURE_DEFAULT_STATES({{
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
     {kFewerUpdateConfirmations, base::FEATURE_DISABLED_BY_DEFAULT},
 #endif
+#if BUILDFLAG(IS_LINUX)
+    // FlyWeb (U3): no v10 without the fw1 key, so tell the user that nothing
+    // is being saved (on by default only on Mac upstream).
+    {kOSCryptAsyncAvailabilityInfoBar, base::FEATURE_ENABLED_BY_DEFAULT},
+#endif
     {kTabHoverCardImages, base::FEATURE_DISABLED_BY_DEFAULT},
 }});
 
