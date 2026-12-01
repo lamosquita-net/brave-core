@@ -23,7 +23,10 @@ bool GetDefaultUserDataDirectory(base::FilePath* result) {
   std::string data_dir_suffix;
   brave::GetChannelImpl(nullptr, &data_dir_suffix);
 
-  *result = config_dir.Append("BraveSoftware/Brave-Browser" + data_dir_suffix);
+  // FlyWeb (U3): its own folder, like the Mac identity, never Brave's
+  // (BraveSoftware/Brave-Browser): a profile cannot move later without a
+  // migration.
+  *result = config_dir.Append("LaMosquita/FlyWeb" + data_dir_suffix);
   return true;
 }
 

@@ -15,6 +15,7 @@
 namespace os_crypt_async {
 namespace {
 
+#if BUILDFLAG(IS_MAC)
 // "v" + two digits (`v10`, `v11`, `v20`...) or "fw" + one digit (`fw1`): the
 // tags real providers use. Data starting like this is encrypted, even when
 // its provider is not loaded at all, and must never come back as cleartext.
@@ -26,17 +27,19 @@ bool FlyWebHasProviderTag(base::span<const uint8_t> data) {
   return data.size() >= 3u && data[0] == 'f' && data[1] == 'w' &&
          base::IsAsciiDigit(data[2]);
 }
+#endif  // BUILDFLAG(IS_MAC)
 
-// FlyWeb (2.x on Chromium 128 decrypted through OSCrypt sync): on Mac and
-// Linux OSCrypt returned data without the `v10`/`v11` prefix as is, legacy
-// cleartext from before encryption. 156 has no OSCrypt and returns nullopt,
-// which would drop those values. Keep the 2.x answer for them, marked for
-// re-encryption. Only with a real provider in the keyring (`v10`, `v11`,
-// `fw1`, even if temporarily unavailable), so test keyrings and Windows
-// (DPAPI blobs carry no prefix) keep upstream's behaviour.
+// FlyWeb (2.x on Chromium 128 decrypted through OSCrypt sync): on Mac
+// OSCrypt returned data without the `v10` prefix as is, legacy cleartext from
+// before encryption. 156 has no OSCrypt and returns nullopt, which would drop
+// those values. Keep the 2.x answer for them, marked for re-encryption. Only
+// with a real provider in the keyring (`v10`, `fw1`, even if temporarily
+// unavailable), so test keyrings keep upstream's behaviour. Mac only (U3):
+// there is no FlyWeb 2.x on Linux to migrate, so there unprefixed data never
+// comes back as cleartext; Windows DPAPI blobs carry no prefix.
 bool FlyWebIsLegacyCleartext(const Encryptor::KeyRing& keys,
                              base::span<const uint8_t> data) {
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC)
   if (FlyWebHasProviderTag(data)) {
     return false;
   }

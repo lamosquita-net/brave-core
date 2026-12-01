@@ -1,8 +1,42 @@
 diff --git a/chrome/browser/browser_process_impl.cc b/chrome/browser/browser_process_impl.cc
-index bed9453f156ba5b94a8daa5261085045e288098e..390dad92d5b11e7919ade4191c42878914093a80 100644
+index bed9453f156ba5b94a8daa5261085045e288098e..d4ef5b0a1123eae34f43f4ade7020139dbef75bc 100644
 --- a/chrome/browser/browser_process_impl.cc
 +++ b/chrome/browser/browser_process_impl.cc
-@@ -1654,6 +1654,7 @@ void BrowserProcessImpl::PreMainMessageLoopRun() {
+@@ -1623,6 +1623,9 @@ void BrowserProcessImpl::PreMainMessageLoopRun() {
+   base::CommandLine* cmd_line = base::CommandLine::ForCurrentProcess();
+   const auto password_store =
+       cmd_line->GetSwitchValueASCII(password_manager::kPasswordStore);
++  // FlyWeb (U3): no secret portal in the first Linux version, whatever the
++  // feature says: upstream does not encrypt with it by default yet.
++#if 0
+   if (password_store != "basic") {
+     if (base::FeatureList::IsEnabled(features::kDbusSecretPortal)) {
+       // Use a higher priority than the FreedesktopSecretKeyProvider.
+@@ -1634,15 +1637,22 @@ void BrowserProcessImpl::PreMainMessageLoopRun() {
+                   features::kSecretPortalKeyProviderUseForEncryption)));
+     }
+   }
++#endif
+   providers.emplace_back(
+       /*precedence=*/10u,
+       std::make_unique<os_crypt_async::FreedesktopSecretKeyProvider>(
+-          password_store, l10n_util::GetStringUTF8(IDS_PRODUCT_NAME), nullptr));
++          password_store, "FlyWeb", nullptr));
+ #endif  // BUILDFLAG(IS_LINUX)
+ 
+ #if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)
+   // On other POSIX systems, this is the only key provider. On Linux, it is used
+   // as a fallback.
++#if BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
++  // FlyWeb (U3): `v10` is a fixed, public key. It encrypts nothing unless the
++  // user asks for --password-store=basic: without a keyring, passwords and
++  // cookies are not saved instead of being saved under a key anyone has.
++  if (password_store == "basic")
++#endif
+   providers.emplace_back(
+       /*precedence=*/5u, std::make_unique<os_crypt_async::PosixKeyProvider>());
+ #endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_LINUX)
+@@ -1654,6 +1664,7 @@ void BrowserProcessImpl::PreMainMessageLoopRun() {
          std::make_unique<os_crypt_async::KeychainKeyProvider>()));
    }
  #endif  // BUILDFLAG(IS_MAC)

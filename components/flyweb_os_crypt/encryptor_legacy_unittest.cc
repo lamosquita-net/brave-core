@@ -3,9 +3,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
  * You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// FlyWeb part of chromium_src/components/os_crypt/async/common/encryptor.cc
-// (Mac and Linux): what Encryptor::DecryptData returns for data written by
-// FlyWeb 2.x, whose OSCrypt handed unprefixed data back as is.
+// FlyWeb part of chromium_src/components/os_crypt/async/common/encryptor.cc:
+// what Encryptor::DecryptData returns for data written by FlyWeb 2.x on Mac,
+// whose OSCrypt handed unprefixed data back as is, and that Linux, with no
+// 2.x to migrate, never does so (U3).
 
 #include <memory>
 #include <optional>
@@ -86,7 +87,7 @@ class FlyWebEncryptorTest : public ::testing::Test {
   base::test::TaskEnvironment task_environment_;
 };
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC)
 
 // (c) Unprefixed data: cleartext from before encryption. Returned as is and
 // marked for re-encryption, as OSCrypt did in 2.x.
@@ -114,6 +115,33 @@ TEST_F(FlyWebEncryptorTest, UnprefixedWithKeyUnavailable) {
   EXPECT_EQ("legacy", plaintext);
   EXPECT_TRUE(flags.should_reencrypt);
 }
+
+#endif  // BUILDFLAG(IS_MAC)
+
+#if BUILDFLAG(IS_LINUX)
+
+// U3: no 2.x on Linux, so unprefixed data is not cleartext there, with the
+// `fw1` key loaded or not.
+TEST_F(FlyWebEncryptorTest, UnprefixedIsNotCleartextOnLinux) {
+  for (auto error : {std::optional<KeyProvider::KeyError>(),
+                     std::optional<KeyProvider::KeyError>(
+                         KeyProvider::KeyError::kTemporarilyUnavailable)}) {
+    auto encryptor = GetEncryptor({{"fw1", 2, error}});
+    for (const std::string& legacy :
+         {std::string("a"), std::string("session=abc"), std::string("v1")}) {
+      Encryptor::DecryptFlags flags;
+      std::string plaintext;
+      EXPECT_FALSE(encryptor->DecryptString(legacy, &plaintext, &flags))
+          << legacy;
+      EXPECT_TRUE(plaintext.empty());
+      EXPECT_FALSE(flags.should_reencrypt);
+    }
+  }
+}
+
+#endif  // BUILDFLAG(IS_LINUX)
+
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 // A provider tag whose provider is not loaded at all (e.g. Linux `v11` with
 // no secret service, a future `fw2` after a downgrade) is not cleartext.
