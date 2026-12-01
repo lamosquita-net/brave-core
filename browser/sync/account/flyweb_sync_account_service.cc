@@ -42,6 +42,7 @@
 #include "components/sync/service/sync_user_settings.h"
 #include "content/public/browser/storage_partition.h"
 #include "net/base/load_flags.h"
+#include "net/base/net_errors.h"
 #include "net/base/url_util.h"
 #include "net/http/http_response_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
@@ -796,7 +797,9 @@ base::DictValue AccountService::GetStatus() const {
   s.Set("busy", busy_);
   s.Set("model", DeviceModel());
   s.Set("minPasswordLength", static_cast<int>(account::kMinPasswordLength));
-  if (flow_) {
+  // The code screen only once the server has taken the request (it answered
+  // with a «solicitud»): not while it is on its way, nor after it failed.
+  if (flow_ && !flow_->request_id.empty()) {
     base::DictValue f;
     f.Set("kind", flow_->Name());
     f.Set("email", flow_->email);
@@ -1005,6 +1008,10 @@ void AccountService::OnResponse(
   }
   if (!body || code == 0) {
     // No answer, or not in 30 s (§9: «sin red», «servidor no responde»).
+    // The net error only (no URL, email or body), to tell DNS, TLS, proxy
+    // and timeout apart in a user's log.
+    LOG(WARNING) << "FlyWeb sync account: no answer from the server ("
+                 << net::ErrorToShortString(loader->NetError()) << ")";
     offline_ = true;
     NotifyStatus();
     std::move(callback).Run(AccountResult::Error("red"));
