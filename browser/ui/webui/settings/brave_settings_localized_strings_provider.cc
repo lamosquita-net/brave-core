@@ -18,6 +18,7 @@
 #include "brave/components/request_otr/common/buildflags/buildflags.h"
 #include "brave/components/version_info/version_info.h"
 #include "brave/grit/brave_generated_resources.h"
+#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/media/router/media_router_feature.h"
 #include "chrome/browser/profiles/profile.h"
@@ -457,7 +458,13 @@ void BraveAddCommonStrings(content::WebUIDataSource* html_source,
       {"flywebAccountErrorAparato", IDS_SETTINGS_FLYWEB_ACCOUNT_ERROR_APARATO},
       {"flywebAccountErrorPrueba", IDS_SETTINGS_FLYWEB_ACCOUNT_ERROR_PRUEBA},
       {"flywebAccountErrorToken", IDS_SETTINGS_FLYWEB_ACCOUNT_ERROR_TOKEN},
+#if BUILDFLAG(IS_LINUX)
+      // No keychain on Linux: the key is a file in the profile.
+      {"flywebAccountErrorLlavero",
+       IDS_SETTINGS_FLYWEB_ACCOUNT_ERROR_LLAVERO_LINUX},
+#else
       {"flywebAccountErrorLlavero", IDS_SETTINGS_FLYWEB_ACCOUNT_ERROR_LLAVERO},
+#endif
       {"flywebAccountErrorInterno", IDS_SETTINGS_FLYWEB_ACCOUNT_ERROR_INTERNO},
       {"flywebAccountErrorOcupadoLocal",
        IDS_SETTINGS_FLYWEB_ACCOUNT_ERROR_OCUPADO_LOCAL},

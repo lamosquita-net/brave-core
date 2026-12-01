@@ -1121,6 +1121,11 @@
   <message name="IDS_SETTINGS_FLYWEB_ACCOUNT_ERROR_LLAVERO" desc="Error: keychain">
     The macOS keychain could not be used for the sync keys.
   </message>
+  <if expr="is_linux">
+    <message name="IDS_SETTINGS_FLYWEB_ACCOUNT_ERROR_LLAVERO_LINUX" desc="Error: the sync keys could not be set up (Linux: no keychain, the key is a file in the profile)">
+      The sync keys could not be set up on this computer.
+    </message>
+  </if>
   <message name="IDS_SETTINGS_FLYWEB_ACCOUNT_ERROR_INTERNO" desc="Error: internal">
     Something failed inside FlyWeb. Retry.
   </message>
