@@ -1037,6 +1037,11 @@
   <message name="IDS_SETTINGS_FLYWEB_ACCOUNT_KEYS_UNREADABLE" desc="Shown when the keychain cannot decrypt the sync keys">
     This computer cannot read its sync keys (the keychain has changed).
   </message>
+  <if expr="is_linux">
+    <message name="IDS_SETTINGS_FLYWEB_ACCOUNT_KEYS_UNREADABLE_LINUX" desc="Shown when the sync keys cannot be decrypted (Linux: no keychain; the fw1 key file was lost, the profile was copied or the os_crypt provider changed)">
+      This computer cannot read its sync keys (the profile's encryption key has changed).
+    </message>
+  </if>
   <message name="IDS_SETTINGS_FLYWEB_ACCOUNT_KEYS_UNREADABLE_DESC" desc="What to do when the sync keys cannot be read">
     Its data is still in the profile. To sync again, log in with your email and your password, or use your recovery key.
   </message>

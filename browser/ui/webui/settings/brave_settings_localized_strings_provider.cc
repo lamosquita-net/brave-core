@@ -415,8 +415,14 @@ void BraveAddCommonStrings(content::WebUIDataSource* html_source,
        IDS_SETTINGS_FLYWEB_ACCOUNT_DELETION_NOT_YOU},
       {"flywebAccountCancelDeletion",
        IDS_SETTINGS_FLYWEB_ACCOUNT_CANCEL_DELETION},
+#if BUILDFLAG(IS_LINUX)
+      // No keychain on Linux: the key is a file in the profile.
+      {"flywebAccountKeysUnreadable",
+       IDS_SETTINGS_FLYWEB_ACCOUNT_KEYS_UNREADABLE_LINUX},
+#else
       {"flywebAccountKeysUnreadable",
        IDS_SETTINGS_FLYWEB_ACCOUNT_KEYS_UNREADABLE},
+#endif
       {"flywebAccountKeysUnreadableDesc",
        IDS_SETTINGS_FLYWEB_ACCOUNT_KEYS_UNREADABLE_DESC},
       {"flywebAccountRejoin", IDS_SETTINGS_FLYWEB_ACCOUNT_REJOIN},
