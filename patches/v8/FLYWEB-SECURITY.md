@@ -1,3 +1,17 @@
+# FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), test fix for crbug 587212489 after V8 15.6 merge 32277c89ab
+
+SEGURIDAD-PORTES-33, 01-12-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0023`). The V8 15.6 merge 32277c89ab
+(15.6.75.96; bugs 588740435 and 587212489; cherry-pick of main f81569975b) is the M156 twin of the 15.9 merge 381fb31a06
+that `brave-core/0015` ported. Compared: the code change is the same (only the nesting and indentation of
+`runtime-regexp.cc` differ, following each branch's code). The new test differs in one line: the 15.6 merge computes
+the characters offset as `Sandbox.getFieldOffset(kSeqOneByteStringType, 'length') + 4`, because the 15.6 sandbox
+testing API has no `'chars'` field for strings (the 15.9 test, which `brave-core/0015` carried, uses `'chars'` and
+would throw on our 15.6). This patch takes the 15.6 line. Severity not published.
+
+**Cache epoch:** no change (test only).
+
+To check (D8-LINUX): run mjsunit `sandbox/regress-587212489` in a sandbox testing build.
+
 # FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), V8 15.6 merge c6795b2de3 (crbug 590127500)
 
 SEGURIDAD-PORTES-33, 30-11-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0022`). V8 15.6 c6795b2de3

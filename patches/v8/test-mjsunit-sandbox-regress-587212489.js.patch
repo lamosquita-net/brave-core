@@ -1,6 +1,6 @@
 diff --git a/test/mjsunit/sandbox/regress-587212489.js b/test/mjsunit/sandbox/regress-587212489.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..02b5442d66ce4f97c3ee46bc36f2cbb18f7e75d4
+index 0000000000000000000000000000000000000000..4c33c4531a2ed4249416c80872078590e6ba55e6
 --- /dev/null
 +++ b/test/mjsunit/sandbox/regress-587212489.js
 @@ -0,0 +1,149 @@
@@ -20,7 +20,7 @@ index 0000000000000000000000000000000000000000..02b5442d66ce4f97c3ee46bc36f2cbb1
 +const kSeqTwoByteStringType =
 +    Sandbox.getInstanceTypeIdFor('SEQ_TWO_BYTE_STRING_TYPE');
 +const kSeqCharsOffset =
-+    Sandbox.getFieldOffset(kSeqOneByteStringType, 'chars');
++    Sandbox.getFieldOffset(kSeqOneByteStringType, 'length') + 4;
 +
 +const memory = new DataView(new Sandbox.MemoryView(0, 0x100000000));
 +
