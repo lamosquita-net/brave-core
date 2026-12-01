@@ -28,27 +28,38 @@ porte a Chromium 156, `FlyWeb/docs/brave-propio.md` §11.8.2 y §12.
   - **Valor `fw1` ilegible con la clave presente** (valor corrupto, o proveedor no registrado): se pierde esa cookie sola
     (se borra su fila con el mecanismo de las no canónicas de la 156), no todo su eTLD+1.
 
-## Linux (U3 §2.1, opción B)
+## Linux (U3: clave en fichero, Titín 25-11)
 
-No hay clase propia: `fw1` es el proveedor de Chromium (`FreedesktopSecretKeyProvider`, Secret Service o KWallet)
-con `patches/components-os_crypt-async-browser-freedesktop_secret_key_provider.*`:
+`fw1` en Linux es `Fw1FileKeyProvider` (`fw1_file_key_provider_linux.*`): la misma clave y el mismo formato que en Mac,
+pero en un fichero y no en un llavero.
 
-- Nombres de FlyWeb: `application=flyweb`, «FlyWeb Safe Storage», carpeta de KWallet «FlyWeb Keys»; nunca el ítem de
-  Brave. Producto «FlyWeb» para KWallet.
-- Mismo formato que en Mac: el secreto es la Base64 de 32 bytes aleatorios y es la clave AES-256-GCM, sin KDF, sal ni
-  `info`; etiqueta `fw1`. Un secreto que no sea eso no se usa ni se sustituye.
-- Todo fallo es `kTemporarilyUnavailable`. Solo se escribe un secreto si el llavero contesta y no tiene ninguno: una
-  búsqueda fallida, una entrada vacía de KWallet o la falta de colección por defecto no crean nada (upstream crea una
-  colección nueva y la hace la de por defecto).
-- Registro (`patches/chrome-browser-browser_process_impl.cc.patch`): sin portal de secretos; `PosixKeyProvider` (`v10`,
-  clave fija y pública) solo con `--password-store=basic`. Sin llavero no se cifra nada, y por tanto no se guardan
-  contraseñas ni cookies nuevas.
-- Cookies: lo de arriba vale igual en Linux. Un llavero cerrado, denegado o ausente es «clave solo ausente en ese
-  arranque»: las filas `fw1` se quedan sin cargar y sin borrar. También con `--password-store=basic`, que cifra con `v10`
-  pero no da la clave `fw1`: mientras se use, las filas `fw1` quedan sin cargar.
+- **Dónde:** `<carpeta de datos>/FlyWeb Safe Storage` (normalmente `~/.config/LaMosquita/FlyWeb/FlyWeb Safe Storage`),
+  permisos 0600. Contiene la Base64 de 32 bytes aleatorios, que es la clave AES-256-GCM, sin KDF, sal ni `info`; etiqueta
+  `fw1`. Se acepta un salto de línea final, por si se restaura a mano.
+- **El llavero no se usa nunca.** El `FreedesktopSecretKeyProvider` no se registra
+  (`patches/chrome-browser-browser_process_impl.cc.patch`), así que FlyWeb no abre el diálogo «Unlock Login Keyring» ni
+  espera a D-Bus al arrancar. Una sola clave en un solo sitio: una clave en el llavero y otra en el fichero llevarían las
+  dos la etiqueta `fw1`, y cada una dejaría ilegible lo de la otra.
+- **Creación:** solo si el fichero no existe. Se escribe en un temporal 0600 y se enlaza con `link()`, que falla si ya
+  existe: nunca se sustituye un fichero y un corte a medias no deja una clave a medias.
+- **Lectura:** sin seguir enlaces simbólicos (`O_NOFOLLOW`), solo un fichero normal del mismo usuario. Si alguien abrió
+  los permisos, se vuelven a 0600 y se sigue.
+- **Todo fallo es `kTemporarilyUnavailable`** (fichero dañado, ajeno, enlace simbólico, carpeta sin permiso de
+  escritura): no se cifra nada, no se borra nada, y el fichero se queda como estaba.
+- **Registro:** `fw1` con precedencia 20 (`chromium_src/chrome/browser/browser_process_impl.cc`). Sin portal de secretos.
+  `PosixKeyProvider` (`v10`, clave fija y pública) solo con `--password-store=basic`, y solo para leer lo que haya escrito
+  una compilación de prueba: `fw1` cifra todo lo nuevo, también con `basic`.
+- **Cookies:** lo de arriba vale igual. Con la clave en el fichero, «clave ausente» ya solo pasa con el fichero dañado.
 - La regla del texto claro heredado de `encryptor.cc` es solo de Mac: en Linux no hay 2.x que migrar.
-- Perfil: `~/.config/LaMosquita/FlyWeb` (`chromium_src/chrome/common/chrome_paths_linux.cc`).
-- Límite: Secret Service no separa aplicaciones; otro proceso del mismo usuario puede leer el secreto.
+- **Perfil:** `~/.config/LaMosquita/FlyWeb` (`chromium_src/chrome/common/chrome_paths_linux.cc`).
+- **Límite (aceptado por Titín):** la clave protege los datos copiados sin el perfil (un `Cookies` o `Login Data` en una
+  copia de seguridad o una carpeta sincronizada). No protege frente a un ordenador robado sin cifrado de disco, ni frente a
+  otro proceso del mismo usuario, que tampoco para Secret Service. Para el robo, el cifrado de disco del sistema.
+- **Cifrado de disco del sistema: recomendado.** Es lo que protege frente al robo del ordenador (en Ubuntu, el cifrado de
+  disco de la instalación, LUKS). La clave en el fichero no protege frente a eso.
+- **Copias y restauraciones:** el fichero va con el perfil. Quien copie el perfil sin él pierde contraseñas y cookies.
+- Los parches `components-os_crypt-async-browser-freedesktop_secret_key_provider.*` siguen aplicados, pero sin uso. Se
+  pueden quitar al limpiar.
 
 Para cambiar de algoritmo (agilidad): proveedor nuevo con etiqueta nueva (`fw2`) y precedencia mayor; `fw1` se queda
 registrado para leer lo antiguo, igual que `v10`.

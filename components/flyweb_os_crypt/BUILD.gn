@@ -3,8 +3,9 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this file,
 # You can obtain one at https://mozilla.org/MPL/2.0/.
 
-# FlyWeb `fw1` key provider for os_crypt_async (FS.25, FM.51), Mac only, and
-# the tests of FlyWeb's Encryptor rules (Mac and Linux).
+# FlyWeb `fw1` key providers for os_crypt_async: the keychain one on Mac
+# (FS.25, FM.51), the file one on Linux (U3), and the tests of FlyWeb's
+# Encryptor rules (Mac and Linux).
 assert(is_mac || is_linux)
 
 if (is_mac) {
@@ -29,6 +30,25 @@ if (is_mac) {
   }
 }
 
+if (is_linux) {
+  source_set("fw1_file_key_provider") {
+    sources = [
+      "fw1_file_key_provider_linux.cc",
+      "fw1_file_key_provider_linux.h",
+    ]
+
+    public_deps =
+        [ "//components/os_crypt/async/browser:key_provider_interface" ]
+
+    deps = [
+      "//base",
+      "//components/os_crypt/async/common",
+      "//crypto",
+      "//third_party/boringssl",
+    ]
+  }
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [ "encryptor_legacy_unittest.cc" ]
@@ -48,6 +68,15 @@ source_set("unit_tests") {
       "//components/os_crypt/async/browser:keychain_key_provider",
       "//crypto",
       "//crypto:mock_apple_keychain",
+    ]
+  }
+
+  if (is_linux) {
+    sources += [ "fw1_file_key_provider_linux_unittest.cc" ]
+    deps += [
+      ":fw1_file_key_provider",
+      "//components/os_crypt/async/browser:posix_key_provider",
+      "//crypto",
     ]
   }
 }

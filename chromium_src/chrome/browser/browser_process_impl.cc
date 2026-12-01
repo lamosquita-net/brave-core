@@ -19,6 +19,19 @@
   providers.emplace_back(std::make_pair(                        \
       os_crypt_async::Fw1KeyProvider::kPrecedence,              \
       std::make_unique<os_crypt_async::Fw1KeyProvider>()));
+#elif BUILDFLAG(IS_LINUX)
+#include "base/path_service.h"
+#include "brave/components/flyweb_os_crypt/fw1_file_key_provider_linux.h"
+#include "chrome/common/chrome_paths.h"
+// FlyWeb `fw1` on Linux (U3, Titín 25-11): the same key in a 0600 file of the
+// user data dir; the keyring is never asked (no unlock dialog). Precedence
+// 20, above `v10` (5), which is only registered with --password-store=basic.
+#define BRAVE_BROWSER_PROCESS_IMPL_ADD_OS_CRYPT_ASYNC_PROVIDERS          \
+  providers.emplace_back(std::make_pair(                                 \
+      os_crypt_async::Fw1FileKeyProvider::kPrecedence,                   \
+      std::make_unique<os_crypt_async::Fw1FileKeyProvider>(              \
+          base::PathService::CheckedGet(chrome::DIR_USER_DATA)           \
+              .Append(os_crypt_async::Fw1FileKeyProvider::kKeyFileName))));
 #else
 #define BRAVE_BROWSER_PROCESS_IMPL_ADD_OS_CRYPT_ASYNC_PROVIDERS
 #endif

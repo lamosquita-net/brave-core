@@ -211,6 +211,12 @@ if (is_mac) {
   ]
 }
 
+if (is_linux) {
+  # FlyWeb (U3): the `fw1` key lives in a file of the user data dir.
+  brave_chrome_browser_deps +=
+      [ "//brave/components/flyweb_os_crypt:fw1_file_key_provider" ]
+}
+
 if (enable_sparkle) {
   brave_chrome_browser_sources += [
     "//brave/browser/mac/keystone_infobar_delegate.mm",
