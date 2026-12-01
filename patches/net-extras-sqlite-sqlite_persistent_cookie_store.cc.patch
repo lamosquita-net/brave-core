@@ -1,5 +1,5 @@
 diff --git a/net/extras/sqlite/sqlite_persistent_cookie_store.cc b/net/extras/sqlite/sqlite_persistent_cookie_store.cc
-index 8bdfeca14640ef6820df6f22451ff0f77fcc8393..61c09e07707874bc4a34b4b9b55819a9c142970d 100644
+index 8bdfeca14640ef6820df6f22451ff0f77fcc8393..a8814d24bb78ff8f9d297fc5f59a25bf1600b426 100644
 --- a/net/extras/sqlite/sqlite_persistent_cookie_store.cc
 +++ b/net/extras/sqlite/sqlite_persistent_cookie_store.cc
 @@ -525,6 +525,15 @@ class SQLitePersistentCookieStore::Backend
@@ -58,13 +58,35 @@ index 8bdfeca14640ef6820df6f22451ff0f77fcc8393..61c09e07707874bc4a34b4b9b55819a9
          ok = false;
          continue;
        }
-@@ -1348,6 +1386,16 @@ void SQLitePersistentCookieStore::Backend::DoCommit() {
+@@ -1336,6 +1374,18 @@ void SQLitePersistentCookieStore::Backend::DoCommit() {
+   if (!transaction.Begin())
+     return;
+ 
++  // FlyWeb: whether this session can write a cookie at all (an encryption
++  // key is available), checked once per commit and only if needed. An empty
++  // string "encrypts" without a key, so the probe has one byte.
++  std::optional<bool> flyweb_can_write;
++  auto flyweb_cookies_can_be_written = [&]() {
++    if (!flyweb_can_write.has_value()) {
++      std::string probe;
++      flyweb_can_write = !crypto_ || crypto_->EncryptString("x", &probe);
++    }
++    return *flyweb_can_write;
++  };
++
+   for (auto& kv : ops) {
+     for (std::unique_ptr<PendingOperation>& po_entry : kv.second) {
+       // Free the cookies as we commit them to the database.
+@@ -1348,6 +1398,19 @@ void SQLitePersistentCookieStore::Backend::DoCommit() {
          continue;
        }
  
 +      // FlyWeb: first write for a host_key with rows kept unloaded (key
-+      // temporarily unavailable at load): delete those rows before it.
-+      if (!flyweb_unloaded_rows_.empty()) {
++      // temporarily unavailable at load): delete those rows before it. Only
++      // if cookies can be written this session: with no key at all nothing
++      // new reaches the disk, so deleting the old rows would only lose them
++      // (U3, D8-LINUX-6 B.2). They stay and load again on a start with the key.
++      if (!flyweb_unloaded_rows_.empty() && flyweb_cookies_can_be_written()) {
 +        auto unloaded = flyweb_unloaded_rows_.find(po->cc().Domain());
 +        if (unloaded != flyweb_unloaded_rows_.end()) {
 +          DeleteNonCanonicalCookies(unloaded->second);

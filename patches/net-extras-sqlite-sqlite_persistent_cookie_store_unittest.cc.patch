@@ -1,5 +1,5 @@
 diff --git a/net/extras/sqlite/sqlite_persistent_cookie_store_unittest.cc b/net/extras/sqlite/sqlite_persistent_cookie_store_unittest.cc
-index 9c6aa55ee76c5479bdb8b24521ac466a9dbc1ea0..f9fb7b2c579e7efcf0d9733d9da0727c474a09a4 100644
+index 9c6aa55ee76c5479bdb8b24521ac466a9dbc1ea0..5514a00bcbd53c294af7ba67c31dcb623a3bcc5c 100644
 --- a/net/extras/sqlite/sqlite_persistent_cookie_store_unittest.cc
 +++ b/net/extras/sqlite/sqlite_persistent_cookie_store_unittest.cc
 @@ -6,6 +6,7 @@
@@ -31,7 +31,28 @@ index 9c6aa55ee76c5479bdb8b24521ac466a9dbc1ea0..f9fb7b2c579e7efcf0d9733d9da0727c
  
    // Obtain a closure that can be called to trigger an initialize. If this
    // instance has already been destructed then the returned base::OnceClosure
-@@ -170,6 +178,20 @@ bool CookieCryptor::DecryptString(const std::string& ciphertext,
+@@ -134,6 +142,10 @@ void CookieCryptor::Init(base::OnceClosure callback) {
+       base::Milliseconds(100));
+ }
+ 
++// FlyWeb: while true, CookieCryptor cannot encrypt a non-empty string, as an
++// Encryptor without any key (U3: unreadable `fw1` key file on Linux).
++bool g_flyweb_no_encryption_key = false;
++
+ bool CookieCryptor::EncryptString(const std::string& plaintext,
+                                   std::string* ciphertext) {
+   // SQLite crypto uses OSCrypt Async Encryptor and the behavior for empty
+@@ -144,6 +156,9 @@ bool CookieCryptor::EncryptString(const std::string& plaintext,
+     ciphertext->clear();
+     return true;
+   }
++  if (g_flyweb_no_encryption_key) {
++    return false;
++  }
+   auto result = crypto::aes_cbc::Encrypt(kFixedKey, kFixedIv,
+                                          base::as_byte_span(plaintext));
+   ciphertext->assign(result.begin(), result.end());
+@@ -170,6 +185,20 @@ bool CookieCryptor::DecryptString(const std::string& ciphertext,
    return false;
  }
  
@@ -52,7 +73,7 @@ index 9c6aa55ee76c5479bdb8b24521ac466a9dbc1ea0..f9fb7b2c579e7efcf0d9733d9da0727c
  void CookieCryptor::InitComplete() {
    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
    init_ = true;
-@@ -1294,6 +1316,150 @@ TEST_F(SQLitePersistentCookieStoreTest, UpdateToEncryption) {
+@@ -1294,6 +1323,177 @@ TEST_F(SQLitePersistentCookieStoreTest, UpdateToEncryption) {
    EXPECT_EQ(contents.find("something456ABC"), std::string::npos);
  }
  
@@ -166,6 +187,33 @@ index 9c6aa55ee76c5479bdb8b24521ac466a9dbc1ea0..f9fb7b2c579e7efcf0d9733d9da0727c
 +  EXPECT_EQ(1, count_rows("other"));
 +
 +  // 2. Key back on a later start: the cookie loads with its old value.
++  set_encrypted_value("locked", good_value);
++  cookies = CreateAndLoad(/*crypt_cookies=*/true,
++                          /*restore_old_session_cookies=*/false);
++  EXPECT_THAT(names(cookies),
++              testing::ElementsAre("locked", "other", "readable"));
++  for (const auto& cookie : cookies) {
++    if (cookie->Name() == "locked") {
++      EXPECT_EQ("old", cookie->Value());
++    }
++  }
++  cookies.clear();
++  DestroyStore();
++
++  // 4 (run first, it needs the old value on disk). No encryption key at all
++  // this session (nothing can be written) and the site writes the same
++  // cookie: the row must stay, or it would be lost (U3, D8-LINUX-6 B.2
++  // case 5). It loads again, with its old value, on a start with the key.
++  set_encrypted_value("locked", locked_value);
++  g_flyweb_no_encryption_key = true;
++  cookies = CreateAndLoad(/*crypt_cookies=*/true,
++                          /*restore_old_session_cookies=*/false);
++  EXPECT_THAT(names(cookies), testing::ElementsAre("other", "readable"));
++  cookies.clear();
++  AddCookie("locked", "unsaved", "foo.bar", "/", t0 + base::Microseconds(25));
++  DestroyStore();
++  g_flyweb_no_encryption_key = false;
++  EXPECT_EQ(1, count_rows("locked"));
 +  set_encrypted_value("locked", good_value);
 +  cookies = CreateAndLoad(/*crypt_cookies=*/true,
 +                          /*restore_old_session_cookies=*/false);

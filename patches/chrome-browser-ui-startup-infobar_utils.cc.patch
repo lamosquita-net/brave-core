@@ -1,0 +1,48 @@
+diff --git a/chrome/browser/ui/startup/infobar_utils.cc b/chrome/browser/ui/startup/infobar_utils.cc
+index 598e361a2988674243dd6ace9cc63de2f74ed1e1..c5c2957fb6438936a8c2ebcd757eca8c194fe235 100644
+--- a/chrome/browser/ui/startup/infobar_utils.cc
++++ b/chrome/browser/ui/startup/infobar_utils.cc
+@@ -14,6 +14,8 @@
+ #include "base/memory/weak_ptr.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/rand_util.h"
++#include "base/task/sequenced_task_runner.h"
++#include "base/time/time.h"
+ #include "build/branding_buildflags.h"
+ #include "build/buildflag.h"
+ #include "chrome/browser/browser_process.h"
+@@ -120,7 +122,7 @@ void MaybeShowOSCryptAsyncAvailabilityInfoBar(BrowserWindowInterface* browser) {
+           features::kOSCryptAsyncAvailabilityInfoBar)) {
+     return;
+   }
+-  g_browser_process->os_crypt_async()->GetInstance(base::BindOnce(
++  auto show = base::BindOnce(
+       [](base::WeakPtr<BrowserWindowInterface> browser,
+          scoped_refptr<os_crypt_async::Encryptor> encryptor) {
+         if (encryptor->IsEncryptionAvailable() || !browser ||
+@@ -152,7 +154,24 @@ void MaybeShowOSCryptAsyncAvailabilityInfoBar(BrowserWindowInterface* browser) {
+           OSCryptAsyncAvailabilityInfoBarDelegate::Create(infobar_manager);
+         }
+       },
+-      browser->GetWeakPtr()));
++      browser->GetWeakPtr());
++#if BUILDFLAG(IS_LINUX)
++  // FlyWeb (U3): the `fw1` key file is read before the first tab exists, so
++  // GetInstance() replies at once, from inside the first tab's insertion, and
++  // the bar never showed (D8-LINUX-6, B.2 case 5). When the key came late
++  // (keyring dialog) it did show. Check a bit later, against the tab that is
++  // active then, as in that case.
++  show = base::BindOnce(
++      [](base::OnceCallback<void(scoped_refptr<os_crypt_async::Encryptor>)>
++             show,
++         scoped_refptr<os_crypt_async::Encryptor> encryptor) {
++        base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
++            FROM_HERE, base::BindOnce(std::move(show), std::move(encryptor)),
++            base::Seconds(1));
++      },
++      std::move(show));
++#endif
++  g_browser_process->os_crypt_async()->GetInstance(std::move(show));
+ }
+ }  // namespace
+ 

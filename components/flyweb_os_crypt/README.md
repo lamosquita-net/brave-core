@@ -22,7 +22,9 @@ porte a Chromium 156, `FlyWeb/docs/brave-propio.md` §11.8.2 y §12.
     carga ni se borra, y no tira su eTLD+1. Se vuelve a leer en un arranque con clave. Si en la sesión hay una escritura
     para su `host_key`, antes se borran las filas guardadas de ese `host_key`: así no choca con el índice único y no reaparece
     un valor viejo. Sin escritura para ese `host_key`, un cierre de sesión que solo caduque esa cookie puede no verse
-    hasta el siguiente arranque con clave. El delegado lo sabe por
+    hasta el siguiente arranque con clave. **Sin ninguna clave** (en Linux, con el fichero ilegible) no se escribe nada, y
+    esas filas tampoco se borran: borrarlas solo perdería la cookie. Vuelven con su valor anterior al arrancar con la
+    clave (`DoCommit` lo comprueba con un cifrado de prueba de un byte). El delegado lo sabe por
     `CookieCryptoDelegate::DecryptStringWithTemporaryFailure` (`patches/net-extras-sqlite-cookie_crypto_delegate.h.patch`,
     `patches/services-network-network_context.cc.patch`, con `Encryptor::DecryptFlags::temporarily_unavailable`).
   - **Valor `fw1` ilegible con la clave presente** (valor corrupto, o proveedor no registrado): se pierde esa cookie sola
@@ -49,7 +51,11 @@ pero en un fichero y no en un llavero.
 - **Registro:** `fw1` con precedencia 20 (`chromium_src/chrome/browser/browser_process_impl.cc`). Sin portal de secretos.
   `PosixKeyProvider` (`v10`, clave fija y pública) solo con `--password-store=basic`, y solo para leer lo que haya escrito
   una compilación de prueba: `fw1` cifra todo lo nuevo, también con `basic`.
-- **Cookies:** lo de arriba vale igual. Con la clave en el fichero, «clave ausente» ya solo pasa con el fichero dañado.
+- **Cookies:** lo de arriba vale igual. Con la clave en el fichero, «clave ausente» ya solo pasa con el fichero dañado, y
+  entonces no se escribe ni se borra ninguna cookie.
+- **Barra:** con el fichero ilegible sale la barra de upstream con el texto de FlyWeb (B.1). Como el fichero se lee antes de
+  la primera pestaña, la comprobación espera un segundo (`patches/chrome-browser-ui-startup-infobar_utils.cc.patch`); si
+  no, la barra no salía.
 - La regla del texto claro heredado de `encryptor.cc` es solo de Mac: en Linux no hay 2.x que migrar.
 - **Perfil:** `~/.config/LaMosquita/FlyWeb` (`chromium_src/chrome/common/chrome_paths_linux.cc`).
 - **Límite (aceptado por Titín):** la clave protege los datos copiados sin el perfil (un `Cookies` o `Login Data` en una
