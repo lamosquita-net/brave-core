@@ -1,3 +1,21 @@
+# FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix 50a6430b9d (crbug 577558169, CVE-2026-141754, High), ported from the M158 merge
+
+SEGURIDAD-PORTES-33, 02-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0002`). V8 15.8 50a6430b9d
+(cherry-pick of main cf5e6ef69e; bugs 585407389 and 577558169). Published in the Stable 158.0.8127.107 bulletin as
+CVE-2026-141754, High. No 15.6 merge. Applies as is on 15.6 with `brave-core/0001`.
+
+- **The bug:** in Maglev's truncation pass, a `Float64BinaryNode` marked for Int32 truncation that could not be
+  truncated (one or two non-Int32 inputs) kept the static range cached during graph building, although an input
+  subtree may already have been truncated modulo 2^32. Later range-based optimizations could rely on a wrong range.
+- **The fix:** in that case the node's range is reset to `Range::All()` (case 1 now falls through to case 2).
+  `ProcessFloat64BinaryOp` takes the concrete node type so it can call `set_range()`; every caller in 15.6 passes a
+  `Float64BinaryNode` subclass (`Float64Add/Subtract/Multiply/...` and `Float64SpeculateSafeAdd`). New test
+  `mjsunit/regress/regress-577558169.js`.
+
+**Cache epoch:** no change (Maglev optimization only; no bytecode change).
+
+To check (D8-LINUX): build `d8` and run mjsunit `regress/regress-577558169` and `maglev/*`.
+
 # FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix 00015afca0 (crbug 585624822), ported from the M159 merge
 
 SEGURIDAD-PORTES-33, 02-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0001`). V8 15.9 00015afca0
