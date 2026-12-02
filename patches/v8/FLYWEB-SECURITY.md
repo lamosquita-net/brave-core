@@ -1,3 +1,24 @@
+# FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix 00015afca0 (crbug 585624822), ported from the M159 merge
+
+SEGURIDAD-PORTES-33, 02-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0001`). V8 15.9 00015afca0
+(15.9.128.53; bugs 590972280 and 585624822; cherry-pick of main ac54686f25). Severity not published.
+**Replaced on 03-12-2026 by the official 15.6 merge ddfc97705d** (15.6.75.97, bugs 590971902 and 585624822; rolled into
+Chromium 8078 by f4dff354d2): same `scavenger.cc` code as the earlier port, plus its `heap-unittest.cc` test.
+
+- **The bug:** the scavenger shortcut for flat ConsStrings (`EvacuateShortcutCandidate`) evacuated a young `first`
+  with `EvacuateObjectDefault`, bypassing the ThinString handling. With slots visited as [child, parent, child], two
+  references to the same ThinString could end up pointing to different objects.
+- **The fix:** `EvacuateShortcutCandidate` now scavenges `first` through
+  `ScavengeObject<…, AllowShortcutCandidate::kNo>` (ThinStrings handled, no recursion). `EvacuateThinString` installs a
+  forwarding pointer like every other object.
+- **Port:** `src/heap/scavenger.cc` and `test/unittests/heap/heap-unittest.cc` exactly as in the 15.6 merge ddfc97705d
+  (new test `HeapTest.ScavengerShortcutFlatConsToThinString`).
+
+**Cache epoch:** no change (garbage collector only; no bytecode change).
+
+To check (D8-LINUX): build `d8` and run mjsunit `string*`, `regress/*string*` and a stress pass with
+`--stress-scavenge=100`; unittests `HeapTest.ScavengerShortcutFlatConsToThinString`, `HeapTest.*` and `ScavengerTest.*`.
+
 # FlyWeb: release after 3.2.2 (softmac `seguridad/siguiente-3`), test fix for crbug 587212489 after V8 15.6 merge 32277c89ab
 
 SEGURIDAD-PORTES-33, 01-12-2026 (softmac `FlyWeb/seguridad/siguiente-3/brave-core/0023`). The V8 15.6 merge 32277c89ab
