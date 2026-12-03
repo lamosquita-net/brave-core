@@ -1,3 +1,21 @@
+# FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix dde423cbb0 (crbug 581676353, CVE-2026-141828, Medium), ported from the M158 merge
+
+SEGURIDAD-PORTES-33, 03-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0004`). V8 15.8 dde423cbb0
+(cherry-pick of main 0a81625b98; bugs 585803223 and 581676353). Published in the Stable 158.0.8127.107 bulletin as
+CVE-2026-141828, Medium. No 15.6 merge. Applies as is on 15.6 with `brave-core/0001`–`0003`.
+
+- **The bug:** in Maglev's `ProcessMergePointPredecessors`, the edge-split loop walks the jump targets and indexes the
+  merge state's predecessors with a counter that goes down from `predecessor_count() - 1`. With corrupted (in-sandbox)
+  bytecode, orphaned `BasicBlockRef`s can outnumber the predecessors, so the index goes negative and
+  `predecessor_at()` reads and writes out of bounds in the Zone.
+- **The fix:** an `SBXCHECK_GE(predecessor_index, 0)` at the top of each iteration. `SBXCHECK_GE` exists in 15.6
+  (`src/sandbox/check.h`). New test `mjsunit/sandbox/regress-581676353.js` (uses `%GetBytecode`/`%InstallBytecode` and
+  `--verify-bytecode-full`, all present in 15.6).
+
+**Cache epoch:** no change (Maglev graph building only; no bytecode change).
+
+To check (D8-LINUX): build `d8` (sandbox on) and run mjsunit `sandbox/regress-581676353` and `maglev/*`.
+
 # FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix 28eb1a3806 (crbug 582140839, CVE-2026-141865, Medium), ported from the M158 merge
 
 SEGURIDAD-PORTES-33, 03-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0003`). V8 15.8 28eb1a3806

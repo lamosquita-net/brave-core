@@ -1,5 +1,5 @@
 diff --git a/src/maglev/maglev-graph-builder.cc b/src/maglev/maglev-graph-builder.cc
-index 69fe4b26b5ef19e168e9dbde6525739d5623d34d..6e40f0c95faab00d1b6d85aed7a16c39f1a8da7d 100644
+index 69fe4b26b5ef19e168e9dbde6525739d5623d34d..e444fa3df7d847a5437d7a130d1600d37f0864f2 100644
 --- a/src/maglev/maglev-graph-builder.cc
 +++ b/src/maglev/maglev-graph-builder.cc
 @@ -1807,9 +1807,13 @@ bool IsConsString(ValueNode* string) {
@@ -95,3 +95,11 @@ index 69fe4b26b5ef19e168e9dbde6525739d5623d34d..6e40f0c95faab00d1b6d85aed7a16c39
  
    // Switch on generator state.
    int case_value_base = (*offsets.begin()).case_value;
+@@ -17010,6 +17027,7 @@ void MaglevGraphBuilder::ProcessMergePointPredecessors(
+   }
+   BasicBlockRef* old_jump_targets = jump_targets.Reset();
+   while (old_jump_targets != nullptr) {
++    SBXCHECK_GE(predecessor_index, 0);
+     BasicBlock* predecessor = merge_state.predecessor_at(predecessor_index);
+     CHECK(predecessor);
+     ControlNode* control = predecessor->control_node();
