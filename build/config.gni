@@ -98,23 +98,33 @@ brave_version = "$brave_version_major.$brave_version_minor.$brave_version_build"
 # raises flyweb_build_number (CFBundleVersion, what Sparkle compares).
 flyweb_version = "3.2.3"
 
-# FlyWeb: engine level, the Chrome version whose web platform features are all
-# in this build (softmac FlyWeb/docs/motor.md). It is the major version
-# declared to websites, to every site (no per-site exceptions). Raised only
-# when the whole level is in and tested.
-flyweb_engine_level = 156
+# FlyWeb: the major Chrome version declared to websites, to every site (no
+# per-site exceptions). Since the 3.x it follows the Titin directive of
+# 03-12-2026 (softmac docs/DIRECTIVAS.md #1304/#1305): when what FlyWeb has
+# makes it look like a later Chrome, that version is declared, with the whole
+# fingerprint coherent. 158: the 156 engine plus the CSS and media batch of
+# 157/158 and the new HTML insertion methods (F1+F2), XSLT off and the
+# focus-without-user-activation policy; what 158 has and FlyWeb lacks are
+# absences only (html-in-canvas, streaming HTML, <install>...), never
+# features from a later Chrome. TLS, HTTP/2, QUIC and V8's shipped features
+# are the same in 156 and 158 (softmac FlyWeb/docs/version-declarada-158.md).
+# Above the real major, extensions are checked against the declared full
+# version (extensiones.md, option A; the patches of this same change).
+flyweb_engine_level = 158
 
 # FlyWeb: full Chrome version declared in the client hints (uaFullVersion,
 # fullVersionList): a real Chrome release of flyweb_engine_level for Mac, so
 # the hints a site asks for with Accept-CH match the declared major. Raised
 # together with flyweb_engine_level. The last Stable of the level for Mac in
 # Google's versionhistory (156: .82, checked 05-11-2026; the base is .90).
-flyweb_engine_full_version = "156.0.8078.82"
+# 158: .107, the desktop Stable of 01-12-2026 (Windows and Mac .107/.108,
+# Chrome Releases blog); LOCAL confirms it in versionhistory before building.
+flyweb_engine_full_version = "158.0.8127.107"
 
 # FlyWeb: lowest macOS the declared Chrome runs on. The platformVersion client
 # hint is the real macOS version, raised to this one when it is older (Chrome
 # 127 on Mojave does not exist). Changes with the level: 127-128 "10.15.7",
-# 129-138 "11.7.10", 139-150 "12.7.6", 151+ the last macOS 13 (13.7.8, build
+# 129-138 "11.7.10", 139-150 "12.7.6", 151-159 the last macOS 13 (13.7.8, build
 # 22H730, checked by LOCAL on 06-11-2026; Titin's principle 13, 12-10).
 # Decided by the HUMANO (12-10, F4.8) for privacy: 10.14.6 is a rare value that
 # identifies the user; 10.15.7 is what the frozen User-Agent already says.

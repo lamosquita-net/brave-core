@@ -13,15 +13,13 @@
 namespace flyweb {
 
 // Chrome major version FlyWeb declares to websites (User-Agent and client
-// hints): the last complete engine level (3.0.0: 156, the real engine; it
-// can go above the real major once FlyWeb ports features again). Raised only
-// when every Baseline feature Chrome shipped up to that version is in FlyWeb
-// (softmac FlyWeb/docs/motor.md). Components, the updaters and extensions
-// (minimum_chrome_version, the Web Store's prodversion) use the real version:
-// while the declared level is the real engine they match. If the declared
-// level goes above the real one, extensions need the declared full version
-// again, kFlyWebEngineFullVersion (softmac FlyWeb/docs/extensiones.md, option
-// A). Set in brave/build/config.gni (flyweb_engine_level).
+// hints). 3.0.0: 156, the real engine; from F1+F2 on, 158 (softmac
+// docs/DIRECTIVAS.md #1305, FlyWeb/docs/version-declarada-158.md).
+// Components and the updaters use the real version. Extensions use the
+// declared full version, kFlyWebEngineFullVersion: minimum_chrome_version,
+// the Web Store's prodversion and prodversionmin (softmac
+// FlyWeb/docs/extensiones.md, option A). Set in brave/build/config.gni
+// (flyweb_engine_level).
 inline constexpr int kDeclaredEngineLevel =
     version_info::constants::kFlyWebEngineLevel;
 
