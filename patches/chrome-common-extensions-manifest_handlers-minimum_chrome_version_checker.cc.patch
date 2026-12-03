@@ -1,0 +1,17 @@
+diff --git a/chrome/common/extensions/manifest_handlers/minimum_chrome_version_checker.cc b/chrome/common/extensions/manifest_handlers/minimum_chrome_version_checker.cc
+index ef98f36ba69032e3e15943e0a393a5cce313cb6a..1a032bd16a83372ba0e2a6b7366bb8ed71afcb2f 100644
+--- a/chrome/common/extensions/manifest_handlers/minimum_chrome_version_checker.cc
++++ b/chrome/common/extensions/manifest_handlers/minimum_chrome_version_checker.cc
+@@ -38,7 +38,11 @@ bool MinimumChromeVersionChecker::Parse(Extension* extension,
+     return false;
+   }
+ 
+-  const base::Version& current_version = version_info::GetVersion();
++  // FlyWeb: compare with the Chrome version FlyWeb declares (the Web Store
++  // serves FlyWeb the extensions for that version), not with the real engine.
++  // softmac FlyWeb/docs/extensiones.md, option A.
++  const base::Version current_version(
++      version_info::constants::kFlyWebEngineFullVersion);
+   if (!current_version.IsValid()) {
+     NOTREACHED();
+   }

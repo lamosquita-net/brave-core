@@ -1,0 +1,43 @@
+diff --git a/components/update_client/update_query_params.cc b/components/update_client/update_query_params.cc
+index b865f09a022cc39019911f56e4de0c04e5b6c35a..f63f7b9e848fa22f0f3ccd071967279250ff22fd 100644
+--- a/components/update_client/update_query_params.cc
++++ b/components/update_client/update_query_params.cc
+@@ -5,6 +5,7 @@
+ #include "components/update_client/update_query_params.h"
+ 
+ #include "base/check.h"
++#include "base/strings/string_util.h"
+ #include "base/system/sys_info.h"
+ #include "build/branding_buildflags.h"
+ #include "build/build_config.h"
+@@ -86,9 +87,16 @@ UpdateQueryParamsDelegate* g_delegate = nullptr;
+ 
+ // static
+ std::string UpdateQueryParams::Get(ProdId prod) {
++  std::string extra_params = g_delegate ? g_delegate->GetExtraParams() : "";
++  // FlyWeb: extension requests carry the declared version (see
++  // GetProdVersionForCrx()); components keep the real one.
++  if (prod == CRX) {
++    base::ReplaceFirstSubstringAfterOffset(
++        &extra_params, 0, "prodversion=" + GetProdVersion(),
++        "prodversion=" + GetProdVersionForCrx());
++  }
+   return absl::StrFormat("os=%s&arch=%s&prod=%s%s&acceptformat=crx3,puff", kOs,
+-                         kArch, GetProdIdString(prod),
+-                         g_delegate ? g_delegate->GetExtraParams() : "");
++                         kArch, GetProdIdString(prod), extra_params);
+ }
+ 
+ // static
+@@ -121,6 +129,11 @@ std::string UpdateQueryParams::GetProdVersion() {
+   return std::string(version_info::GetVersionNumber());
+ }
+ 
++// static
++std::string UpdateQueryParams::GetProdVersionForCrx() {
++  return version_info::constants::kFlyWebEngineFullVersion;
++}
++
+ // static
+ void UpdateQueryParams::SetDelegate(UpdateQueryParamsDelegate* delegate) {
+   CHECK(!g_delegate || !delegate || (delegate == g_delegate));

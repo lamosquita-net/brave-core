@@ -1,0 +1,17 @@
+diff --git a/chrome/browser/extensions/chrome_extensions_browser_client.cc b/chrome/browser/extensions/chrome_extensions_browser_client.cc
+index 982247172ea41944b49e337d67f6850d2e806c16..edb8542e6bc2059b7eb863c86b9d41c52fbb150f 100644
+--- a/chrome/browser/extensions/chrome_extensions_browser_client.cc
++++ b/chrome/browser/extensions/chrome_extensions_browser_client.cc
+@@ -614,7 +614,11 @@ bool ChromeExtensionsBrowserClient::IsBackgroundUpdateAllowed() {
+ 
+ bool ChromeExtensionsBrowserClient::IsMinBrowserVersionSupported(
+     const std::string& min_version) {
+-  const base::Version& browser_version = version_info::GetVersion();
++  // FlyWeb: the Web Store's prodversionmin is checked against the declared
++  // Chrome version, as minimum_chrome_version is; otherwise an installed
++  // extension would stop getting updates (softmac FlyWeb/docs/extensiones.md).
++  const base::Version browser_version(
++      version_info::constants::kFlyWebEngineFullVersion);
+   base::Version browser_min_version(min_version);
+   return !browser_version.IsValid() || !browser_min_version.IsValid() ||
+          browser_min_version.CompareTo(browser_version) <= 0;

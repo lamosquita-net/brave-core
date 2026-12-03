@@ -1,0 +1,17 @@
+diff --git a/components/update_client/update_query_params.h b/components/update_client/update_query_params.h
+index d87115c07b9bd2ee45ce06850839f066b4f6aef7..bf3ad5fa1afdb1f6f4672a899a9ebc48a9536ed2 100644
+--- a/components/update_client/update_query_params.h
++++ b/components/update_client/update_query_params.h
+@@ -45,6 +45,12 @@ class UpdateQueryParams {
+   // Returns the current version of Chrome/Chromium.
+   static std::string GetProdVersion();
+ 
++  // FlyWeb: the version sent in extension requests (prod=CRX): the Chrome
++  // version FlyWeb declares, the one minimum_chrome_version is checked
++  // against. The Chrome Web Store only serves an extension whose
++  // minimum_chrome_version fits it (it answers 204 otherwise).
++  static std::string GetProdVersionForCrx();
++
+   // Use this delegate.
+   static void SetDelegate(UpdateQueryParamsDelegate* delegate);
+ };
