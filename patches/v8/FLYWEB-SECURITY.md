@@ -1,3 +1,25 @@
+# FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix e3c68409ba (crbug 585624829), official 15.6 merge
+
+SEGURIDAD-PORTES-33, 03-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0005`). V8 15.6 e3c68409ba
+(15.6.75.98; cherry-pick of main 19e0ce82c7; bugs 590972228 and 585624829). Official 15.6 merge, applied as is with
+`git am` on top of `brave-core/0001`–`0004`. Severity not published. Same code as the 15.8 (3655547eed) and 15.9
+(c84452baaa) merges.
+
+- **The bug:** `LiveObjectRange::iterator::AdvanceToNextMarkedObject` read an object's map and then that map's
+  `instance_size` without checking that the object still had that map. The concurrent sweeper could read a map, the main
+  thread could migrate the object in place to a map outside the initial map's transition tree, and in-object slack
+  tracking could then shrink the old map's `instance_size`: the sweeper took the shrunk size as the object's size.
+- **The fix:** `CompleteInobjectSlackTracking` publishes the shrunk `instance_size` with a release store; concurrent
+  `LiveObjectRange` iterations read JSObject map instance sizes with an acquire load and reload the object's map
+  afterwards to confirm it has not changed. `LiveObjectRange` becomes a template on `ConcurrencyMode`; the merge updates
+  every caller in 15.6 (`mark-compact.cc`, `minor-mark-sweep.cc`, `sweeper.cc`, `mark-sweep-utilities.cc` and the cctest
+  `test/cctest/heap/test-mark-compact.cc`). No new test.
+
+**Cache epoch:** no change (garbage collector and map size publication only; no bytecode change).
+
+To check (D8-LINUX): build `d8` and `cctest`; run cctest `test-mark-compact/*` and mjsunit with `--stress-compaction`
+and `--concurrent-sweeping` defaults.
+
 # FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix dde423cbb0 (crbug 581676353, CVE-2026-141828, Medium), ported from the M158 merge
 
 SEGURIDAD-PORTES-33, 03-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0004`). V8 15.8 dde423cbb0

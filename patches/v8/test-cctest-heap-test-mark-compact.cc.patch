@@ -1,0 +1,14 @@
+diff --git a/test/cctest/heap/test-mark-compact.cc b/test/cctest/heap/test-mark-compact.cc
+index 84f7d25ea5a129377aa2d387aec525993735423d..7b164b82e8af2c3dcb8ae9359a3208b90b0f7a42 100644
+--- a/test/cctest/heap/test-mark-compact.cc
++++ b/test/cctest/heap/test-mark-compact.cc
+@@ -370,7 +370,8 @@ TEST(Regress5829) {
+   heap->CreateFillerObjectAt(old_end - kTaggedSize, kTaggedSize);
+   heap->FreeMainThreadLinearAllocationAreas();
+   NormalPage* page = NormalPage::FromAddress(array->address());
+-  for (auto object_and_size : LiveObjectRange(page)) {
++  for (auto object_and_size :
++       LiveObjectRange<ConcurrencyMode::kSynchronous>(page)) {
+     CHECK(!IsFreeSpaceOrFiller(object_and_size.first));
+   }
+ }

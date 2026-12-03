@@ -1,0 +1,24 @@
+diff --git a/src/heap/mark-compact.cc b/src/heap/mark-compact.cc
+index 6712456d29aa5a7032bd7280b141853d476c6de3..5cd50d062c7d72c34d4439278c59357dd7fb3577 100644
+--- a/src/heap/mark-compact.cc
++++ b/src/heap/mark-compact.cc
+@@ -4837,7 +4837,8 @@ bool LiveObjectVisitor::VisitMarkedObjects(NormalPage* page, Visitor* visitor,
+                                            Tagged<HeapObject>* failed_object) {
+   TRACE_EVENT(TRACE_DISABLED_BY_DEFAULT("v8.gc"),
+               "LiveObjectVisitor::VisitMarkedObjects");
+-  for (auto [object, size] : LiveObjectRange(page)) {
++  for (auto [object, size] :
++       LiveObjectRange<ConcurrencyMode::kSynchronous>(page)) {
+     if (!visitor->Visit(object, size)) {
+       *failed_object = object;
+       return false;
+@@ -4851,7 +4852,8 @@ void LiveObjectVisitor::VisitMarkedObjectsNoFail(NormalPage* page,
+                                                  Visitor* visitor) {
+   TRACE_EVENT(TRACE_DISABLED_BY_DEFAULT("v8.gc"),
+               "LiveObjectVisitor::VisitMarkedObjectsNoFail");
+-  for (auto [object, size] : LiveObjectRange(page)) {
++  for (auto [object, size] :
++       LiveObjectRange<ConcurrencyMode::kSynchronous>(page)) {
+     const bool success = visitor->Visit(object, size);
+     USE(success);
+     DCHECK(success);

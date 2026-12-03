@@ -1,0 +1,14 @@
+diff --git a/src/heap/mark-sweep-utilities.cc b/src/heap/mark-sweep-utilities.cc
+index 20974333f6d8197412715a64eda8a983a8c98062..dd3aaf4c6b17884c6e58cd9d48554981b8619ed4 100644
+--- a/src/heap/mark-sweep-utilities.cc
++++ b/src/heap/mark-sweep-utilities.cc
+@@ -41,7 +41,8 @@ void MarkingVerifierBase::VerifyMarkingOnPage(const NormalPage* page,
+                                               Address start, Address end) {
+   Address next_object_must_be_here_or_later = start;
+ 
+-  for (auto [object, size] : LiveObjectRange(page)) {
++  for (auto [object, size] :
++       LiveObjectRange<ConcurrencyMode::kSynchronous>(page)) {
+     Address current = object.address();
+     if (current < start) continue;
+     if (current >= end) break;

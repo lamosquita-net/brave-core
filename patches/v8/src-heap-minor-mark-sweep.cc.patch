@@ -1,0 +1,14 @@
+diff --git a/src/heap/minor-mark-sweep.cc b/src/heap/minor-mark-sweep.cc
+index fff48f019c6660412409d01e2d79e0cb8259db6e..dcdb6e17a0f8a34be5ccdad40d9f5b226a06491c 100644
+--- a/src/heap/minor-mark-sweep.cc
++++ b/src/heap/minor-mark-sweep.cc
+@@ -806,7 +806,8 @@ void MinorMarkSweepCollector::TraceFragmentation() {
+   size_t allocatable_bytes = 0;
+   for (NormalPage* p : *new_space) {
+     Address free_start = p->area_start();
+-    for (auto [object, size] : LiveObjectRange(p)) {
++    for (auto [object, size] :
++         LiveObjectRange<ConcurrencyMode::kSynchronous>(p)) {
+       Address free_end = object.address();
+       if (free_end != free_start) {
+         size_t free_bytes = free_end - free_start;
