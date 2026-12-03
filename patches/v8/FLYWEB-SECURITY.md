@@ -1,3 +1,21 @@
+# FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix df6bb313a8 (crbug 589005172), official 15.6 merge
+
+SEGURIDAD-PORTES-33, 03-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0006`). V8 15.6 df6bb313a8
+(15.6.75.99; cherry-pick of main 0276fdb4f3; bugs 592451690 and 589005172). Official 15.6 merge, applied as is with
+`git am` on top of `brave-core/0001`–`0005`. Severity not published. Same fix as the 15.8 (5ce7f7f1e0) and 15.9
+(526e9e909b) merges.
+
+- **The bug:** on `JumpLoop`, Ignition and Sparkplug load the cached OSR code, check that it is not marked for
+  deoptimization, call the bytecode budget interrupt and then enter the code. The interrupt may mark the code for
+  deoptimization (for example through a GC), so the code could be entered while already marked.
+- **The fix:** the shared `OnStackReplacement` builtin helper rechecks the mark after its last runtime call and returns
+  to the caller if it is set; the next `JumpLoop` clears the cached slot. Ported to x64, arm64, arm and ia32 (FlyWeb
+  ships x86_64 only, so the x64 builtin is the one that matters). New test `mjsunit/sandbox/regress/regress-589005172.js`.
+
+**Cache epoch:** no change (builtins only; no bytecode change).
+
+To check (D8-LINUX): build `d8` (sandbox on) and run mjsunit `sandbox/regress/regress-589005172` and `compiler/osr*`.
+
 # FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix e3c68409ba (crbug 585624829), official 15.6 merge
 
 SEGURIDAD-PORTES-33, 03-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0005`). V8 15.6 e3c68409ba

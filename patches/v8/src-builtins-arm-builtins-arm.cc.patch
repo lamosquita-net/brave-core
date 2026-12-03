@@ -1,0 +1,34 @@
+diff --git a/src/builtins/arm/builtins-arm.cc b/src/builtins/arm/builtins-arm.cc
+index b3b37efa1f84679d976533aa64eef4c5eadf4a67..517ca70de8c0ef7c1a8528086d9d66c9673be62c 100644
+--- a/src/builtins/arm/builtins-arm.cc
++++ b/src/builtins/arm/builtins-arm.cc
+@@ -1903,10 +1903,7 @@ void OnStackReplacement(MacroAssembler* masm, OsrSourceTier source,
+                         Register expected_param_count) {
+   Label jump_to_optimized_code;
+   {
+-    // If maybe_target_code is not null, no need to call into runtime. A
+-    // precondition here is: if maybe_target_code is an InstructionStream
+-    // object, it must NOT be marked_for_deoptimization (callers must ensure
+-    // this).
++    // If maybe_target_code is not null, no need to call into runtime.
+     __ cmp(maybe_target_code, Operand(Smi::zero()));
+     __ b(ne, &jump_to_optimized_code);
+   }
+@@ -1943,6 +1940,17 @@ void OnStackReplacement(MacroAssembler* masm, OsrSourceTier source,
+     __ bind(&next);
+   }
+ 
++  // The code may have been marked for deoptimization since the caller loaded
++  // it, e.g. by a GC during the budget interrupt. Return to the caller in that
++  // case. There are no further runtime calls between here and OSR entry.
++  {
++    Label not_marked;
++    __ TestCodeIsMarkedForDeoptimization(r0, r1);
++    __ b(eq, &not_marked);
++    __ Ret();
++    __ bind(&not_marked);
++  }
++
+   if (source == OsrSourceTier::kInterpreter) {
+     // Drop the handler frame that is be sitting on top of the actual
+     // JavaScript frame. This is the case then OSR is triggered from bytecode.
