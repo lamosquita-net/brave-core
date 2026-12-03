@@ -1,3 +1,21 @@
+# FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix a48ee922c8 (crbug 581561962, CVE-2026-141730, Medium), ported from the M158 merge
+
+SEGURIDAD-PORTES-33, 03-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0007`). V8 15.8 a48ee922c8
+(cherry-pick of main d9eaf4ce29; bugs 584998046 and 581561962). Published in the Stable 158.0.8127.107 bulletin as
+CVE-2026-141730, Medium. No 15.6 merge. Applies as is on 15.6 with `brave-core/0001`–`0006`.
+
+- **The bug:** `Number.prototype.toString(radix)` kept the radix as a boxed `Number` after `ToInteger_Inline`. An
+  out-of-Smi-range radix becomes a HeapNumber; with in-sandbox memory corruption its value can change between the range
+  check and its later use (`IntToString`, `DoubleToStringWithRadix`), reaching them with an invalid radix.
+- **The fix:** the radix is unboxed once into an `int32` (`Cast<Smi>` or `RangeError`), range-checked and only that value
+  is used afterwards; `IntToString` gets a `dcheck` for `[2, 36]`. `SmiToInt32`, `SmiFromInt32` and the
+  `DoubleToStringWithRadix(Number, Number)` runtime exist in 15.6. New test `mjsunit/sandbox/regress-581561962.js`
+  (uses `Sandbox.getAddressOf`/`getSizeOf`, present in 15.6).
+
+**Cache epoch:** no change (Torque builtin only; no bytecode change).
+
+To check (D8-LINUX): build `d8` (sandbox on) and run mjsunit `sandbox/regress-581561962` and `number-tostring*`.
+
 # FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix df6bb313a8 (crbug 589005172), official 15.6 merge
 
 SEGURIDAD-PORTES-33, 03-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0006`). V8 15.6 df6bb313a8
