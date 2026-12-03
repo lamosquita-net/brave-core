@@ -1,3 +1,19 @@
+# FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix 28eb1a3806 (crbug 582140839, CVE-2026-141865, Medium), ported from the M158 merge
+
+SEGURIDAD-PORTES-33, 03-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0003`). V8 15.8 28eb1a3806
+(cherry-pick of main 37455befd5; bugs 586067220 and 582140839). Published in the Stable 158.0.8127.107 bulletin as
+CVE-2026-141865, Medium. No 15.6 merge. Applies as is on 15.6 with `brave-core/0001`–`0002`.
+
+- **The bug:** `HeapObject::HeapObjectShortPrint` recursively prints nested tagged fields of several object types
+  (`JSPrimitiveWrapper`, `Tuple2`, `Cell`, `PropertyCell`, `ContextCell`, ...). With in-sandbox memory corruption, an
+  attacker can build arbitrarily deep chains or cycles of such objects and exhaust the native stack during printing.
+- **The fix:** with `V8_ENABLE_SANDBOX`, a thread-local recursion depth limits nesting to 4 and prints `<...>` beyond.
+  `ScopedModification` (`src/common/scoped-modification.h`) exists in 15.6.
+
+**Cache epoch:** no change (diagnostic printing only; no bytecode change).
+
+To check (D8-LINUX): build `d8` (sandbox on) and run mjsunit `regress/*` with `--print-*`-free defaults; no new test.
+
 # FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix 50a6430b9d (crbug 577558169, CVE-2026-141754, High), ported from the M158 merge
 
 SEGURIDAD-PORTES-33, 02-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0002`). V8 15.8 50a6430b9d
