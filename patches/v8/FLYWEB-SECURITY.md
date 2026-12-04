@@ -1,3 +1,24 @@
+# FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix 3b82dd063c (crbug 581085888, CVE-2026-141767, Medium), ported from the M158 merge
+
+SEGURIDAD-PORTES-33, 04-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0009`). V8 15.8 3b82dd063c
+(cherry-pick of main 93d66d3b6f; bugs 584998105 and 581085888). Published in the Stable 158.0.8127.107 bulletin as
+CVE-2026-141767, Medium. No 15.6 merge. Applies as is on 15.6 with `brave-core/0001`–`0008`, tests included.
+
+- **The bug:** when `Graph::TurnLoopIntoMerge` runs in the last CopyingPhase before instruction selection, single-input
+  `PhiOp`s reach `InstructionSelector::VisitPhi`. A 1-input `PhiInstruction` on a single-predecessor block puts the phi
+  move at the predecessor's END gap, while `LiveRangeConnector` and `SpillPlacer` put boundary moves at the block's
+  START gap, so the phi move can clobber a live-through register before it is moved or spilled (wrong machine code).
+- **The fix:** 1-input `PhiOp`s are lowered with `EmitIdentity()` (present in 15.6) instead of a `PhiInstruction`.
+  Plus the unittest `TurboshaftInstructionSelectorPhiTest.SingleInput` and the mjsunit test
+  `regress/wasm/regress-581085888.js` (its `WasmModuleBuilder` helpers exist in 15.6).
+
+**Cache epoch:** this changes optimized code, and Turboshaft code for Wasm is kept in the Wasm code cache, so
+**`kFlyWebCacheEpoch` 41 -> 42**, once, for the release that carries `siguiente-4` (not done here: one bump for the
+whole release, as with `siguiente-2` and `siguiente-3`). Any other V8 change added to that release is covered by it.
+
+To check (D8-LINUX): `d8`, mjsunit `regress/wasm/regress-581085888` and `compiler/*`, `wasm/*`; unittests
+`*TurboshaftInstructionSelectorPhiTest*`.
+
 # FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix c292af6c15 (crbug 581085117, CVE-2026-141876, Medium), ported from the M158 merge
 
 SEGURIDAD-PORTES-33, 04-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0008`). V8 15.8 c292af6c15

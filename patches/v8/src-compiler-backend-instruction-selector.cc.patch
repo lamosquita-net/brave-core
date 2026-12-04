@@ -1,0 +1,15 @@
+diff --git a/src/compiler/backend/instruction-selector.cc b/src/compiler/backend/instruction-selector.cc
+index 2fe007252dfdcffa4e3c59cad0e719e15a8dea09..1ada43a0f86c3219d835c4581a9d825479caf827 100644
+--- a/src/compiler/backend/instruction-selector.cc
++++ b/src/compiler/backend/instruction-selector.cc
+@@ -2097,6 +2097,10 @@ void InstructionSelector::VisitOsrValue(OpIndex node) {
+ void InstructionSelector::VisitPhi(OpIndex node) {
+   const Operation& op = Get(node);
+   DCHECK_EQ(op.input_count, PredecessorCount(current_block_));
++  if (V8_UNLIKELY(op.input_count == 1)) {
++    EmitIdentity(node);
++    return;
++  }
+   PhiInstruction* phi = instruction_zone()->template New<PhiInstruction>(
+       instruction_zone(), GetVirtualRegister(node),
+       static_cast<size_t>(op.input_count));
