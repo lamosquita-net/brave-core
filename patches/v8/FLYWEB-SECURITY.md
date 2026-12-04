@@ -1,3 +1,23 @@
+# FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix c292af6c15 (crbug 581085117, CVE-2026-141876, Medium), ported from the M158 merge
+
+SEGURIDAD-PORTES-33, 04-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0008`). V8 15.8 c292af6c15
+(cherry-pick of main 63841e8e21; bugs 584998312 and 581085117). Published in the Stable 158.0.8127.107 bulletin as
+CVE-2026-141876, Medium. No 15.6 merge. The code applies as is on 15.6 with `brave-core/0001`–`0007`.
+
+- **The bug:** StandardFrames and TypedFrames share the stack slot at `kContextOrFrameTypeOffset` and tell a Context from
+  a frame-type marker by HeapObject vs Smi. A materialized Context corrupted in-sandbox into a Smi-valued HeapNumber
+  before lazy deoptimization is unboxed by `TranslatedValue::GetValue()` to a Smi, which can write a frame-type marker
+  into an unoptimized frame's context slot (stack walking then misreads the frame).
+- **The fix:** `PushTranslatedContext()` SBXCHECKs that the unoptimized frame's context slot is a HeapObject, and
+  `Deoptimizer::MaterializeHeapObjects()` SBXCHECKs every materialized value. The other two `"context"` pushes (builtin
+  continuation and construct stub frames) are unchanged, as upstream.
+- **Test left out:** `mjsunit/sandbox/regress/regress-581085117.js` needs `Sandbox.getInstanceTypeIdFor('HEAP_NUMBER_TYPE')`
+  and the HeapNumber `value` field offset, which the 15.6 sandbox testing maps (`src/sandbox/testing.cc`) do not have.
+
+**Cache epoch:** no change (deoptimizer C++ only; no bytecode or snapshot change).
+
+To check (D8-LINUX): build `d8` (sandbox on) and run mjsunit `sandbox/*`, `deopt*` and `compiler/deopt*`.
+
 # FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix a48ee922c8 (crbug 581561962, CVE-2026-141730, Medium), ported from the M158 merge
 
 SEGURIDAD-PORTES-33, 03-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0007`). V8 15.8 a48ee922c8
