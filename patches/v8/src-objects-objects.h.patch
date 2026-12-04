@@ -1,0 +1,21 @@
+diff --git a/src/objects/objects.h b/src/objects/objects.h
+index 91258503a2cbbbabf022f77e5948c7810fbe36c3..236946411851eca7ef02cd840c358c2a69b5c548 100644
+--- a/src/objects/objects.h
++++ b/src/objects/objects.h
+@@ -428,9 +428,14 @@ class Object : public AllStatic {
+ 
+   V8_WARN_UNUSED_RESULT static MaybeHandle<JSAny> GetPropertyWithAccessor(
+       LookupIterator* it);
++  V8_WARN_UNUSED_RESULT static MaybeHandle<JSAny> GetPropertyWithAccessor(
++      LookupIterator* it, DirectHandle<AccessorInfo> info);
+   V8_WARN_UNUSED_RESULT static Maybe<bool> SetPropertyWithAccessor(
+-      LookupIterator* it, DirectHandle<Object> value,
+-      Maybe<ShouldThrow> should_throw);
++      LookupIterator* it, DirectHandle<Object> structure,
++      DirectHandle<Object> value, Maybe<ShouldThrow> should_throw);
++  V8_WARN_UNUSED_RESULT static Maybe<bool> SetPropertyWithAccessor(
++      LookupIterator* it, DirectHandle<AccessorInfo> info,
++      DirectHandle<Object> value, Maybe<ShouldThrow> should_throw);
+ 
+   V8_WARN_UNUSED_RESULT static MaybeHandle<JSAny> GetPropertyWithDefinedGetter(
+       DirectHandle<JSAny> receiver, DirectHandle<JSReceiver> getter);

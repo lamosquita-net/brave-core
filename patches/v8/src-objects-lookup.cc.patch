@@ -1,5 +1,5 @@
 diff --git a/src/objects/lookup.cc b/src/objects/lookup.cc
-index 27af06bca45bea516ce3aa8a9789df011227c17a..3e15dd8e2cce92b89fb2207c12c256bd79ea51fc 100644
+index 27af06bca45bea516ce3aa8a9789df011227c17a..301b4cca914d1098e25a65818a16acb1d7a8a091 100644
 --- a/src/objects/lookup.cc
 +++ b/src/objects/lookup.cc
 @@ -80,6 +80,7 @@ void LookupIterator::Next() {
@@ -27,3 +27,22 @@ index 27af06bca45bea516ce3aa8a9789df011227c17a..3e15dd8e2cce92b89fb2207c12c256bd
    Tagged<Map> map = orig_map;
    do {
      Tagged<JSReceiver> maybe_holder = NextHolder(map);
+@@ -902,8 +906,7 @@ Maybe<bool> LookupIterator::TransitionToAccessorProperty(
+   }
+ 
+   DirectHandle<AccessorPair> pair;
+-  if (state() == ACCESSOR && IsAccessorPair(*GetAccessors())) {
+-    pair = Cast<AccessorPair>(GetAccessors());
++  if (state() == ACCESSOR && TryCast<AccessorPair>(GetAccessors(), &pair)) {
+     // If the component and attributes are identical, nothing has to be done.
+     if (pair->Equals(*getter, *setter)) {
+       if (property_details().attributes() == attributes) {
+@@ -1562,7 +1565,7 @@ bool LookupIterator::LookupCachedProperty(
+   }
+ 
+   DCHECK_EQ(state(), LookupIterator::ACCESSOR);
+-  DCHECK(IsAccessorPair(*GetAccessors()));
++  DCHECK(IsAccessorPair(*accessor_pair));
+ 
+   Tagged<Object> getter = accessor_pair->getter();
+   std::optional<Tagged<Name>> maybe_name =

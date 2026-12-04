@@ -1,3 +1,31 @@
+# FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix a12049bc97 (crbug 581436208, CVE-2026-141821, Medium), ported from the M158 merge
+
+SEGURIDAD-PORTES-33, 04-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0011`). V8 15.8 a12049bc97
+(cherry-pick of main ba30a68744; bugs 585407261 and 581436208). Published in the Stable 158.0.8127.107 bulletin as
+CVE-2026-141821, Medium. No 15.6 merge. Applies as is on 15.6 with `brave-core/0001`–`0010`, test included.
+
+- **The bug (sandbox bypass):** `LookupIterator::GetAccessors()` reads the accessor object from the in-sandbox
+  `DescriptorArray` or property dictionary on every call. Callers checked the type once (`AccessorInfo` or
+  `AccessorPair`) and then fetched it again, e.g. inside `Object::GetPropertyWithAccessor()` and
+  `Object::SetPropertyWithAccessor()`, so a concurrent in-sandbox write could swap an `AccessorInfo` for an
+  `AccessorPair` between check and use (type confusion outside the sandbox). Callers touched:
+  `JSReceiver::GetDataProperty()`, `JSReceiver::TryGetDataProperty()`, `JSReceiver::GetOwnPropertyDescriptor()`,
+  `JSObject::DefineOwnPropertyIgnoreAttributes()`, `Object::SetPropertyInternal()`, `Object::SetSuperProperty()` and
+  `LookupIterator::TransitionToAccessorProperty()`.
+- **The fix:** the accessors are fetched once and passed down: new overloads
+  `Object::GetPropertyWithAccessor(it, DirectHandle<AccessorInfo>)` and
+  `Object::SetPropertyWithAccessor(it, DirectHandle<AccessorInfo>, ...)`; the old setter overload now takes the
+  already-fetched structure. Every caller of the removed setter signature in 15.6 (`js-objects.cc` and two in
+  `objects.cc`) is updated by the patch itself. Plus the test `sandbox/regress/regress-581436208.js` (its `Map`
+  `bit_field3` bit and `NameDictionary` offsets match 15.6).
+- `js-objects.cc` and `lookup.cc` already carry FlyWeb patches; the fix applies on top without conflict and both `.patch`
+  files are regenerated against 15.6.75.66 (917584bd).
+
+**Cache epoch:** no change (runtime C++ only, no generated code or builtins).
+
+To check (D8-LINUX): `d8`, mjsunit `sandbox/regress/regress-581436208` (needs a build with `v8_enable_sandbox` and
+`--sandbox-testing`), and `es6/*`, `regress/*` for accessor behaviour.
+
 # FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix 4b54bf8e19 (crbug 588793692), official 15.6 merge
 
 SEGURIDAD-PORTES-33, 04-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0010`). **Official merge to V8 15.6
