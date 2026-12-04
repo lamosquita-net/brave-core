@@ -1,3 +1,12 @@
+# FlyWeb 3.3.0: cache epoch
+
+SEGURIDAD-PORTES-33, 04-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0013`; asked by COORDINACIÓN-66,
+buzón note 20261204-1900). Titín decided (04-12, softmac `docs/DIRECTIVAS.md`, #1314) that there is no 3.2.4 and that
+`siguiente-4` ships in the 3.3.0. Its V8 changes include `brave-core/0009` (3b82dd063c, crbug 581085888) and
+`brave-core/0010` (4b54bf8e19, crbug 588793692), which change optimized code (also Wasm code kept in the Wasm code
+cache), so **`kFlyWebCacheEpoch` 41 -> 42**, once, for the whole release. Any other V8 change added to `siguiente-4`
+is covered by this same bump.
+
 # FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix 8f8da5c31b (crbug 580248117, CVE-2026-141703, Medium), ported from the M158 merge
 
 SEGURIDAD-PORTES-33, 04-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0012`). V8 15.8 8f8da5c31b

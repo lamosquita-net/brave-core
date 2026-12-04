@@ -1,8 +1,8 @@
 diff --git a/src/utils/version.cc b/src/utils/version.cc
-index 550db661144947dbc31b5eb62c0da7ea2e6e1139..f2b36f3e3523a034564087d0ca8db6ad398f47d1 100644
+index 550db661144947dbc31b5eb62c0da7ea2e6e1139..fbcbe1c4afb26fa52c50c20d31fff5ba64adf514 100644
 --- a/src/utils/version.cc
 +++ b/src/utils/version.cc
-@@ -27,9 +27,67 @@ bool Version::candidate_ = (V8_IS_CANDIDATE_VERSION != 0);
+@@ -27,9 +27,70 @@ bool Version::candidate_ = (V8_IS_CANDIDATE_VERSION != 0);
  const char* Version::soname_ = SONAME;
  const char* Version::version_string_ = V8_VERSION_STRING;
  
@@ -61,8 +61,11 @@ index 550db661144947dbc31b5eb62c0da7ea2e6e1139..f2b36f3e3523a034564087d0ca8db6ad
 +// representation, which changes optimized code). 41 = the FlyWeb release
 +// after 3.2.2 (softmac seguridad/siguiente-3: the M159 Intl merge 1faf157db2,
 +// Intl.Locale tags through String::ToStdString, which changes the code of the
-+// Intl builtins).
-+constexpr int kFlyWebCacheEpoch = 41;
++// Intl builtins). 42 = FlyWeb 3.3.0 (softmac seguridad/siguiente-4: the V8
++// 15.8 merge 3b82dd063c, single-input Turboshaft phis through EmitIdentity, and
++// the 15.6 merge 4b54bf8e19, dead speculative Div/Mod as DeadValue, which
++// change optimized code, also Wasm code kept in the Wasm code cache).
++constexpr int kFlyWebCacheEpoch = 42;
 +
  uint32_t Version::Hash() {
    base::Hasher hasher;
