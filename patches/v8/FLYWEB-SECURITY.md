@@ -1,3 +1,24 @@
+# FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix 4b54bf8e19 (crbug 588793692), official 15.6 merge
+
+SEGURIDAD-PORTES-33, 04-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0010`). **Official merge to V8 15.6
+`4b54bf8e19`** (15.6.75.101, main 685f4b057f; bugs 593323108 and 588793692; 04-12). Severity not published. Same fix as
+the 15.8 merge 66777daecc and the 15.9 merge 5a6df0df0d. Applies as is with `git am` on top of `brave-core/0001`–`0009`.
+
+- **The bug:** when a speculative SignedSmall division or modulus gets `Type::None()` during retyping (an input failing
+  its SignedSmall check), pure uses become `DeadValue(node)`. Its truncated `Int32Div`/`Int32Mod` lowering called
+  `DeferReplacement` directly, cutting the dependency of `DeadValue` on the deopting check, so the scheduler could sink
+  it past `DeadValue` branches (optimized code running on a value that should have deoptimized).
+- **The fix:** `ReplaceWithValueNode()` (split out of `ReplaceWithPureNode()`) is used for those two lowerings, and
+  `SimplifiedLoweringVerifier` checks the inputs of `DeadValue`. Plus the test `compiler/regress-588793692.js`.
+- `simplified-lowering.cc` and `simplified-lowering-verifier.cc` already carry FlyWeb patches (2a154b5db9 and others);
+  the merge applies on top without conflict and both `.patch` files are regenerated against 15.6.75.66 (917584bd).
+
+**Cache epoch:** this changes optimized code, so it is covered by the one bump the release that carries `siguiente-4`
+needs (**`kFlyWebCacheEpoch` 41 -> 42**, see `brave-core/0009`).
+
+To check (D8-LINUX): `d8`, mjsunit `compiler/regress-588793692` and `compiler/*` (also with `--turbo-verify`-style
+debug checks in a debug build: the verifier change is `CHECK`-based but only runs when the verifier is on).
+
 # FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix 3b82dd063c (crbug 581085888, CVE-2026-141767, Medium), ported from the M158 merge
 
 SEGURIDAD-PORTES-33, 04-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0009`). V8 15.8 3b82dd063c
