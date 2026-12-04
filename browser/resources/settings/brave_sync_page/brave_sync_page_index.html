@@ -3,6 +3,15 @@
   cr-view-manager[show-all] [slot=view][data-parent-view-id] {
     display: none;
   }
+
+  /* FlyWeb: the FlySync subpage (account, device list, sync settings) is
+     taller than the window. cr-view-manager places views with
+     position: absolute and top/bottom 0, so the card took the height of the
+     window and its content painted outside it. Let the open view grow with its
+     content, as Chromium's privacy and performance pages do. */
+  cr-view-manager [slot=view]:not(.closing) {
+    position: initial;
+  }
 </style>
 
 <cr-view-manager id="viewManager" class="cr-centered-card-container"
