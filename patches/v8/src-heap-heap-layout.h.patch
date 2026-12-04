@@ -1,0 +1,18 @@
+diff --git a/src/heap/heap-layout.h b/src/heap/heap-layout.h
+index 94f67ed8805efa1cf44229def74b3cc3ef417321..f9e6214b53021f872cbec4a038f4f2a6f628076a 100644
+--- a/src/heap/heap-layout.h
++++ b/src/heap/heap-layout.h
+@@ -80,6 +80,13 @@ class TrustedHeapLayout final : public AllStatic {
+   // Returns whether `object` is allocated on a black page (during
+   // incremental/concurrent marking).
+   static V8_INLINE bool InBlackAllocatedPage(Tagged<HeapObject> object);
++
++  // Returns whether `object` is in the young generation.
++  static V8_INLINE bool InYoungGeneration(Tagged<HeapObject> object);
++
++ private:
++  V8_EXPORT_PRIVATE static bool InYoungGenerationForStickyMarkbits(
++      Tagged<HeapObject> object);
+ };
+ 
+ }  // namespace v8::internal

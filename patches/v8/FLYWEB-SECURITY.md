@@ -1,3 +1,28 @@
+# FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix 8f8da5c31b (crbug 580248117, CVE-2026-141703, Medium), ported from the M158 merge
+
+SEGURIDAD-PORTES-33, 04-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0012`). V8 15.8 8f8da5c31b
+(cherry-pick of main 1fe7d7f83d; bugs 584998373, 429538831 and 580248117). Published in the Stable 158.0.8127.107
+bulletin as CVE-2026-141703, Medium. No 15.6 merge. Applies as is on 15.6 with `brave-core/0001`–`0011`, test included.
+
+- **The bug (sandbox bypass):** `JSArrayBuffer::CreateExtension()` and
+  `IsolateForPointerCompression::GetExternalPointerTableSpaceFor()` decided whether an object is young from the
+  in-sandbox `MemoryChunk` flags. Corrupting those flags could give an `ArrayBufferExtension` a sweeper generation that
+  does not match its `ExternalPointerTable` space, so the young sweeper could free an extension still in use
+  (use-after-free outside the sandbox).
+- **The fix:** new `TrustedHeapLayout::InYoungGeneration()`, which uses the out-of-sandbox `BasePage` owner space (and,
+  with sticky mark bits, the trusted page flags and the marking bitmap), used in those two places. Adds test-only
+  synchronization points in `ArrayBufferSweeper` and `JSArrayBuffer::CreateExtension()`, and the test
+  `sandbox/regress/regress-580248117.js`, skipped in builds without test-only sync points (`mjsunit.status`). All the
+  APIs it uses (`BasePage::owner_identity()`, `MutablePage::trusted_main_thread_flags_`,
+  `MemoryChunk::kIsOnlyOldOrMajorGCInProgressMask`, `MarkBitFromAddress(isolate, bitmap, address)`,
+  `SYNCHRONIZATION_POINT_TEST_ONLY`, `%BlockAt`, the sandbox field `extension` of `JS_ARRAY_BUFFER_TYPE`) exist in 15.6.
+- `mjsunit.status` already carries a FlyWeb patch; its `.patch` is regenerated against 15.6.75.66 (917584bd).
+
+**Cache epoch:** no change (heap and sandbox C++ only, no generated code or builtins).
+
+To check (D8-LINUX): `d8`, mjsunit `sandbox/regress/regress-580248117` (needs `v8_enable_sandbox`, `--sandbox-testing`
+and a build with test-only sync points), and `mjsunit/*` with `--stress-scavenge` for the heap paths.
+
 # FlyWeb: release after 3.2.3 (softmac `seguridad/siguiente-4`), V8 fix a12049bc97 (crbug 581436208, CVE-2026-141821, Medium), ported from the M158 merge
 
 SEGURIDAD-PORTES-33, 04-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0011`). V8 15.8 a12049bc97

@@ -1,0 +1,36 @@
+diff --git a/src/heap/heap-layout-inl.h b/src/heap/heap-layout-inl.h
+index c99991e7f46dab8320274830aa8289e6965f9454..fdcb025da127d36fd8907becc0c75c3019d03ccc 100644
+--- a/src/heap/heap-layout-inl.h
++++ b/src/heap/heap-layout-inl.h
+@@ -9,6 +9,7 @@
+ // Include the non-inl header before the rest of the headers.
+ 
+ #include "src/flags/flags.h"
++#include "src/heap/base-page-inl.h"
+ #include "src/heap/memory-chunk-inl.h"
+ #include "src/objects/casting.h"
+ #include "src/objects/objects.h"
+@@ -105,6 +106,23 @@ bool TrustedHeapLayout::InBlackAllocatedPage(Tagged<HeapObject> object) {
+   return MemoryChunk::FromHeapObject(object)->Metadata()->is_black_allocated();
+ }
+ 
++// static
++bool TrustedHeapLayout::InYoungGeneration(Tagged<HeapObject> object) {
++#ifdef V8_ENABLE_SANDBOX
++  if constexpr (v8_flags.single_generation.value()) {
++    return false;
++  }
++  if constexpr (v8_flags.sticky_mark_bits.value()) {
++    return InYoungGenerationForStickyMarkbits(object);
++  }
++  const AllocationSpace owner_identity =
++      BasePage::FromHeapObject(object)->owner_identity();
++  return owner_identity == NEW_SPACE || owner_identity == NEW_LO_SPACE;
++#else
++  return HeapLayout::InYoungGeneration(object);
++#endif  // V8_ENABLE_SANDBOX
++}
++
+ }  // namespace v8::internal
+ 
+ #endif  // V8_HEAP_HEAP_LAYOUT_INL_H_

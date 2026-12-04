@@ -1,0 +1,13 @@
+diff --git a/src/sandbox/isolate-inl.h b/src/sandbox/isolate-inl.h
+index 5b99f11aeef35b30a90ef3deba417ea7481d2d6b..091b9f7488c3921bbd6616d242d70ef7b01778c2 100644
+--- a/src/sandbox/isolate-inl.h
++++ b/src/sandbox/isolate-inl.h
+@@ -104,7 +104,7 @@ IsolateForPointerCompression::GetExternalPointerTableSpaceFor(
+     return isolate_->heap()->read_only_external_pointer_space();
+   }
+ 
+-  if (HeapLayout::InYoungGeneration(HeapObject::FromAddress(host))) {
++  if (TrustedHeapLayout::InYoungGeneration(HeapObject::FromAddress(host))) {
+     return isolate_->heap()->young_external_pointer_space();
+   }
+ 

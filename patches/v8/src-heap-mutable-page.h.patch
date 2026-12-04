@@ -1,0 +1,20 @@
+diff --git a/src/heap/mutable-page.h b/src/heap/mutable-page.h
+index f1018aa5b045f3d7257566c8207446b6103ba6a9..e5f171a96c9fc42a0060fed531b64889b7eb7612 100644
+--- a/src/heap/mutable-page.h
++++ b/src/heap/mutable-page.h
+@@ -81,6 +81,15 @@ class MutablePage : public BasePage {
+   void SetYoungGenerationPageFlags(MarkingMode marking_mode);
+   V8_INLINE void SetMajorGCInProgress();
+   V8_INLINE void ResetMajorGCInProgress();
++  bool IsOnlyOldOrMajorMarkingOn() const {
++#if V8_ENABLE_STICKY_MARK_BITS_BOOL
++    DCHECK(v8_flags.sticky_mark_bits);
++    return trusted_main_thread_flags_ &
++           MemoryChunk::kIsOnlyOldOrMajorGCInProgressMask;
++#else
++    UNREACHABLE();
++#endif
++  }
+   V8_INLINE void ClearFlagsNonExecutable(MemoryChunk::MainThreadFlags flags);
+   V8_INLINE void SetFlagsNonExecutable(
+       MemoryChunk::MainThreadFlags flags,

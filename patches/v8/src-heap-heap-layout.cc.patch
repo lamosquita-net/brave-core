@@ -1,0 +1,23 @@
+diff --git a/src/heap/heap-layout.cc b/src/heap/heap-layout.cc
+index eb6e6565dd522df330eaa40958b0b82b4fcab90f..4bc714269ba038fdc2c0639e862c90463f5f45e7 100644
+--- a/src/heap/heap-layout.cc
++++ b/src/heap/heap-layout.cc
+@@ -22,6 +22,18 @@ bool HeapLayout::InYoungGenerationForStickyMarkbits(const MemoryChunk* chunk,
+               .template Get<AccessMode::ATOMIC>();
+ }
+ 
++// static
++bool TrustedHeapLayout::InYoungGenerationForStickyMarkbits(
++    Tagged<HeapObject> object) {
++  CHECK(v8_flags.sticky_mark_bits.value());
++  Isolate* isolate = Isolate::Current();
++  MutablePage* page = MutablePage::FromHeapObject(isolate, object);
++  return !page->IsOnlyOldOrMajorMarkingOn() &&
++         !MarkingBitmap::MarkBitFromAddress(isolate, page->marking_bitmap(),
++                                            object.address())
++              .template Get<AccessMode::ATOMIC>();
++}
++
+ // static
+ void HeapLayout::CheckYoungGenerationConsistency(const MemoryChunk* chunk) {
+   // Young generation objects should only be found in to space when the GC is
