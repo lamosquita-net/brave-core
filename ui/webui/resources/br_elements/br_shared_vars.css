@@ -14,12 +14,63 @@
     shadow DOM.
     See https://polymer-library.polymer-project.org/1.0/docs/devguide/styling
 */
+/* FlyWeb 3.3 (Titín, 04-12; DIRECTIVAS): the accent of every flyweb:// page
+ * is FlyWeb's orange, #FF9900 (the notices' pill, the toasts and the welcome
+ * buttons), in light and dark. Black on it is 9.8:1. Orange text on white is
+ * 2.1:1 and does not pass AA, so in light mode accent TEXT (links, the
+ * selected item of the menu) uses the development app's violet, #951B81
+ * (FlyWeb/branding/O1-01.svg; 7.6:1 on white), and bars, icons, fills and
+ * controls stay orange. In dark mode everything is orange (7.5:1 on #202124).
+ * Only internal pages load this file; no web page sees it. */
 html {
-  --cr-link-color-rgb: 63, 57, 232;
-  --cr-link-color: var(--leo-color-text-interactive, rgb(var(--cr-link-color-rgb))) !important;
+  --fw-orange-rgb: 255, 153, 0;
+  --fw-orange: rgb(var(--fw-orange-rgb));
+  --fw-violet-rgb: 149, 27, 129;
+  --fw-violet: rgb(var(--fw-violet-rgb));
+  --fw-on-accent: #000;
+  --fw-accent-text-rgb: var(--fw-violet-rgb);
+  --fw-accent-text: rgb(var(--fw-accent-text-rgb));
+  --fw-focus-ring: var(--fw-violet);
+  /* Selected item of a side menu: dark text on light (orange would be
+     2.1:1), orange on dark; its icon and bar are always orange. */
+  --fw-selected-text: var(--cr-primary-text-color);
+
+  --cr-link-color-rgb: var(--fw-accent-text-rgb) !important;
+  --cr-link-color: var(--fw-accent-text) !important;
+  --leo-color-text-interactive: var(--fw-accent-text) !important;
+  --leo-color-icon-interactive: var(--fw-orange) !important;
+  --color-link-foreground-default: var(--fw-accent-text) !important;
+
+  /* Buttons: cr_button.css (patch) fills every cr-button with these. */
+  --color-button-background-prominent: var(--fw-orange) !important;
+  --color-button-foreground-prominent: var(--fw-on-accent) !important;
+  --color-button-background-tonal: var(--fw-orange) !important;
+  --color-button-foreground-tonal: var(--fw-on-accent) !important;
+
+  /* Controls: checkbox, radio, toggle, slider, tabs, progress. */
+  --cr-checked-color: var(--fw-orange) !important;
+  --color-checkbox-check: var(--fw-on-accent) !important;
+  --color-toggle-button-track-on: var(--fw-orange) !important;
+  --color-toggle-button-thumb-on: var(--fw-on-accent) !important;
+  --color-toggle-button-thumb-on-hover: var(--fw-on-accent) !important;
+  --color-slider-active: var(--fw-orange) !important;
+  --color-slider-active-container: rgba(var(--fw-orange-rgb), .4) !important;
+  --color-slider-active-ripple: rgba(var(--fw-orange-rgb), .24) !important;
+  --color-slider-active-text: var(--fw-on-accent) !important;
+  --color-tab-nav-item-selected: var(--fw-orange) !important;
+  --color-sys-primary: var(--fw-orange) !important;
+  --color-sys-on-primary: var(--fw-on-accent) !important;
+  --cr-fallback-color-primary: var(--fw-orange) !important;
+  --cr-fallback-color-on-primary: var(--fw-on-accent) !important;
+
+  /* Focus ring: violet on light (orange would be 2.1:1 on white), orange on
+     dark. */
+  --color-sys-state-focus-ring: var(--fw-focus-ring) !important;
+  --cr-focus-outline-color: var(--fw-focus-ring) !important;
+  --flat-focus-shadow-color: var(--fw-focus-ring) !important;
+
   --brave-focus-outline: auto 3px var(--flat-focus-shadow-color);
   --disabled-color: rgb(241, 243, 244);
-  --flat-focus-shadow-color: rgba(255, 69, 48, .4) !important;
   --cr-selectable-focus_-_outline: var(--brave-focus-outline) !important;
   --cr-primary-text-color: #343546 !important;
   --cr-primary-text_-_font-weight: 600 !important;
@@ -30,6 +81,9 @@ html {
 
 @media (prefers-color-scheme: dark) {
   html {
+    --fw-accent-text-rgb: var(--fw-orange-rgb);
+    --fw-focus-ring: var(--fw-orange);
+    --fw-selected-text: var(--fw-orange);
     --cr-primary-text-color: #F4F4F4 !important;
     --cr-secondary-text_-_color: #AEB1C2 !important;
   }

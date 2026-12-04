@@ -14,9 +14,10 @@
       in containing apps.
 */
 
+/* FlyWeb 3.3: checked controls in FlyWeb's orange (br_shared_vars.css). */
 :host {
-  --cr-radio-button-checked-color: var(--cr-link-color) !important;
-  --cr-radio-button-checked-ripple-color: rgba(var(--cr-link-color-rgb), .2) !important;
+  --cr-radio-button-checked-color: var(--fw-orange) !important;
+  --cr-radio-button-checked-ripple-color: rgba(var(--fw-orange-rgb), .2) !important;
 }
 
 :focus {
@@ -25,8 +26,9 @@
 }
 
 cr-checkbox {
-  --cr-checkbox-checked-box-color: var(--cr-link-color) !important;
-  --cr-checkbox-ripple-checked-color: var(--cr-link-color) !important;
+  --cr-checkbox-checked-box-color: var(--fw-orange) !important;
+  --cr-checkbox-ripple-checked-color: var(--fw-orange) !important;
+  --cr-checkbox-mark-color: var(--fw-on-accent) !important;
 }
 
 h1,

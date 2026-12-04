@@ -1,0 +1,59 @@
+diff --git a/ui/webui/resources/cr_elements/cr_button/cr_button.css b/ui/webui/resources/cr_elements/cr_button/cr_button.css
+index fac023087a87aac3183afc41e3a97e6dcce69d49..e6ed83cf7362d9c2b8373bde6c9d4435bed12ab1 100644
+--- a/ui/webui/resources/cr_elements/cr_button/cr_button.css
++++ b/ui/webui/resources/cr_elements/cr_button/cr_button.css
+@@ -11,19 +11,25 @@
+  * #css_wrapper_metadata_end */
+ 
+ :host {
+-  --cr-button-background-color: transparent;
+-  --cr-button-border-color:  var(--color-button-border,
+-      var(--cr-fallback-color-tonal-outline));
+-  --cr-button-text-color: var(--color-button-foreground,
+-      var(--cr-fallback-color-primary));
++  /* FlyWeb 3.3 (Titín, 04-12): every button of the internal pages, normal or
++     prominent, is FlyWeb's orange with black text (br_shared_vars.css). On
++     hover and keyboard focus it glows with its own colour instead of
++     changing the fill; disabled is the same, faded. Without the FlyWeb
++     variables (a page that does not load them) it stays as upstream. */
++  --cr-button-background-color: var(--fw-orange, transparent);
++  --cr-button-border-color: var(--fw-orange, var(--color-button-border,
++      var(--cr-fallback-color-tonal-outline)));
++  --cr-button-text-color: var(--fw-on-accent, var(--color-button-foreground,
++      var(--cr-fallback-color-primary)));
++  --cr-button-glow-color: rgba(var(--fw-orange-rgb), .6);
++  --cr-hover-background-color: transparent;
++  --cr-hover-on-prominent-background-color: transparent;
+   --cr-button-ripple-opacity: 1;
+-  --cr-button-ripple-color: var(--cr-active-background-color);
++  --cr-button-ripple-color: rgba(0, 0, 0, .12);
+ 
+-  --cr-button-disabled-background-color: transparent;
+-  --cr-button-disabled-border-color: var(--color-button-border-disabled,
+-      var(--cr-fallback-color-disabled-background));
+-  --cr-button-disabled-text-color: var(--color-button-foreground-disabled,
+-      var(--cr-fallback-color-disabled-foreground));
++  --cr-button-disabled-background-color: rgba(var(--fw-orange-rgb), .4);
++  --cr-button-disabled-border-color: rgba(var(--fw-orange-rgb), .4);
++  --cr-button-disabled-text-color: rgba(0, 0, 0, .5);
+ 
+   flex-shrink: 0;
+   display: inline-flex;
+@@ -123,11 +129,16 @@
+ }
+ 
+ :host-context(.focus-outline-visible):host(:focus) {
+-  box-shadow: none;
++  box-shadow: 0 0 10px 3px var(--cr-button-glow-color, transparent);
+   outline: 2px solid var(--cr-focus-outline-color);
+   outline-offset: 2px;
+ }
+ 
++/* FlyWeb 3.3: a soft glow around the button, in its own colour. */
++:host(:hover) {
++  box-shadow: 0 0 10px 3px var(--cr-button-glow-color, transparent);
++}
++
+ #background {
+   border-radius: inherit;
+   inset: 0;

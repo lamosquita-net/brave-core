@@ -85,10 +85,13 @@ RegisterStyleOverride(
         background: transparent !important;
       }
 
+      /* FlyWeb 3.3 (Titín, 04-12): the selected item in FlyWeb's orange
+         (bar and icon; also the text in dark mode). On white, orange text
+         is 2.1:1, so in light mode the text stays dark. */
       .cr-nav-menu-item[selected] {
-        --iron-icon-fill-color: var(--leo-color-icon-interactive);
+        --iron-icon-fill-color: var(--fw-orange);
 
-        color: var(--leo-color-text-interactive) !important;
+        color: var(--fw-selected-text) !important;
         background: transparent !important;
       }
 
@@ -116,18 +119,24 @@ RegisterStyleOverride(
       }
 
       a[href]:focus-visible {
-        box-shadow: 0 0 0 4px rgba(160, 165, 235, 1) !important;
+        box-shadow: 0 0 0 3px var(--fw-focus-ring) !important;
         outline: none !important;
         border-radius: 6px !important;
       }
 
       a[href].selected {
-        color: #DB2F04;
-        font-weight: 400 !important;
+        color: var(--fw-selected-text);
+        font-weight: 600 !important;
+      }
+
+      a[href].selected cr-icon,
+      a[href].selected leo-icon {
+        --leo-icon-color: var(--fw-orange);
+        color: var(--fw-orange) !important;
       }
 
       a:hover, cr-icon:hover {
-        color: #444DD0 !important;
+        color: var(--fw-accent-text) !important;
       }
 
       cr-icon, leo-icon {
@@ -145,17 +154,13 @@ RegisterStyleOverride(
         display: block;
         height: 32px;
         width: 4px;
-        background: var(--leo-color-text-interactive);
+        background: var(--fw-orange);
         border-radius: 0px 2px 2px 0px;
       }
 
       @media (prefers-color-scheme: dark) {
-        a[href].selected {
-          color: #FB5930;
-        }
-
         a:hover, cr-icon:hover {
-          color: #A6ABE9 !important;
+          color: var(--fw-orange) !important;
         }
       }
 

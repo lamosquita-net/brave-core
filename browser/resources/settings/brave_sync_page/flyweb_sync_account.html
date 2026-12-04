@@ -98,21 +98,28 @@
   {
     color: #000;
   }
-  /* Buttons on the pill: white with black text, the main one black with
-     white text (both 21:1). */
+  /* FlyWeb 3.3 (Titín, 04-12): buttons on the orange pill. The main one is
+     inverted, black with orange text (9.8:1); the other one has a black
+     outline and black text, no fill (9.8:1 on the pill). Both glow in black
+     on hover and focus (cr_button.css). */
   .fw-banner cr-button
   {
-    --cr-button-background-color: #fff;
+    --cr-button-background-color: transparent;
     --cr-button-border-color: #000;
     --cr-button-text-color: #000;
-    --cr-hover-background-color: rgba(0, 0, 0, 0.08);
+    --cr-button-glow-color: rgba(0, 0, 0, .45);
+    --cr-button-disabled-background-color: transparent;
+    --cr-button-disabled-border-color: rgba(0, 0, 0, .4);
+    --cr-button-disabled-text-color: rgba(0, 0, 0, .45);
+    --cr-focus-outline-color: #000;
   }
   .fw-banner cr-button.action-button
   {
     --cr-button-background-color: #000;
     --cr-button-border-color: #000;
-    --cr-button-text-color: #fff;
-    --cr-hover-background-color: rgba(255, 255, 255, 0.16);
+    --cr-button-text-color: var(--fw-orange, rgb(255, 153, 0));
+    --cr-button-disabled-background-color: rgba(0, 0, 0, .4);
+    --cr-button-disabled-text-color: rgba(255, 153, 0, .6);
   }
   .fw-device
   {

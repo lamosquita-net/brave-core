@@ -29,8 +29,9 @@ RegisterStyleOverride(
       }
 
       .cr-nav-menu-item[selected] {
-        --iron-icon-fill-color: var(--cr-link-color) !important;
-        color: var(--cr-link-color) !important;
+        /* FlyWeb 3.3: selected item in FlyWeb's orange (br_shared_vars.css). */
+        --iron-icon-fill-color: var(--fw-orange) !important;
+        color: var(--fw-selected-text) !important;
         background: transparent !important;
       }
 
