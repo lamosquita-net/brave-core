@@ -171,6 +171,7 @@ export class SettingsFlyWebSyncAccountElement
   static get observers() {
     return [
       'onPasswordChanged_(password_)',
+      'onInfoChanged_(info_)',
     ]
   }
 
@@ -209,6 +210,7 @@ export class SettingsFlyWebSyncAccountElement
   private finishAfterWords_ = false
   private strengthTimer_ = 0
   private strengthSeq_ = 0
+  private infoTimer_ = 0
 
   override connectedCallback() {
     super.connectedCallback()
@@ -216,6 +218,26 @@ export class SettingsFlyWebSyncAccountElement
         'flyweb-account-status-changed',
         (status: FlyWebAccountStatus) => this.onStatus_(status))
     this.loadStatus_()
+  }
+
+  // FlyWeb 3.3 (Titín, 04-12): «Hecho.» and the other short notices go away
+  // on their own after a while, as the toasts do; before, the pill stayed
+  // under the account buttons until the next action.
+  private onInfoChanged_(info: string) {
+    window.clearTimeout(this.infoTimer_)
+    this.infoTimer_ = 0
+    if (info) {
+      this.infoTimer_ = window.setTimeout(() => {
+        this.infoTimer_ = 0
+        this.info_ = ''
+      }, 8000)
+    }
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback()
+    window.clearTimeout(this.infoTimer_)
+    this.infoTimer_ = 0
   }
 
   // The subpage was opened: §11 polls the account events «al abrir la
