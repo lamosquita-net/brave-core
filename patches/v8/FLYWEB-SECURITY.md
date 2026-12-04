@@ -1,3 +1,25 @@
+# FlyWeb 3.3.0 (softmac `seguridad/siguiente-4`), V8 fix 84ebd31a24 (crbug 582143775, CVE-2026-141812, Medium), ported from the M158 merge
+
+SEGURIDAD-PORTES-33, 04-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0014`). V8 15.8 84ebd31a24
+(cherry-pick of main 9d6d33c4c4; bugs 585407718 and 582143775). Published in the Stable 158.0.8127.107 bulletin as
+CVE-2026-141812, Medium. No 15.6 merge. Applies as is on 15.6 with `brave-core/0001`–`0013`, test included.
+
+- **The bug (sandbox bypass):** `WasmTableObject` decided how to store, read and clear entries from its in-sandbox
+  `unsafe_type()`. Corrupting it from inside the sandbox could make `WasmDispatchTable::Clear()` clear an entry of a
+  non-nullable table, or make `Set`/`Get` treat a function table as a plain one and vice versa.
+- **The fix:** `WasmTableObject::Set()` decides from the trusted dispatch table (non-empty means function table) instead
+  of `unsafe_type()`; `Get()` checks `IsTuple2` directly; `WasmDispatchTable::Clear()` does
+  `SBXCHECK(table_type().is_nullable())` for existing entries; and `Grow()`, `SetFunctionTableEntry()`,
+  `Runtime_WasmFunctionTableGet/Set` and `InstanceBuilder::ProcessImportedTable()` turn several `DCHECK`s into
+  `SBXCHECK`s or `CheckedCast`. All the APIs exist in 15.6 (`WasmDispatchTable::table_type()`, `kExistingEntry`,
+  `empty_wasm_dispatch_table`, the sandbox field `raw_type` of `WASM_TABLE_OBJECT_TYPE`). Plus the test
+  `sandbox/regress/regress-582143775.js`.
+
+**Cache epoch:** no change (runtime C++ only; covered anyway by the 41 -> 42 bump of `brave-core/0013`).
+
+To check (D8-LINUX): `d8`, mjsunit `sandbox/regress/regress-582143775` (needs `v8_enable_sandbox` and
+`--sandbox-testing`), and `wasm/*` (tables: `wasm/table-*`, `wasm/indirect-*`).
+
 # FlyWeb 3.3.0: cache epoch
 
 SEGURIDAD-PORTES-33, 04-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0013`; asked by COORDINACIÓN-66,
