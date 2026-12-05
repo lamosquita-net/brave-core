@@ -41,6 +41,45 @@ export class CrButtonElement extends CrLitElement {
         height: 100%;
         align-items: center;
       }
+
+      /* FlyWeb 3.3 (Titín, 04-12 and 05-12): every button is FlyWeb's
+         orange with black text, in light and dark, and glows on hover and
+         focus. Leo has no ::part, but its tokens are custom properties and
+         inherit into its shadow DOM, so they are set here, on this button
+         only. They honour Chromium's --cr-button-* properties, so pages
+         that style cr-button (the FlySync pill) keep working. */
+      leo-button:not([kind='plain']) {
+        --fw-button-fill: var(--cr-button-background-color,
+            var(--fw-orange, rgb(255, 153, 0)));
+        --fw-button-glow: var(--cr-button-glow-color,
+            rgba(255, 153, 0, .6));
+        --fw-button-border: var(--cr-button-border-color, transparent);
+        --leo-button-color: var(--fw-button-fill);
+        /* Filled text. */
+        --leo-color-white: var(--cr-button-text-color,
+            var(--fw-on-accent, #000));
+        /* Leo mixes the fill with the text colour on hover; same colour,
+           so the fill does not change and only the glow shows. */
+        --leo-color-text-primary: var(--fw-button-fill);
+        --leo-effect-elevation-02: 0 0 12px 2px var(--fw-button-glow);
+        --leo-effect-focus-state:
+            0 0 0 2px var(--cr-focus-outline-color, var(--fw-focus-ring)),
+            0 0 12px 2px var(--fw-button-glow);
+        --leo-color-button-disabled: var(--cr-button-disabled-background-color,
+            rgba(255, 153, 0, .4));
+        --leo-color-text-disabled: var(--cr-button-disabled-text-color,
+            rgba(0, 0, 0, .45));
+        --leo-color-icon-disabled: var(--leo-color-text-disabled);
+        /* Filled Leo buttons have no border: drawn here, under the button,
+           only where a page asks for one. */
+        border-radius: var(--leo-button-radius, var(--leo-radius-m));
+        box-shadow: inset 0 0 0 1px var(--fw-button-border);
+      }
+
+      :host([disabled]) leo-button:not([kind='plain']) {
+        --fw-button-border: var(--cr-button-disabled-border-color,
+            transparent);
+      }
     `;
   }
 
@@ -109,10 +148,9 @@ export class CrButtonElement extends CrLitElement {
   }
 
   private classChanged() {
-    let kind = 'outline'
-    if (this.classList.contains('action-button')) {
-      kind = 'filled'
-    }
+    // FlyWeb: all buttons are filled in orange (Titín, 05-12); before, only
+    // .action-button was, and the rest were Leo outline (Brave blue).
+    let kind = 'filled'
 
     // Avatar buttons should not have a border
     const avatar = this.classList.contains('avatar')

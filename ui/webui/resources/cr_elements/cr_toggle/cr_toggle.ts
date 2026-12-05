@@ -22,7 +22,24 @@ export class CrToggleElement extends CrLitElement {
     knob: HTMLElement
   }
 
-  static override get styles(): CSSResultGroup{ return css`` }
+  // FlyWeb 3.3 (Titín, 05-12): the toggle is FlyWeb's orange when on, in
+  // light and dark, with the same ring and glow as buttons on keyboard focus.
+  // Leo's toggle has no focus style of its own.
+  static override get styles(): CSSResultGroup {
+    return css`
+      leo-toggle {
+        --leo-toggle-checked-color: var(--fw-orange, rgb(255, 153, 0));
+        --leo-toggle-checked-color-hover: var(--fw-orange, rgb(255, 153, 0));
+      }
+
+      :host(:focus-within) leo-toggle {
+        border-radius: var(--leo-radius-full);
+        box-shadow: 0 0 0 2px var(--cr-focus-outline-color,
+                        var(--fw-focus-ring)),
+                    0 0 12px 2px rgba(255, 153, 0, .6);
+      }
+    `
+  }
 
   override render() {
     return getHtml.bind(this)();
