@@ -1,9 +1,13 @@
 diff --git a/src/heap/sweeper.cc b/src/heap/sweeper.cc
-index 7195f390f59d6e21dac13ccfcb819cf811a004c6..24ee1d276448db0310531844b7d5d89d01debfce 100644
+index 7195f390f59d6e21dac13ccfcb819cf811a004c6..034b520fb5ccf441fbaa72c8049d597a2e54bc96 100644
 --- a/src/heap/sweeper.cc
 +++ b/src/heap/sweeper.cc
-@@ -682,8 +682,8 @@ void Sweeper::LocalSweeper::ParallelIteratePromotedPage(MutablePage* page) {
-       DCHECK(!page->Chunk()->IsEvacuationCandidate());
+@@ -679,11 +679,11 @@ void Sweeper::LocalSweeper::ParallelIteratePromotedPage(MutablePage* page) {
+       page->ReleaseSlotSet(SURVIVOR_TO_EXTERNAL_POINTER);
+     } else {
+       DCHECK_EQ(OLD_SPACE, page->owner_identity());
+-      DCHECK(!page->Chunk()->IsEvacuationCandidate());
++      DCHECK(!page->is_evacuation_candidate());
        const ZappingMode zapping_mode = ShouldZapDeadObjectsOnPage();
        Address dead_start = page->area_start();
 -      for (auto [object, size] :
@@ -23,6 +27,15 @@ index 7195f390f59d6e21dac13ccfcb819cf811a004c6..24ee1d276448db0310531844b7d5d89d
      Address dead_end = object.address();
      ZapDeadObjectsInRange(heap, dead_start, dead_end, zapping_mode);
      dead_start = dead_end + size.value();
+@@ -1188,7 +1189,7 @@ void Sweeper::RawSweep(NormalPage* p,
+          space->identity() == TRUSTED_SPACE ||
+          space->identity() == SHARED_TRUSTED_SPACE ||
+          (space->identity() == NEW_SPACE && v8_flags.minor_ms));
+-  DCHECK(!p->Chunk()->IsEvacuationCandidate());
++  DCHECK(!p->is_evacuation_candidate());
+   DCHECK(!p->SweepingDone());
+   DCHECK(!p->is_black_allocated());
+   DCHECK_IMPLIES(space->identity() == NEW_SPACE,
 @@ -1226,28 +1227,37 @@ void Sweeper::RawSweep(NormalPage* p,
    // the given live object.
    Address free_start = p->area_start();

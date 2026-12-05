@@ -1,0 +1,22 @@
+diff --git a/src/heap/marking-barrier.cc b/src/heap/marking-barrier.cc
+index 9ecfabd6af2262e1eee9304d5766d935e6f87adf..335201280132f57128e3ca08e91ae8574bfee95f 100644
+--- a/src/heap/marking-barrier.cc
++++ b/src/heap/marking-barrier.cc
+@@ -175,7 +175,7 @@ void SetGenerationPageFlags(Space* space, MarkingMode marking_mode) {
+                        std::is_same_v<Space, TrustedLargeObjectSpace> ||
+                        std::is_same_v<Space, CodeLargeObjectSpace>) {
+     for (auto* p : *space) {
+-      DCHECK(p->Chunk()->IsLargePage());
++      DCHECK(p->is_large());
+       p->SetOldGenerationPageFlags(marking_mode);
+     }
+   } else if constexpr (std::is_same_v<Space, NewSpace>) {
+@@ -185,7 +185,7 @@ void SetGenerationPageFlags(Space* space, MarkingMode marking_mode) {
+   } else {
+     static_assert(std::is_same_v<Space, NewLargeObjectSpace>);
+     for (auto* p : *space) {
+-      DCHECK(p->Chunk()->IsLargePage());
++      DCHECK(p->is_large());
+       p->SetYoungGenerationPageFlags(marking_mode);
+     }
+   }

@@ -1,5 +1,5 @@
 diff --git a/src/heap/scavenger.cc b/src/heap/scavenger.cc
-index 64d996f2b252fb34e12539417f60d2f77d2d8b6d..1aab54ad6fc7c193c1b884124abdffa54f12d120 100644
+index 64d996f2b252fb34e12539417f60d2f77d2d8b6d..2c8f5811377b9c14cac7c791a6f325cfa9e5b36d 100644
 --- a/src/heap/scavenger.cc
 +++ b/src/heap/scavenger.cc
 @@ -327,6 +327,7 @@ class Scavenger {
@@ -32,6 +32,22 @@ index 64d996f2b252fb34e12539417f60d2f77d2d8b6d..1aab54ad6fc7c193c1b884124abdffa5
    V8_INLINE SlotCallbackResult EvacuateObject(THeapObjectSlot slot,
                                                Tagged<Map> map,
                                                Tagged<HeapObject> source);
+@@ -1357,12 +1362,12 @@ void ScavengerCollector::QuarantinedPageSweeper::JobTask::Run(
+     NormalPage* page =
+         static_cast<NormalPage*>(chunk->Metadata(heap_->isolate()));
+     DCHECK(!chunk->IsFromPage());
+-    if (chunk->IsToPage()) {
++    if (page->owner_identity() == NEW_SPACE) {
++      DCHECK(chunk->IsToPage());
+       SweepPage(CreateFillerFreeSpaceHandler, chunk, page,
+                 next_page_iterator_->second);
+     } else {
+-      DCHECK_EQ(chunk->Metadata(heap_->isolate())->owner()->identity(),
+-                OLD_SPACE);
++      DCHECK_EQ(page->owner_identity(), OLD_SPACE);
+       base::MutexGuard guard(page->mutex());
+       // If for some reason the page is swept twice, this DCHECK will fail.
+       DCHECK_EQ(page->area_size(), page->allocated_bytes());
 @@ -2157,14 +2162,12 @@ SlotCallbackResult Scavenger::EvacuateThinString(
                      std::is_same_v<THeapObjectSlot, HeapObjectSlot>,
                  "Only FullHeapObjectSlot and HeapObjectSlot are expected here");

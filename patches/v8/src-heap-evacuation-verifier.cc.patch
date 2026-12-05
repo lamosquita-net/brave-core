@@ -1,0 +1,13 @@
+diff --git a/src/heap/evacuation-verifier.cc b/src/heap/evacuation-verifier.cc
+index 2fddf0ba4253416903d41278ea031470e8f3e0d6..a1ebc6f31cbcac2e20aacd215053402fbed51cea 100644
+--- a/src/heap/evacuation-verifier.cc
++++ b/src/heap/evacuation-verifier.cc
+@@ -101,7 +101,7 @@ void EvacuationVerifier::VerifyEvacuation(NewSpace* space) {
+ 
+ void EvacuationVerifier::VerifyEvacuation(PagedSpaceBase* space) {
+   for (NormalPage* p : *space) {
+-    if (p->Chunk()->IsEvacuationCandidate()) continue;
++    if (p->is_evacuation_candidate()) continue;
+     VerifyEvacuationOnPage(p->area_start(), p->area_end());
+   }
+ }

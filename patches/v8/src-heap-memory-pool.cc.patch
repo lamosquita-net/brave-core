@@ -1,0 +1,13 @@
+diff --git a/src/heap/memory-pool.cc b/src/heap/memory-pool.cc
+index aa8cc8050983f55bb5c4aff84e16698e81d96561..6c95851185952d8b10eced2c3ad3b720f512c77d 100644
+--- a/src/heap/memory-pool.cc
++++ b/src/heap/memory-pool.cc
+@@ -42,7 +42,7 @@ PooledPage PooledPage::Create(NormalPage* metadata, Epoch epoch) {
+   DCHECK_EQ(chunk_reservation.address(), metadata->ChunkAddress());
+ 
+   MemoryChunk* chunk = metadata->Chunk();
+-  DCHECK(!chunk->InReadOnlySpace());
++  DCHECK(!metadata->IsReadOnlyPage());
+ 
+   // Destroy the chunk and the metadata object but do not release the underlying
+   // memory as that is going to be pooled.

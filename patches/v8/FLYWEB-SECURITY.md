@@ -1,3 +1,30 @@
+# FlyWeb 3.3.0 (softmac `seguridad/siguiente-4`), V8 fix 4b4dc90e50 (crbug 581678461, CVE-2026-141846, Medium), adapted from the M158 merge
+
+SEGURIDAD-PORTES-33, 05-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0015`). V8 15.8 4b4dc90e50
+(cherry-pick of main b6ed6a18ab; bugs 584997644, 581678461 and 429538831). Published in the Stable 158.0.8127.107
+bulletin as CVE-2026-141846, Medium. No 15.6 merge. On 15.6 with `brave-core/0001`–`0014` everything applies except
+one context line of `src/heap/sweeper.cc` (`ParallelIteratePromotedPage`), which differs after `brave-core/0005`
+(`LiveObjectRange<ConcurrencyMode::kConcurrent>`); that hunk only changes a `DCHECK` and goes in with fuzz 1.
+
+- **The bug (sandbox escape):** several GC paths in `src/heap/` read flags from the in-sandbox `MemoryChunk` header
+  (`IsEvacuationCandidate()`, `InYoungGeneration()`, `InWritableSharedSpace()`, `IsLargePage()`, `InReadOnlySpace()`)
+  although the trusted page metadata was at hand. Concurrent in-sandbox corruption could clear the evacuation
+  candidate bit after candidate selection, so an evacuation candidate page was also handed to the sweeper.
+- **The fix:** those checks use the trusted `BasePage`/`MutablePage` flags instead (`is_evacuation_candidate()`,
+  `owner_identity()`, `is_writable_shared()`, `is_large()`, `IsReadOnlyPage()`), in `mark-compact.cc`,
+  `mark-compact-inl.h`, `heap.cc`, `sweeper.cc`, `scavenger.cc`, `marking-barrier.cc`, `memory-allocator.cc`,
+  `memory-pool.cc` and `evacuation-verifier.cc`. All of them exist in 15.6 (`src/heap/base-page.h`), as do
+  `BasePage::FromHeapObject(const Isolate*, ...)` and `ReportAbortedEvacuationCandidateDueToRunningCode(NormalPage*)`.
+  Plus the test `sandbox/regress/regress-581678461.js`; its page flag values (`EVACUATION_CANDIDATE` = 0x100;
+  `FROM_PAGE | TO_PAGE | LARGE_PAGE` = 0x98), the 256 KiB page mask (`kPageSizeBits` = 18), the sync point
+  `ConcurrentMarkerMajorBgThread`, `%BlockAt`/`%WaitUntilBlocked` and the sandbox field `length` of
+  `FIXED_DOUBLE_ARRAY_TYPE` match 15.6.
+
+**Cache epoch:** no change (GC C++ only; covered anyway by the 41 -> 42 bump of `brave-core/0013`).
+
+To check (D8-LINUX): `d8`, mjsunit `sandbox/regress/regress-581678461` (needs `v8_enable_sandbox` and
+`--sandbox-testing`), and a build with `DCHECK`s on, since several changed checks in the GC are `DCHECK`s.
+
 # FlyWeb 3.3.0 (softmac `seguridad/siguiente-4`), V8 fix 84ebd31a24 (crbug 582143775, CVE-2026-141812, Medium), ported from the M158 merge
 
 SEGURIDAD-PORTES-33, 04-12-2026 (softmac `FlyWeb/seguridad/siguiente-4/brave-core/0014`). V8 15.8 84ebd31a24

@@ -1,0 +1,16 @@
+diff --git a/src/heap/heap.cc b/src/heap/heap.cc
+index 75481a0745cc52006401bb8abf75c4379b35da79..800d649f4c07b437e74c53f614bbad2d736544a0 100644
+--- a/src/heap/heap.cc
++++ b/src/heap/heap.cc
+@@ -4386,8 +4386,9 @@ bool Heap::CanReferenceHeapObject(Tagged<HeapObject> obj) {
+   }
+   // `heap()` below is not necessarily `this` as the object may be on a shared
+   // page.
+-  Heap* obj_heap = chunk->Metadata(isolate())->heap();
+-  Heap* expected_heap = chunk->InWritableSharedSpace()
++  BasePage* metadata = chunk->Metadata(isolate());
++  Heap* obj_heap = metadata->heap();
++  Heap* expected_heap = metadata->is_writable_shared()
+                             ? isolate()->shared_space_isolate()->heap()
+                             : this;
+   return obj_heap == expected_heap;
