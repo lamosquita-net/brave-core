@@ -1,0 +1,30 @@
+diff --git a/third_party/blink/renderer/modules/webaudio/delay_handler.cc b/third_party/blink/renderer/modules/webaudio/delay_handler.cc
+index f04b6cace03e67523cdc551fb5f03a7acdb624cd..a72cc93f321ca04a06cc776d7b265ac3255af763 100644
+--- a/third_party/blink/renderer/modules/webaudio/delay_handler.cc
++++ b/third_party/blink/renderer/modules/webaudio/delay_handler.cc
+@@ -66,12 +66,13 @@ void DelayHandler::Process(uint32_t frames_to_process) {
+                 destination_bus->NumberOfChannels());
+       DCHECK_EQ(source_bus->NumberOfChannels(), kernels_.size());
+ 
+-      if (delay_time_->IsAudioRate()) {
++      // FlyWeb: rate_try_locker holds RateLock(); use the *Locked variants.
++      if (delay_time_->IsAudioRateLocked()) {
+         for (unsigned i = 0; i < kernels_.size(); ++i) {
+           // Assumes that the automation rate cannot change in the middle of
+           // the process function. (See crbug.com/357391257)
+-          CHECK(delay_time_->IsAudioRate());
+-          delay_time_->CalculateSampleAccurateValues(
++          CHECK(delay_time_->IsAudioRateLocked());
++          delay_time_->CalculateSampleAccurateValuesLocked(
+               kernels_[i]->DelayTimes().first(frames_to_process));
+           kernels_[i]->ProcessARate(source_bus->Channel(i)->Span(),
+                                     destination_bus->Channel(i)->MutableSpan(),
+@@ -79,7 +80,7 @@ void DelayHandler::Process(uint32_t frames_to_process) {
+         }
+       } else {
+         for (unsigned i = 0; i < kernels_.size(); ++i) {
+-          CHECK(!delay_time_->IsAudioRate());
++          CHECK(!delay_time_->IsAudioRateLocked());
+           kernels_[i]->SetDelayTime(delay_time_->FinalValue());
+           kernels_[i]->ProcessKRate(source_bus->Channel(i)->Span(),
+                                     destination_bus->Channel(i)->MutableSpan(),

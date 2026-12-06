@@ -1,16 +1,29 @@
 diff --git a/third_party/blink/renderer/modules/webaudio/audio_param_handler.h b/third_party/blink/renderer/modules/webaudio/audio_param_handler.h
-index 5847292fbe8d5baaba6f1bb735b30fc387f3e36c..f026f7799fea2ca8b8368abb5470d8576cee3a90 100644
+index 5847292fbe8d5baaba6f1bb735b30fc387f3e36c..043eef7e7774ff70427dbd6fb08d842d8ebd99bd 100644
 --- a/third_party/blink/renderer/modules/webaudio/audio_param_handler.h
 +++ b/third_party/blink/renderer/modules/webaudio/audio_param_handler.h
-@@ -164,8 +164,10 @@ class MODULES_EXPORT AudioParamHandler final
+@@ -164,13 +164,24 @@ class MODULES_EXPORT AudioParamHandler final
    // automations scheduled or if there are connections.
    bool HasSampleAccurateValues() const;
  
 +  // FlyWeb: read the rate under `rate_lock_` too; the main thread sets it while
 +  // the audio thread reads it (completes Chromium 8669b50ce1c, crbug 357391257).
    bool IsAudioRate() const {
--    return automation_rate_ == V8AutomationRate::Enum::kARate;
 +    return GetAutomationRate() == V8AutomationRate::Enum::kARate;
++  }
++  // FlyWeb: the same, for a caller that already holds RateLock() (DelayHandler
++  // takes it for the whole render quantum). base::Lock is not recursive, so
++  // IsAudioRate() there would block the audio thread on itself.
++  bool IsAudioRateLocked() const {
++    RateLock().AssertAcquired();
+     return automation_rate_ == V8AutomationRate::Enum::kARate;
    }
  
    // Calculates parameter values starting at the context's current time.  Must
+   // be called in the context's render thread.
+   void CalculateSampleAccurateValues(base::span<float> values);
++  // FlyWeb: the same, with RateLock() already held by the caller.
++  void CalculateSampleAccurateValuesLocked(base::span<float> values);
+ 
+   float IntrinsicValue() const {
+     return intrinsic_value_.load(std::memory_order_relaxed);

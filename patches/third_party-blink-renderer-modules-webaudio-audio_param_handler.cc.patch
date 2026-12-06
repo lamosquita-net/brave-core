@@ -1,0 +1,19 @@
+diff --git a/third_party/blink/renderer/modules/webaudio/audio_param_handler.cc b/third_party/blink/renderer/modules/webaudio/audio_param_handler.cc
+index 2f4828436507e91b94e5466e4bb5e6407337f529..4d8a4dd0ad53e5372c6594aedef2ce4c6c71f8f2 100644
+--- a/third_party/blink/renderer/modules/webaudio/audio_param_handler.cc
++++ b/third_party/blink/renderer/modules/webaudio/audio_param_handler.cc
+@@ -332,6 +332,14 @@ void AudioParamHandler::CalculateSampleAccurateValues(
+   CalculateFinalValues(values, IsAudioRate());
+ }
+ 
++void AudioParamHandler::CalculateSampleAccurateValuesLocked(
++    base::span<float> values) {
++  DCHECK(IsAudioThread());
++  DCHECK(!values.empty());
++
++  CalculateFinalValues(values, IsAudioRateLocked());
++}
++
+ void AudioParamHandler::CalculateFinalValues(base::span<float> values,
+                                              bool sample_accurate) {
+   DCHECK(IsAudioThread());
