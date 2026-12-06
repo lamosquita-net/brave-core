@@ -1,8 +1,8 @@
 diff --git a/third_party/blink/renderer/core/layout/layout_theme.cc b/third_party/blink/renderer/core/layout/layout_theme.cc
-index e3735ca53c9cfca64dc31b2000414609dff1c82f..4bb9e4ba948c41ffe5e831e09dd4b20a7867f5a7 100644
+index e3735ca53c9cfca64dc31b2000414609dff1c82f..733757fea023b992f81b52ee4ee2a68c4b311a9e 100644
 --- a/third_party/blink/renderer/core/layout/layout_theme.cc
 +++ b/third_party/blink/renderer/core/layout/layout_theme.cc
-@@ -917,6 +917,17 @@ void LayoutTheme::SetCustomFocusRingColor(const Color& c) {
+@@ -917,6 +917,24 @@ void LayoutTheme::SetCustomFocusRingColor(const Color& c) {
    Page::PlatformColorsChanged();
  }
  
@@ -15,6 +15,13 @@ index e3735ca53c9cfca64dc31b2000414609dff1c82f..4bb9e4ba948c41ffe5e831e09dd4b20a
 +  internal_page_focus_ring_color_light_ = light;
 +  internal_page_focus_ring_color_dark_ = dark;
 +  Page::PlatformColorsChanged();
++}
++
++std::optional<Color> LayoutTheme::InternalPageFocusRingColor(
++    mojom::blink::ColorScheme color_scheme) const {
++  return color_scheme == mojom::blink::ColorScheme::kDark
++             ? internal_page_focus_ring_color_dark_
++             : internal_page_focus_ring_color_light_;
 +}
 +
  Color LayoutTheme::FocusRingColor(
