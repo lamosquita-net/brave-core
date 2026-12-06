@@ -84,7 +84,8 @@ export const AddSiteTile = styled('button')<AddSiteTileProps>`
 
   &:focus-visible, &:focus {
     ${TileImageContainer} {
-      outline: 4px solid rgba(255, 255, 255, 0.6);
+      // FlyWeb: FlyWeb's focus ring (orange), as in the other internal pages.
+      outline: 4px solid #FF9900;
     }
   }
 `
@@ -225,7 +226,8 @@ export const TileAction = styled('button').attrs({ 'data-theme': 'light' })`
   --leo-icon-color: ${leo.color.icon.interactive};
 
   &:focus-visible {
-    outline: 4px rgba(255, 255, 255, 0.6);
+    // FlyWeb: the style was missing, so the browser drew its own ring.
+    outline: 2px solid #FF9900;
   }
 
   &:active {
@@ -257,8 +259,11 @@ export const Tile = styled('a')<TileProps>`
   cursor: pointer;
   // Menu goes behind in other Tiles when tils has z-index.
   // Give z-index while dragging to make dragging tile moves over other tiles.
-  z-index: ${p => p.isDragging ? 3 : 'unset'}
+  z-index: ${p => p.isDragging ? 3 : 'unset'};
+  // FlyWeb: without the ';' above, 'outline: unset' was lost; and the tile
+  // took the default link colour (#0000EE), which its focus ring used.
   outline: unset;
+  color: inherit;
   gap: 8px;
 
   ${p => !p.isMenuShowing && css`
@@ -267,11 +272,13 @@ export const Tile = styled('a')<TileProps>`
     }
   `}
 
-  &:focus-visible {
+  &:focus-visible, &:focus {
     outline: none;
+  }
 
+  &:focus-visible {
     ${TileImageContainer} {
-      outline: 4px solid rgba(255, 255, 255, 0.6);
+      outline: 4px solid #FF9900;
     }
   }
 
