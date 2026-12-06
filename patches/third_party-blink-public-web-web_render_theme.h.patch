@@ -1,0 +1,16 @@
+diff --git a/third_party/blink/public/web/web_render_theme.h b/third_party/blink/public/web/web_render_theme.h
+index 9c7ce1506f53648ab8d84fd77c38da57befd1a2a..e961c9d23d0ff24332257f36f1dd2f588cf799e5 100644
+--- a/third_party/blink/public/web/web_render_theme.h
++++ b/third_party/blink/public/web/web_render_theme.h
+@@ -42,6 +42,11 @@ BLINK_EXPORT void SetCaretBlinkInterval(base::TimeDelta);
+ 
+ BLINK_EXPORT void SetFocusRingColor(SkColor);
+ 
++// FlyWeb: focus ring of the internal pages (WebUI), in light and dark. It
++// wins over SetFocusRingColor() on macOS. Only call it in a WebUI renderer
++// process: the theme is per process, and WebUI processes host no web content.
++BLINK_EXPORT void SetInternalPageFocusRingColors(SkColor light, SkColor dark);
++
+ BLINK_EXPORT void SetSelectionColors(unsigned active_background_color,
+                                      unsigned active_foreground_color,
+                                      unsigned inactive_background_color,

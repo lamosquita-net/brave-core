@@ -1,0 +1,17 @@
+diff --git a/third_party/blink/renderer/core/layout/layout_theme_mac.mm b/third_party/blink/renderer/core/layout/layout_theme_mac.mm
+index f370485fde9810e7d30468bdc7ddd8b46e42dba9..07a02272892241c2eaad0de5c7a48cf0eb6db792 100644
+--- a/third_party/blink/renderer/core/layout/layout_theme_mac.mm
++++ b/third_party/blink/renderer/core/layout/layout_theme_mac.mm
+@@ -139,6 +139,12 @@ Color LayoutThemeMac::FocusRingColor(
+     return Color::FromRGBA(0x10, 0x10, 0x10, 0xFF);
+   }
+ 
++  // FlyWeb: internal pages use FlyWeb's ring, not the system blue.
++  if (std::optional<Color> internal_color =
++          InternalPageFocusRingColor(color_scheme)) {
++    return *internal_color;
++  }
++
+   if (std::optional<Color> custom_color = CustomFocusRingColor()) {
+     return color_scheme == mojom::blink::ColorScheme::kDark
+                ? Color::FromRGB(0x99, 0xC8, 0xFF)

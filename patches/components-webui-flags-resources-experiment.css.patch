@@ -1,0 +1,16 @@
+diff --git a/components/webui/flags/resources/experiment.css b/components/webui/flags/resources/experiment.css
+index 9021acd5243fb10b9829b0c8896770e1b7bf346a..4561582d01335b1ec4432dba86c9dd160216f82f 100644
+--- a/components/webui/flags/resources/experiment.css
++++ b/components/webui/flags/resources/experiment.css
+@@ -11,6 +11,11 @@
+   display: block;
+ }
+ 
++/* FlyWeb: links in the descriptions, not the default blue. */
++a {
++  color: var(--link-color);
++}
++
+ :focus-visible {
+   box-shadow: 0 0 0 2px var(--focus-shadow-color);
+   outline: none;

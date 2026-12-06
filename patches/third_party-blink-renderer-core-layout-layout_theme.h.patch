@@ -1,0 +1,35 @@
+diff --git a/third_party/blink/renderer/core/layout/layout_theme.h b/third_party/blink/renderer/core/layout/layout_theme.h
+index 20fc02e0adb349cb1cecba646cec6aecfe18dfd5..bb91789a7fc591c9ff0059ff54b49c13c0ce9ffd 100644
+--- a/third_party/blink/renderer/core/layout/layout_theme.h
++++ b/third_party/blink/renderer/core/layout/layout_theme.h
+@@ -134,6 +134,8 @@ class CORE_EXPORT LayoutTheme : public RefCounted<LayoutTheme> {
+ 
+   virtual Color FocusRingColor(mojom::blink::ColorScheme color_scheme) const;
+   void SetCustomFocusRingColor(const Color&);
++  // FlyWeb: see blink::SetInternalPageFocusRingColors().
++  void SetInternalPageFocusRingColors(const Color& light, const Color& dark);
+ 
+   virtual Color TapHighlightColor() const { return kDefaultTapHighlightColor; }
+ 
+@@ -237,6 +239,12 @@ class CORE_EXPORT LayoutTheme : public RefCounted<LayoutTheme> {
+   std::optional<Color> CustomFocusRingColor() const {
+     return custom_focus_ring_color_;
+   }
++  std::optional<Color> InternalPageFocusRingColor(
++      mojom::blink::ColorScheme color_scheme) const {
++    return color_scheme == mojom::blink::ColorScheme::kDark
++               ? internal_page_focus_ring_color_dark_
++               : internal_page_focus_ring_color_light_;
++  }
+ 
+   Color DefaultSystemColor(CSSValueID,
+                            mojom::blink::ColorScheme color_scheme,
+@@ -262,6 +270,8 @@ class CORE_EXPORT LayoutTheme : public RefCounted<LayoutTheme> {
+   void UpdateForcedColorsState();
+ 
+   std::optional<Color> custom_focus_ring_color_;
++  std::optional<Color> internal_page_focus_ring_color_light_;
++  std::optional<Color> internal_page_focus_ring_color_dark_;
+   base::TimeDelta caret_blink_interval_ = base::Milliseconds(500);
+ 
+   // This color is expected to be drawn on a semi-transparent overlay,

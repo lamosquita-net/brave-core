@@ -1,0 +1,16 @@
+diff --git a/third_party/blink/renderer/core/exported/web_render_theme.cc b/third_party/blink/renderer/core/exported/web_render_theme.cc
+index 73a29c452ede23b2d3b85815181b5043d92a016b..d70ebbf4e611ee7523259a81f333395c5a2c80db 100644
+--- a/third_party/blink/renderer/core/exported/web_render_theme.cc
++++ b/third_party/blink/renderer/core/exported/web_render_theme.cc
+@@ -47,6 +47,11 @@ void SetFocusRingColor(SkColor color) {
+   LayoutTheme::GetTheme().SetCustomFocusRingColor(Color::FromSkColor(color));
+ }
+ 
++void SetInternalPageFocusRingColors(SkColor light, SkColor dark) {
++  LayoutTheme::GetTheme().SetInternalPageFocusRingColors(
++      Color::FromSkColor(light), Color::FromSkColor(dark));
++}
++
+ void SetSelectionColors(unsigned active_background_color,
+                         unsigned active_foreground_color,
+                         unsigned inactive_background_color,

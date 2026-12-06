@@ -1,0 +1,39 @@
+diff --git a/components/webui/flags/resources/app.css b/components/webui/flags/resources/app.css
+index 1e42b9bb58eff585b8da61fc36a882f759fad49e..b3f2bc9f8f958822b6e138a86a75e03b17336e78 100644
+--- a/components/webui/flags/resources/app.css
++++ b/components/webui/flags/resources/app.css
+@@ -18,14 +18,8 @@
+   --ease-in-out: cubic-bezier(0.4, 0.0, 0.2, 1);
+   --shadow-color: rgba(0, 0, 0, 0.1);
+ 
+-  --google-blue-300-rgb: 138, 180, 248;
+-  --google-blue-300: rgb(var(--google-blue-300-rgb));
+-  --google-blue-400: rgb(102, 157, 246);
+-  --google-blue-500-rgb: 66, 133, 244;
+-  --google-blue-500: rgb(var(--google-blue-500-rgb));
+-  --google-blue-600-rgb: 26, 115, 232;
+-  --google-blue-600: rgb(var(--google-blue-600-rgb));
+-  --google-blue-700: rgb(25, 103, 210);
++  /* FlyWeb: the --google-blue-* come from cr_shared_vars.css, where FlyWeb
++     makes them its accent (br_shared_vars.css). */
+   --google-grey-100: rgb(241, 243, 244);
+   --google-grey-200-rgb: 232, 234, 237;
+   --google-grey-200: rgb(var(--google-grey-200-rgb));
+@@ -44,7 +38,7 @@
+   --secondary-color: var(--google-grey-700);
+   --warning-color: var(--google-red-700);
+ 
+-  --focus-shadow-color: rgb(11, 87, 208);
++  --focus-shadow-color: var(--fw-focus-ring, rgb(149, 27, 129));
+   --input-background: var(--google-grey-100);
+   --link-color: var(--google-blue-700);
+   --separator-color: rgba(0, 0, 0, .06);
+@@ -60,7 +54,7 @@
+     --secondary-color: var(--google-grey-500);
+     --warning-color: var(--google-red-300);
+ 
+-    --focus-shadow-color: rgb(168, 199, 250);
++    --focus-shadow-color: var(--fw-focus-ring, rgb(255, 153, 0));
+     --input-background: rgba(0, 0, 0, .3);
+     --link-color: var(--google-blue-300);
+     --separator-color: rgba(255, 255, 255, .1);

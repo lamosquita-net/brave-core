@@ -1,0 +1,14 @@
+diff --git a/ui/webui/resources/cr_elements/cr_slider/cr_slider.css b/ui/webui/resources/cr_elements/cr_slider/cr_slider.css
+index 39ba9a25e4e5ed8352c1fc73ad6c42327a037065..8422fa2c6b9b325254db7fc2bbbc221c2913074a 100644
+--- a/ui/webui/resources/cr_elements/cr_slider/cr_slider.css
++++ b/ui/webui/resources/cr_elements/cr_slider/cr_slider.css
+@@ -20,7 +20,8 @@
+   --cr-slider-knob-color-rgb: var(--google-blue-600-rgb);
+   --cr-slider-knob-disabled-color: white;
+   --cr-slider-marker-active-color: rgba(255, 255, 255, .54);
+-  --cr-slider-marker-color: rgba(26, 115, 232, .54);
++  /* FlyWeb: from the token, so it follows FlyWeb's accent. */
++  --cr-slider-marker-color: rgba(var(--google-blue-600-rgb), .54);
+   --cr-slider-marker-disabled-color: rgba(128, 134, 139, .54);
+   --cr-slider-position-transition: 80ms ease;
+   --cr-slider-ripple-color: rgba(var(--cr-slider-knob-color-rgb), .25);

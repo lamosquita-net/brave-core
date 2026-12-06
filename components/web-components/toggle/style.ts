@@ -56,12 +56,13 @@ export const ToggleBox = styled.button.attrs<ToggleProps>({
   ${p => p.isOn && css`
     --knob-left: initial;
     --knob-right: 2px;
-    --knob-color: #4C54D2;
-    --bg-color: #E1E2F6;
+    // FlyWeb: orange instead of Brave's blurple.
+    --knob-color: #FF9900;
+    --bg-color: #FFE0B3;
 
     @media (prefers-color-scheme: dark) {
-      --knob-color: #4436E1;
-      --bg-color: #7679B1;
+      --knob-color: #FF9900;
+      --bg-color: #5C3700;
     }
   `}
 
@@ -93,12 +94,13 @@ export const ToggleBox = styled.button.attrs<ToggleProps>({
     if (brand === 'shields' || brand === 'vpn') {
       return css`
         animation: ${moveBg} 5s ease infinite;
+        // FlyWeb: FlyWeb's orange instead of Brave's purple gradient.
         --knob-color: white;
-        --bg-color: linear-gradient(305.95deg, #381e85 0%, #6845d1 98.59%, #737ade 100%, #4d56d0 75%, #0e1bd1 100%);
+        --bg-color: linear-gradient(305.95deg, #E67A00 0%, #FF9900 50%, #FFB84D 75%, #FF9900 100%);
 
         @media (prefers-color-scheme: dark) {
           --knob-color: white;
-          --bg-color: linear-gradient(305.95deg, #381e85 0%, #6845d1 98.59%, #737ade 100%, #4d56d0 75%, #0e1bd1 100%);
+          --bg-color: linear-gradient(305.95deg, #E67A00 0%, #FF9900 50%, #FFB84D 75%, #FF9900 100%);
         }
       `
     }

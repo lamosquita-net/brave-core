@@ -1,0 +1,31 @@
+diff --git a/chrome/renderer/chrome_render_frame_observer.cc b/chrome/renderer/chrome_render_frame_observer.cc
+index 6f3034c426214bf36c6ec65ab91e36a8ae0127e5..9c3e61af1fe44ec02066f526a7a755389ef387e3 100644
+--- a/chrome/renderer/chrome_render_frame_observer.cc
++++ b/chrome/renderer/chrome_render_frame_observer.cc
+@@ -75,6 +75,7 @@
+ #include "third_party/blink/public/web/web_local_frame.h"
+ #include "third_party/blink/public/web/web_local_frame_client.h"
+ #include "third_party/blink/public/web/web_node.h"
++#include "third_party/blink/public/web/web_render_theme.h"
+ #include "third_party/blink/public/web/web_security_policy.h"
+ #include "third_party/blink/public/web/web_view.h"
+ #include "third_party/libwebp/src/src/webp/decode.h"
+@@ -369,6 +370,18 @@ void ChromeRenderFrameObserver::DidCommitProvisionalLoad(
+   static crash_reporter::CrashKeyString<8> view_count_key("view-count");
+   view_count_key.Set(base::NumberToString(blink::WebView::GetWebViewCount()));
+ 
++#if BUILDFLAG(IS_MAC)
++  // FlyWeb: the focus ring of internal pages is FlyWeb's (violet #951B81 in
++  // light, orange #FF9900 in dark, as br_shared_vars.css), not the system
++  // blue of -webkit-focus-ring-color. The theme is per process; a process
++  // with WebUI bindings only hosts WebUI pages, so no web page sees it.
++  if (render_frame()->GetEnabledBindings().HasAny(
++          content::kWebUIBindingsPolicySet)) {
++    blink::SetInternalPageFocusRingColors(SkColorSetRGB(0x95, 0x1B, 0x81),
++                                          SkColorSetRGB(0xFF, 0x99, 0x00));
++  }
++#endif
++
+ #if !BUILDFLAG(IS_ANDROID)
+   if (render_frame()->GetEnabledBindings().HasAny(
+           content::kWebUIBindingsPolicySet)) {

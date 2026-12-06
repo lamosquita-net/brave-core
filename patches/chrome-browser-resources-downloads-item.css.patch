@@ -1,0 +1,14 @@
+diff --git a/chrome/browser/resources/downloads/item.css b/chrome/browser/resources/downloads/item.css
+index 71ae0c1a7626d31b23bed90f8e22d4a1b6505869..839ff815f72056543139ebb2c1da62e0547eb324 100644
+--- a/chrome/browser/resources/downloads/item.css
++++ b/chrome/browser/resources/downloads/item.css
+@@ -253,7 +253,8 @@ cr-button {
+ 
+ @media (prefers-color-scheme: light) {
+   .is-active :-webkit-any(#fileLink) {
+-    color: var(--google-blue-600);
++    /* FlyWeb: link colour (violet), not the accent fill (orange). */
++    color: var(--cr-link-color);
+   }
+ 
+   .is-active #name {

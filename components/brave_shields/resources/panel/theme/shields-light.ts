@@ -15,10 +15,13 @@
      background03: '#F8F9FA',
      text01: '#212529',
      warningIcon: '#EA3A0D',
-     interactive05: '#4C54D2',
-     interactive06: '#737ADE',
-     interactive07: '#4C54D2',
-     interactive08: '#353DAB'
+     // FlyWeb 3.3 (DIRECTIVAS #1322): links and button text in violet
+     // (orange on white is 2.1:1), icons and fills in orange.
+     interactive05: '#951B81',
+     interactive06: '#951B81',
+     interactive07: '#7A166A',
+     interactive08: '#FF9900',
+     focusBorder: '#951B81'
    }
  }
 

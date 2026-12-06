@@ -1,0 +1,22 @@
+diff --git a/third_party/blink/renderer/core/layout/layout_theme.cc b/third_party/blink/renderer/core/layout/layout_theme.cc
+index e3735ca53c9cfca64dc31b2000414609dff1c82f..4bb9e4ba948c41ffe5e831e09dd4b20a7867f5a7 100644
+--- a/third_party/blink/renderer/core/layout/layout_theme.cc
++++ b/third_party/blink/renderer/core/layout/layout_theme.cc
+@@ -917,6 +917,17 @@ void LayoutTheme::SetCustomFocusRingColor(const Color& c) {
+   Page::PlatformColorsChanged();
+ }
+ 
++void LayoutTheme::SetInternalPageFocusRingColors(const Color& light,
++                                                 const Color& dark) {
++  if (light == internal_page_focus_ring_color_light_ &&
++      dark == internal_page_focus_ring_color_dark_) {
++    return;
++  }
++  internal_page_focus_ring_color_light_ = light;
++  internal_page_focus_ring_color_dark_ = dark;
++  Page::PlatformColorsChanged();
++}
++
+ Color LayoutTheme::FocusRingColor(
+     mojom::blink::ColorScheme color_scheme) const {
+   if (color_scheme == mojom::blink::ColorScheme::kDark &&

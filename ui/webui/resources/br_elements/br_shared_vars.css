@@ -77,6 +77,73 @@ html {
   --cr-secondary-text_-_color: #A0A1B2 !important;
   --cr-card-elevation_-_box-shadow: 0 !important;
   --cr-card-border-radius: 4px !important;
+
+  /* FlyWeb 3.3 (Titín, 06-12; DIRECTIVAS #1322): no blue left in internal
+     pages. Chromium's palette tokens become FlyWeb's: the fills and dark-mode
+     accents (50-600) orange, the text shades (700-900) violet. Pages that
+     redefine them locally (flags) are patched to inherit these. */
+  --google-blue-50-rgb: 255, 240, 214 !important;
+  --google-blue-50: rgb(255, 240, 214) !important;
+  --google-blue-100-rgb: 255, 224, 179 !important;
+  --google-blue-100: rgb(255, 224, 179) !important;
+  --google-blue-200-rgb: 255, 204, 128 !important;
+  --google-blue-200: rgb(255, 204, 128) !important;
+  --google-blue-300-rgb: var(--fw-orange-rgb) !important;
+  --google-blue-300: var(--fw-orange) !important;
+  --google-blue-400-rgb: var(--fw-orange-rgb) !important;
+  --google-blue-400: var(--fw-orange) !important;
+  --google-blue-500-rgb: var(--fw-orange-rgb) !important;
+  --google-blue-500: var(--fw-orange) !important;
+  --google-blue-600-rgb: var(--fw-orange-rgb) !important;
+  --google-blue-600: var(--fw-orange) !important;
+  --google-blue-700-rgb: var(--fw-violet-rgb) !important;
+  --google-blue-700: var(--fw-violet) !important;
+  --google-blue-800-rgb: 122, 22, 106 !important;
+  --google-blue-800: rgb(122, 22, 106) !important;
+  --google-blue-900-rgb: 100, 18, 87 !important;
+  --google-blue-900: rgb(100, 18, 87) !important;
+
+  /* Tonal and primary containers (chips, selected items): orange tints with
+     black text. */
+  --fw-tonal-container: rgb(255, 224, 179);
+  --fw-on-tonal-container: #000;
+  --fw-tonal-outline: rgb(255, 204, 128);
+  --cr-fallback-color-primary-container: var(--fw-tonal-container) !important;
+  --cr-fallback-color-on-primary-container:
+      var(--fw-on-tonal-container) !important;
+  --cr-fallback-color-tonal-container: var(--fw-tonal-container) !important;
+  --cr-fallback-color-on-tonal-container:
+      var(--fw-on-tonal-container) !important;
+  --cr-fallback-color-tonal-outline: var(--fw-tonal-outline) !important;
+  --color-sys-primary-container: var(--fw-tonal-container) !important;
+  --color-sys-on-primary-container: var(--fw-on-tonal-container) !important;
+  --color-sys-tonal-container: var(--fw-tonal-container) !important;
+  --color-sys-on-tonal-container: var(--fw-on-tonal-container) !important;
+  --color-sys-tonal-outline: var(--fw-tonal-outline) !important;
+  --color-chip-border: var(--fw-tonal-outline) !important;
+  --color-chip-icon: var(--fw-orange) !important;
+  --color-chip-background-selected: var(--fw-orange) !important;
+  --color-chip-foreground-selected: var(--fw-on-accent) !important;
+  --color-chip-icon-selected: var(--fw-on-accent) !important;
+
+  /* Selected item of side menus without FlyWeb's own style (bookmarks,
+     certificates): accent text on an orange tint. */
+  --color-nav-menu-item-selected: var(--fw-accent-text) !important;
+  --color-nav-menu-item-background-selected:
+      rgba(var(--fw-orange-rgb), .16) !important;
+
+  /* Leo outside cr-button (React pages, plain buttons): primary colours and
+     the focus shadow. Plain-button text takes primary-60 in light (violet,
+     readable on white) and primary-40 in dark (orange). */
+  --leo-color-primitive-primary-40: var(--fw-orange) !important;
+  --leo-color-primitive-primary-60: var(--fw-accent-text) !important;
+  --leo-color-primitive-primary-70: var(--fw-accent-text) !important;
+  --leo-color-button-background: var(--fw-orange) !important;
+  --leo-color-primary-40: var(--fw-orange) !important;
+  --leo-color-primary-60: var(--fw-orange) !important;
+  --leo-color-divider-interactive: rgba(var(--fw-orange-rgb), .6) !important;
+  --leo-effect-focus-state: 0 0 0 1.5px rgba(255, 255, 255, .5),
+      0 0 4px 2px var(--fw-focus-ring) !important;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -86,5 +153,10 @@ html {
     --fw-selected-text: var(--fw-orange);
     --cr-primary-text-color: #F4F4F4 !important;
     --cr-secondary-text_-_color: #AEB1C2 !important;
+    --fw-tonal-container: rgb(92, 55, 0);
+    --fw-on-tonal-container: rgb(255, 224, 179);
+    --fw-tonal-outline: rgb(179, 107, 0);
+    --color-nav-menu-item-background-selected:
+        rgba(var(--fw-orange-rgb), .24) !important;
   }
 }
