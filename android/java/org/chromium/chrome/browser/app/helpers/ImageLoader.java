@@ -5,7 +5,6 @@
 
 package org.chromium.chrome.browser.app.helpers;
 
-import static org.chromium.chrome.browser.content.WebContentsFactory.DEFAULT_NETWORK_HANDLE;
 import static org.chromium.ui.base.ViewUtils.dpToPx;
 
 import android.content.Context;
@@ -39,7 +38,6 @@ import org.xmlpull.v1.XmlPullParserException;
 import org.xmlpull.v1.XmlPullParserFactory;
 import org.xmlpull.v1.XmlSerializer;
 
-import org.chromium.base.Callbacks;
 import org.chromium.base.ContextUtils;
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.content.WebContentsFactory;
@@ -48,11 +46,13 @@ import org.chromium.chrome.browser.crypto_wallet.util.WalletConstants;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
 import org.chromium.chrome.browser.util.ConfigurationUtils;
+import org.chromium.components.image_fetcher.ImageDataFetchResult;
 import org.chromium.components.image_fetcher.ImageFetcher;
 import org.chromium.components.image_fetcher.ImageFetcher.Params;
 import org.chromium.components.image_fetcher.ImageFetcherConfig;
 import org.chromium.components.image_fetcher.ImageFetcherFactory;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.net.NetId;
 import org.chromium.url.GURL;
 
 import java.io.IOException;
@@ -61,16 +61,13 @@ import java.io.StringWriter;
 import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class ImageLoader {
     private static final String TAG = "ImageLoader";
-    private static final List<String> ANIMATED_LIST = Arrays.asList(".gif");
     private static final String UNUSED_CLIENT_NAME = "unused";
     private static final String BASE64_ENCODING_PATTERN =
             "^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{4}|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{2}==)$";
@@ -113,10 +110,12 @@ public class ImageLoader {
                 validUrl = url;
             }
 
-            WebContentsFactory webContentsFactory = new WebContentsFactory();
             WebContents webContents =
-                    webContentsFactory.createWebContentsWithWarmRenderer(
-                            profile, true, DEFAULT_NETWORK_HANDLE);
+                    WebContentsFactory.createWebContentsWithWarmRenderer(
+                            profile,
+                            /* initiallyHidden= */ false,
+                            /* usesPlatformAutofill= */ true,
+                            /* targetNetwork= */ NetId.INVALID);
             webContents.downloadImage(
                     new GURL(validUrl), // Url
                     false, // isFavIcon
@@ -160,9 +159,9 @@ public class ImageLoader {
             if (isGif(url)) {
                 imageFetcher.fetchGif(
                         Params.create(new GURL(url), UNUSED_CLIENT_NAME),
-                        gifImage -> {
+                        (ImageDataFetchResult gifImage) -> {
                             ImageFetcherFacade imageFetcherFacade =
-                                    new ImageFetcherFacade(gifImage.getData());
+                                    new ImageFetcherFacade(gifImage.imageData);
                             loadImage(
                                     imageFetcherFacade,
                                     requestManager,
@@ -333,36 +332,50 @@ public class ImageLoader {
         }
     }
 
-    private static void loadImage(ImageFetcherFacade imageFetcherFacade,
-            RequestManager requestManager, boolean isCircular, final int roundedCorners,
-            ImageView imageView, CustomTarget<Drawable> customTarget, Callback callback) {
+    private static void loadImage(
+            ImageFetcherFacade imageFetcherFacade,
+            RequestManager requestManager,
+            boolean isCircular,
+            final int roundedCorners,
+            ImageView imageView,
+            CustomTarget<Drawable> customTarget,
+            Callback callback) {
         if (imageFetcherFacade == null
-                || (imageFetcherFacade.data == null && imageFetcherFacade.drawable == null)) {
+                || (imageFetcherFacade.mData == null && imageFetcherFacade.mDrawable == null)) {
             if (callback != null) callback.onLoadFailed();
             return;
         }
         RequestBuilder<Drawable> request =
                 requestManager
-                        .load(imageFetcherFacade.data != null ? imageFetcherFacade.data
-                                                              : imageFetcherFacade.drawable)
+                        .load(
+                                imageFetcherFacade.mData != null
+                                        ? imageFetcherFacade.mData
+                                        : imageFetcherFacade.mDrawable)
                         .transform(getTransformations(isCircular, roundedCorners))
                         .diskCacheStrategy(DiskCacheStrategy.NONE)
                         .priority(Priority.IMMEDIATE)
-                        .listener(new RequestListener<Drawable>() {
-                            @Override
-                            public boolean onLoadFailed(GlideException glideException, Object model,
-                                    Target<Drawable> target, boolean isFirstResource) {
-                                return callback != null && callback.onLoadFailed();
-                            }
+                        .listener(
+                                new RequestListener<Drawable>() {
+                                    @Override
+                                    public boolean onLoadFailed(
+                                            GlideException glideException,
+                                            Object model,
+                                            Target<Drawable> target,
+                                            boolean isFirstResource) {
+                                        return callback != null && callback.onLoadFailed();
+                                    }
 
-                            @Override
-                            public boolean onResourceReady(Drawable resource, Object model,
-                                    Target<Drawable> target, DataSource dataSource,
-                                    boolean isFirstResource) {
-                                return callback != null
-                                        && callback.onResourceReady(resource, target);
-                            }
-                        });
+                                    @Override
+                                    public boolean onResourceReady(
+                                            Drawable resource,
+                                            Object model,
+                                            Target<Drawable> target,
+                                            DataSource dataSource,
+                                            boolean isFirstResource) {
+                                        return callback != null
+                                                && callback.onResourceReady(resource, target);
+                                    }
+                                });
 
         if (imageView != null) {
             request.into(imageView);
@@ -416,22 +429,46 @@ public class ImageLoader {
         return url.endsWith(".gif") || url.endsWith("=gif");
     }
 
-    public static void fetchFavIcon(String originSpecUrl, WeakReference<Context> context,
-            Callbacks.Callback1<Bitmap> callback) {
+    /**
+     * A generic 1-argument callback.
+     *
+     * @param <T1> The type of the first argument.
+     */
+    public interface Callback1<T1> {
+        /** Call the callback. */
+        void call(T1 arg1);
+    }
+
+    public static void fetchFavIcon(
+            String originSpecUrl,
+            boolean useIncognitoNtpIcon,
+            WeakReference<Context> context,
+            Callback1<Bitmap> callback) {
         try {
             BraveActivity activity = BraveActivity.getBraveActivity();
-            FaviconHelper.FaviconImageCallback imageCallback = (bitmap, iconUrl) -> {
-                if (context.get() != null) {
-                    if (bitmap == null) {
-                        bitmap = getFaviconThemeHelper().getDefaultFaviconBitmap(
-                                context.get(), iconUrl, true);
-                    }
-                    callback.call(bitmap);
-                }
-            };
+            FaviconHelper.FaviconImageCallback imageCallback =
+                    (bitmap, iconUrl) -> {
+                        if (context.get() != null) {
+                            if (bitmap == null) {
+                                bitmap =
+                                        getFaviconThemeHelper()
+                                                .getDefaultFaviconBitmap(
+                                                        context.get(),
+                                                        iconUrl,
+                                                        true,
+                                                        useIncognitoNtpIcon);
+                            }
+                            callback.call(bitmap);
+                        }
+                    };
             // 0 is a max bitmap size for download
-            getFaviconHelper().getLocalFaviconImageForURL(
-                    activity.getCurrentProfile(), new GURL(originSpecUrl), 0, imageCallback);
+            getFaviconHelper()
+                    .getLocalFaviconImageForURL(
+                            activity.getCurrentProfile(),
+                            new GURL(originSpecUrl),
+                            0,
+                            true,
+                            imageCallback);
 
         } catch (Exception ignored) {
         }
@@ -516,16 +553,17 @@ public class ImageLoader {
     }
 
     private static class ImageFetcherFacade {
-        final byte[] data;
-        final Drawable drawable;
+        final byte[] mData;
+        final Drawable mDrawable;
+
         public ImageFetcherFacade(byte[] data) {
-            this.data = data;
-            this.drawable = null;
+            mData = data;
+            mDrawable = null;
         }
 
         ImageFetcherFacade(Drawable drawable) {
-            this.drawable = drawable;
-            this.data = null;
+            mDrawable = drawable;
+            mData = null;
         }
     }
 }

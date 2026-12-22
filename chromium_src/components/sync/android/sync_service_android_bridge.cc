@@ -9,8 +9,10 @@
 
 #define KeepAccountSettingsPrefsOnlyForUsers \
   KeepAccountSettingsPrefsOnlyForUsers_Unused
-#include "src/components/sync/android/sync_service_android_bridge.cc"
+#include <components/sync/android/sync_service_android_bridge.cc>
 #undef KeepAccountSettingsPrefsOnlyForUsers
+
+namespace syncer {
 
 // Along with SyncUserSettings::KeepAccountSettingsPrefsOnlyForUsers_Unused
 // makes this method do nothing.
@@ -25,5 +27,6 @@
 // duplicated entry in addition to other possible mess.
 // To avoid this, override with empty implementation.
 void SyncServiceAndroidBridge::KeepAccountSettingsPrefsOnlyForUsers(
-    JNIEnv* env,
-    const base::android::JavaParamRef<jobjectArray>& gaia_ids) {}
+    const std::vector<std::string>& gaia_id_strings) {}
+
+}  // namespace syncer

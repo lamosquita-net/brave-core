@@ -8,7 +8,10 @@ package org.chromium.chrome.browser.toolbar.top;
 import android.view.View.OnLongClickListener;
 
 import org.chromium.base.Callback;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 
 /**
@@ -16,14 +19,32 @@ import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
  * creating the popup menu and building a list of menu items.
  */
 public class BottomTabSwitcherActionMenuCoordinator extends TabSwitcherActionMenuCoordinator {
-    public BottomTabSwitcherActionMenuCoordinator(Profile profile) {
-        super(profile);
+    public BottomTabSwitcherActionMenuCoordinator(
+            Profile profile,
+            MonotonicObservableSupplier<TabModelSelector> tabModelSelectorSupplier,
+            TabWindowManager tabWindowManager) {
+        super(profile, tabModelSelectorSupplier, tabWindowManager);
     }
 
     public static OnLongClickListener createOnLongClickListener(
-            Callback<Integer> onItemClicked, Profile profile) {
-        return createOnLongClickListener(
-                new BottomTabSwitcherActionMenuCoordinator(profile), onItemClicked);
+            Callback<Integer> onItemClicked,
+            MonotonicObservableSupplier<Profile> profileSupplier,
+            MonotonicObservableSupplier<TabModelSelector> tabModelSelectorSupplier,
+            TabWindowManager tabWindowManager) {
+        return view -> {
+            // Resolve the profile per press: one captured when the listener is built is
+            // not guaranteed to still be available by the time the menu is shown.
+            Profile profile = profileSupplier.get();
+            if (profile == null) {
+                return false;
+            }
+            return createOnLongClickListener(
+                            new BottomTabSwitcherActionMenuCoordinator(
+                                    profile, tabModelSelectorSupplier, tabWindowManager),
+                            profile,
+                            onItemClicked)
+                    .onLongClick(view);
+        };
     }
 
     @Override

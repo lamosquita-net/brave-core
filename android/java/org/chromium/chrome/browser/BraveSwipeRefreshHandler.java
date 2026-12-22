@@ -1,41 +1,42 @@
-/* Copyright (c) 2023 The Brave Authors. All rights reserved.
+/* Copyright (c) 2025 The Brave Authors. All rights reserved.
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
  * You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 package org.chromium.chrome.browser;
 
+import org.chromium.base.BravePreferenceKeys;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.browser.util.TabUtils;
 import org.chromium.ui.OverscrollAction;
 import org.chromium.ui.base.BackGestureEventSwipeEdge;
-import org.chromium.ui.base.PageTransition;
-import org.chromium.url.GURL;
 
-/** Override of upstream's class to deny refresh by pulldown for Brave Leo while it is in a panel */
+@NullMarked
 public class BraveSwipeRefreshHandler extends SwipeRefreshHandler {
-    public @OverscrollAction int mSwipeType;
-    public Tab mTab;
+    private boolean mIgnorePullToRefresh;
 
-    // There is a direct patch for SwipeRefreshHandler to make it's ctor public
-    public BraveSwipeRefreshHandler(Tab tab) {
-        super(tab);
+    BraveSwipeRefreshHandler(Tab tab, SwipeRefreshLayoutCreator swipeRefreshLayoutCreator) {
+        super(tab, swipeRefreshLayoutCreator);
+    }
+
+    public void setIgnorePullToRefresh(boolean ignorePullToRefresh) {
+        mIgnorePullToRefresh = ignorePullToRefresh;
     }
 
     @Override
     public boolean start(
-            @OverscrollAction int type,
-            float startX,
-            float startY,
-            @BackGestureEventSwipeEdge int initiatingEdge) {
-        GURL url = mTab.getUrl();
-        if (url.getScheme().equals("chrome-untrusted")
-                && url.getHost().equals("chat")
-                && TabUtils.getTransition(mTab) == PageTransition.FROM_API) {
-            mSwipeType = OverscrollAction.NONE;
-            return false;
+            @OverscrollAction int type, @BackGestureEventSwipeEdge int initiatingEdge) {
+        if (type == OverscrollAction.PULL_TO_REFRESH
+                && (mIgnorePullToRefresh || !isPullToRefreshEnabled())) {
+            return true;
         }
 
-        return super.start(type, startX, startY, initiatingEdge);
+        return super.start(type, initiatingEdge);
+    }
+
+    private static boolean isPullToRefreshEnabled() {
+        return ChromeSharedPreferences.getInstance()
+                .readBoolean(BravePreferenceKeys.PREF_PULL_TO_REFRESH, true);
     }
 }

@@ -16,7 +16,6 @@
 package org.chromium.chrome.browser.qrreader;
 
 import android.annotation.SuppressLint;
-import android.annotation.TargetApi;
 import android.content.Context;
 import android.graphics.ImageFormat;
 import android.graphics.SurfaceTexture;
@@ -24,19 +23,21 @@ import android.hardware.Camera;
 import android.hardware.Camera.CameraInfo;
 import android.os.Build;
 import android.os.SystemClock;
-import android.util.Log;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.WindowManager;
 
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import androidx.annotation.RequiresPermission;
 import androidx.annotation.StringDef;
 
 import com.google.android.gms.common.images.Size;
 import com.google.android.gms.vision.Detector;
 import com.google.android.gms.vision.Frame;
+
+import org.chromium.base.Log;
 
 import java.io.IOException;
 import java.lang.Thread.State;
@@ -74,8 +75,12 @@ import java.util.Map;
 public class CameraSource {
     @SuppressLint("InlinedApi")
     public static final int CAMERA_FACING_BACK = CameraInfo.CAMERA_FACING_BACK;
+
     @SuppressLint("InlinedApi")
     public static final int CAMERA_FACING_FRONT = CameraInfo.CAMERA_FACING_FRONT;
+
+    public static final int DEFAULT_PREVIEW_WIDTH = 1024;
+    public static final int DEFAULT_PREVIEW_HEIGHT = 768;
 
     private static final String TAG = "OpenCameraSource";
 
@@ -133,9 +138,8 @@ public class CameraSource {
     // These values may be requested by the caller.  Due to hardware limitations, we may need to
     // select close, but not exactly the same values for these.
     private float mRequestedFps = 30.0f;
-    private int mRequestedPreviewWidth = 1024;
-    private int mRequestedPreviewHeight = 768;
-
+    private int mRequestedPreviewWidth = DEFAULT_PREVIEW_WIDTH;
+    private int mRequestedPreviewHeight = DEFAULT_PREVIEW_HEIGHT;
 
     private String mFocusMode;
     private String mFlashMode;
@@ -143,7 +147,9 @@ public class CameraSource {
     // These instances need to be held onto to avoid GC of their underlying resources.  Even though
     // these aren't used outside of the method that creates them, they still must have hard
     // references maintained to them.
+    @SuppressWarnings("UnusedVariable")
     private SurfaceView mDummySurfaceView;
+
     private SurfaceTexture mDummySurfaceTexture;
 
     /**
@@ -151,29 +157,28 @@ public class CameraSource {
      * frames become available from the camera.
      */
     private Thread mProcessingThread;
+
     private FrameProcessingRunnable mFrameProcessor;
 
     /**
      * Map to convert between a byte array, received from the camera, and its associated byte
-     * buffer.  We use byte buffers internally because this is a more efficient way to call into
+     * buffer. We use byte buffers internally because this is a more efficient way to call into
      * native code later (avoids a potential copy).
      */
     @SuppressWarnings("ArrayAsKeyOfSetOrMap")
-    private Map<byte[], ByteBuffer> mBytesToByteBuffer = new HashMap<>();
+    private final Map<byte[], ByteBuffer> mBytesToByteBuffer = new HashMap<>();
 
-    //==============================================================================================
+    // ============================================================================================
     // Builder
-    //==============================================================================================
+    // ============================================================================================
 
-    /**
-     * Builder for configuring and creating an associated camera source.
-     */
+    /** Builder for configuring and creating an associated camera source. */
     public static class Builder {
         private final Detector<?> mDetector;
-        private CameraSource mCameraSource = new CameraSource();
+        private final CameraSource mCameraSource = new CameraSource();
 
         /**
-         * Creates a camera source builder with the supplied context and detector.  Camera preview
+         * Creates a camera source builder with the supplied context and detector. Camera preview
          * images will be streamed to the associated detector upon starting the camera source.
          */
         public Builder(Context context, Detector<?> detector) {
@@ -220,8 +225,8 @@ public class CameraSource {
             // Restrict the requested range to something within the realm of possibility.  The
             // choice of 1000000 is a bit arbitrary -- intended to be well beyond resolutions that
             // devices can support.  We bound this to avoid int overflow in the code later.
-            final int MAX = 1000000;
-            if ((width <= 0) || (width > MAX) || (height <= 0) || (height > MAX)) {
+            final int maxSize = 1000000;
+            if ((width <= 0) || (width > maxSize) || (height <= 0) || (height > maxSize)) {
                 throw new IllegalArgumentException("Invalid preview size: " + width + "x" + height);
             }
             mCameraSource.mRequestedPreviewWidth = width;
@@ -413,9 +418,10 @@ public class CameraSource {
                 mCamera.setPreviewCallbackWithBuffer(null);
                 try {
                     // We want to be compatible back to Gingerbread, but SurfaceTexture
-                    // wasn't introduced until Honeycomb.  Since the interface cannot use a SurfaceTexture, if the
-                    // developer wants to display a preview we must use a SurfaceHolder.  If the developer doesn't
-                    // want to display a preview we use a SurfaceTexture if we are running at least Honeycomb.
+                    // wasn't introduced until Honeycomb.  Since the interface cannot use a
+                    // SurfaceTexture, if the developer wants to display a preview we must use a
+                    // SurfaceHolder.  If the developer doesn't want to display a preview we use a
+                    // SurfaceTexture if we are running at least Honeycomb.
                     mCamera.setPreviewTexture(null);
                 } catch (Exception e) {
                     Log.e(TAG, "Failed to clear camera preview: " + e);
@@ -458,7 +464,7 @@ public class CameraSource {
             currentZoom = parameters.getZoom() + 1;
             float newZoom;
             if (scale > 1) {
-                newZoom = currentZoom + scale * (maxZoom / 10);
+                newZoom = currentZoom + scale * (maxZoom / 10f);
             } else {
                 newZoom = currentZoom * scale;
             }
@@ -498,9 +504,9 @@ public class CameraSource {
     /**
      * Gets the current focus mode setting.
      *
-     * @return current focus mode. This value is null if the camera is not yet created. Applications should call {@link
-     * #autoFocus(AutoFocusCallback)} to start the focus if focus
-     * mode is FOCUS_MODE_AUTO or FOCUS_MODE_MACRO.
+     * @return current focus mode. This value is null if the camera is not yet created. Applications
+     *     should call {@link #autoFocus(AutoFocusCallback)} to start the focus if focus mode is
+     *     FOCUS_MODE_AUTO or FOCUS_MODE_MACRO.
      * @see Camera.Parameters#FOCUS_MODE_AUTO
      * @see Camera.Parameters#FOCUS_MODE_INFINITY
      * @see Camera.Parameters#FOCUS_MODE_MACRO
@@ -579,19 +585,16 @@ public class CameraSource {
     }
 
     /**
-     * Starts camera auto-focus and registers a callback function to run when
-     * the camera is focused.  This method is only valid when preview is active
-     * (between {@link #start()} or {@link #start(SurfaceHolder)} and before {@link #stop()} or {@link #release()}).
-     * <p/>
-     * <p>Callers should check
-     * {@link #getFocusMode()} to determine if
-     * this method should be called. If the camera does not support auto-focus,
-     * it is a no-op and {@link AutoFocusCallback#onAutoFocus(boolean)}
-     * callback will be called immediately.
-     * <p/>
-     * <p>If the current flash mode is not
-     * {@link Camera.Parameters#FLASH_MODE_OFF}, flash may be
-     * fired during auto-focus, depending on the driver and camera hardware.<p>
+     * Starts camera auto-focus and registers a callback function to run when the camera is focused.
+     * This method is only valid when preview is active (between {@link #start()} or {@link
+     * #start(SurfaceHolder)} and before {@link #stop()} or {@link #release()}).
+     *
+     * <p>Callers should check {@link #getFocusMode()} to determine if this method should be called.
+     * If the camera does not support auto-focus, it is a no-op and {@link
+     * AutoFocusCallback#onAutoFocus(boolean)} callback will be called immediately.
+     *
+     * <p>If the current flash mode is not {@link Camera.Parameters#FLASH_MODE_OFF}, flash may be
+     * fired during auto-focus, depending on the driver and camera hardware.
      *
      * @param cb the callback to run
      * @see #cancelAutoFocus()
@@ -629,9 +632,10 @@ public class CameraSource {
      * Sets camera auto-focus move callback.
      *
      * @param cb the callback to run
-     * @return {@code true} if the operation is supported (i.e. from Jelly Bean), {@code false} otherwise
+     * @return {@code true} if the operation is supported (i.e. from Jelly Bean), {@code false}
+     *     otherwise
      */
-    @TargetApi(Build.VERSION_CODES.JELLY_BEAN)
+    @RequiresApi(Build.VERSION_CODES.JELLY_BEAN)
     public boolean setAutoFocusMoveCallback(@Nullable AutoFocusMoveCallback cb) {
         synchronized (mCameraLock) {
             if (mCamera != null) {
@@ -647,20 +651,15 @@ public class CameraSource {
         return true;
     }
 
-    //==============================================================================================
+    // ============================================================================================
     // Private
-    //==============================================================================================
+    // ============================================================================================
 
-    /**
-     * Only allow creation via the builder class.
-     */
-    private CameraSource() {
-    }
+    /** Only allow creation via the builder class. */
+    private CameraSource() {}
 
-    /**
-     * Wraps the camera1 shutter callback so that the deprecated API isn't exposed.
-     */
-    private class PictureStartCallback implements Camera.ShutterCallback {
+    /** Wraps the camera1 shutter callback so that the deprecated API isn't exposed. */
+    private static class PictureStartCallback implements Camera.ShutterCallback {
         private ShutterCallback mDelegate;
 
         @Override
@@ -691,10 +690,8 @@ public class CameraSource {
         }
     }
 
-    /**
-     * Wraps the camera1 auto focus callback so that the deprecated API isn't exposed.
-     */
-    private class CameraAutoFocusCallback implements Camera.AutoFocusCallback {
+    /** Wraps the camera1 auto focus callback so that the deprecated API isn't exposed. */
+    private static class CameraAutoFocusCallback implements Camera.AutoFocusCallback {
         private AutoFocusCallback mDelegate;
 
         @Override
@@ -705,11 +702,9 @@ public class CameraSource {
         }
     }
 
-    /**
-     * Wraps the camera1 auto focus move callback so that the deprecated API isn't exposed.
-     */
-    @TargetApi(Build.VERSION_CODES.JELLY_BEAN)
-    private class CameraAutoFocusMoveCallback implements Camera.AutoFocusMoveCallback {
+    /** Wraps the camera1 auto focus move callback so that the deprecated API isn't exposed. */
+    @RequiresApi(Build.VERSION_CODES.JELLY_BEAN)
+    private static class CameraAutoFocusMoveCallback implements Camera.AutoFocusMoveCallback {
         private AutoFocusMoveCallback mDelegate;
 
         @Override
@@ -729,7 +724,16 @@ public class CameraSource {
     private Camera createCamera() {
         int requestedCameraId = getIdForRequestedCamera(mFacing);
         if (requestedCameraId == -1) {
-            throw new RuntimeException("Could not find requested camera.");
+            // Devices without a back facing camera, such as Chromebooks and front camera only
+            // tablets, can still scan with the camera they do have.
+            int fallbackFacing =
+                    mFacing == CAMERA_FACING_BACK ? CAMERA_FACING_FRONT : CAMERA_FACING_BACK;
+            requestedCameraId = getIdForRequestedCamera(fallbackFacing);
+            if (requestedCameraId == -1) {
+                throw new RuntimeException("Could not find requested camera.");
+            }
+            Log.i(TAG, "Requested camera is not available, falling back to " + fallbackFacing);
+            mFacing = fallbackFacing;
         }
         Camera camera = Camera.open(requestedCameraId);
 
@@ -764,7 +768,9 @@ public class CameraSource {
                     mFocusMode)) {
                 parameters.setFocusMode(mFocusMode);
             } else {
-                Log.i(TAG, "Camera focus mode: " + mFocusMode + " is not supported on this device.");
+                Log.i(
+                        TAG,
+                        "Camera focus mode: " + mFocusMode + " is not supported on this device.");
             }
         }
 
@@ -776,7 +782,9 @@ public class CameraSource {
                     mFlashMode)) {
                 parameters.setFlashMode(mFlashMode);
             } else {
-                Log.i(TAG, "Camera flash mode: " + mFlashMode + " is not supported on this device.");
+                Log.i(
+                        TAG,
+                        "Camera flash mode: " + mFlashMode + " is not supported on this device.");
             }
         }
 
@@ -852,13 +860,13 @@ public class CameraSource {
     }
 
     /**
-     * Stores a preview size and a corresponding same-aspect-ratio picture size.  To avoid distorted
+     * Stores a preview size and a corresponding same-aspect-ratio picture size. To avoid distorted
      * preview images on some devices, the picture size must be set to a size that is the same
-     * aspect ratio as the preview size or the preview may end up being distorted.  If the picture
+     * aspect ratio as the preview size or the preview may end up being distorted. If the picture
      * size is null, then there is no picture size with the same aspect ratio as the preview size.
      */
     private static class SizePair {
-        private Size mPreview;
+        private final Size mPreview;
         private Size mPicture;
 
         public SizePair(Camera.Size previewSize,
@@ -1007,14 +1015,15 @@ public class CameraSource {
     }
 
     /**
-     * Creates one buffer for the camera preview callback.  The size of the buffer is based off of
+     * Creates one buffer for the camera preview callback. The size of the buffer is based off of
      * the camera preview size and the format of the camera image.
      *
      * @return a new preview buffer of the appropriate size for the current camera settings
      */
     private byte[] createPreviewBuffer(Size previewSize) {
         int bitsPerPixel = ImageFormat.getBitsPerPixel(ImageFormat.NV21);
-        long sizeInBits = previewSize.getHeight() * previewSize.getWidth() * bitsPerPixel;
+        long sizeInBits =
+                previewSize.getHeight() * (long) previewSize.getWidth() * (long) bitsPerPixel;
         int bufferSize = (int) Math.ceil(sizeInBits / 8.0d) + 1;
 
         //
@@ -1051,17 +1060,17 @@ public class CameraSource {
 
     /**
      * This runnable controls access to the underlying receiver, calling it to process frames when
-     * available from the camera.  This is designed to run detection on frames as fast as possible
+     * available from the camera. This is designed to run detection on frames as fast as possible
      * (i.e., without unnecessary context switching or waiting on the next frame).
-     * <p/>
-     * While detection is running on a frame, new frames may be received from the camera.  As these
-     * frames come in, the most recent frame is held onto as pending.  As soon as detection and its
-     * associated processing are done for the previous frame, detection on the mostly recently
+     *
+     * <p>While detection is running on a frame, new frames may be received from the camera. As
+     * these frames come in, the most recent frame is held onto as pending. As soon as detection and
+     * its associated processing are done for the previous frame, detection on the mostly recently
      * received frame will immediately start on the same thread.
      */
     private class FrameProcessingRunnable implements Runnable {
         private Detector<?> mDetector;
-        private long mStartTimeMillis = SystemClock.elapsedRealtime();
+        private final long mStartTimeMillis = SystemClock.elapsedRealtime();
 
         // This lock guards all of the member variables below.
         private final Object mLock = new Object();

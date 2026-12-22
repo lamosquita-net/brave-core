@@ -16,6 +16,7 @@ import com.google.android.material.tabs.TabLayout;
 
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.BraveLandscapeHelper;
 import org.chromium.chrome.browser.init.ActivityProfileProvider;
 import org.chromium.chrome.browser.init.AsyncInitializationActivity;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
@@ -24,24 +25,27 @@ import org.chromium.chrome.browser.vpn.utils.BraveVpnUtils;
 
 public class VpnAlwaysOnActivity extends AsyncInitializationActivity {
     private void initializeViews() {
-        setContentView(R.layout.activity_vpn_always_on);
+        setContentView(R.layout.activity_auto_reconnect_vpn);
 
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
         ActionBar actionBar = getSupportActionBar();
         assert actionBar != null;
         actionBar.setDisplayHomeAsUpEnabled(true);
-        actionBar.setTitle(getResources().getString(R.string.always_on_vpn));
+        actionBar.setTitle(getResources().getString(R.string.auto_reconnect_vpn));
 
-        ViewPager killSwitchTutorialViewPager = findViewById(R.id.kill_switch_tutorial_view_pager);
+        ViewPager autoReconnectVpnTutorialViewPager =
+                findViewById(R.id.auto_reconnect_vpn_tutorial_view_pager);
 
         AlwaysOnPagerAdapter alwaysOnPagerAdapter = new AlwaysOnPagerAdapter(this);
-        killSwitchTutorialViewPager.setAdapter(alwaysOnPagerAdapter);
-        TabLayout killSwitchTutorialTabLayout = findViewById(R.id.kill_switch_tutorial_tab_layout);
-        killSwitchTutorialTabLayout.setupWithViewPager(killSwitchTutorialViewPager, true);
+        autoReconnectVpnTutorialViewPager.setAdapter(alwaysOnPagerAdapter);
+        TabLayout autoReconnectVpnTutorialTabLayout =
+                findViewById(R.id.auto_reconnect_vpn_tutorial_tab_layout);
+        autoReconnectVpnTutorialTabLayout.setupWithViewPager(
+                autoReconnectVpnTutorialViewPager, true);
 
-        Button killSwitchTutorialAction = findViewById(R.id.kill_switch_action_button);
-        killSwitchTutorialAction.setOnClickListener(
+        Button autoReconnectVpnAction = findViewById(R.id.auto_reconnect_vpn_action_button);
+        autoReconnectVpnAction.setOnClickListener(
                 v -> {
                     BraveVpnUtils.openVpnSettings(VpnAlwaysOnActivity.this);
                 });
@@ -59,6 +63,12 @@ public class VpnAlwaysOnActivity extends AsyncInitializationActivity {
     protected void triggerLayoutInflation() {
         initializeViews();
         onInitialLayoutInflationComplete();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) BraveLandscapeHelper.applyLandscapeWindowSizing(this);
     }
 
     @Override

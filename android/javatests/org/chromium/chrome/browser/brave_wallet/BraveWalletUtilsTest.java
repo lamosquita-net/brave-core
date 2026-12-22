@@ -15,19 +15,16 @@ import androidx.test.filters.SmallTest;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import org.chromium.base.test.BaseJUnit4ClassRunner;
 import org.chromium.base.test.util.Batch;
 import org.chromium.brave_wallet.mojom.AccountId;
 import org.chromium.brave_wallet.mojom.BlockchainToken;
 import org.chromium.brave_wallet.mojom.CoinType;
-import org.chromium.brave_wallet.mojom.GasEstimation1559;
 import org.chromium.brave_wallet.mojom.NetworkInfo;
 import org.chromium.brave_wallet.mojom.RoutePriority;
 import org.chromium.brave_wallet.mojom.SwapQuoteParams;
-import org.chromium.brave_wallet.mojom.TxData;
-import org.chromium.brave_wallet.mojom.TxData1559;
 import org.chromium.chrome.browser.crypto_wallet.util.Utils;
 import org.chromium.chrome.browser.crypto_wallet.util.Validations;
+import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.url.mojom.Url;
 
 import java.util.Arrays;
@@ -35,7 +32,7 @@ import java.util.List;
 import java.util.Locale;
 
 @Batch(Batch.PER_CLASS)
-@RunWith(BaseJUnit4ClassRunner.class)
+@RunWith(ChromeJUnit4ClassRunner.class)
 public class BraveWalletUtilsTest {
     @Test
     @SmallTest
@@ -57,19 +54,19 @@ public class BraveWalletUtilsTest {
     @Test
     @SmallTest
     public void toHexGWeiFromGWEITest() {
-        assertEquals(Utils.toHexGWeiFromGWEI("703711"), "0xabcdf");
+        assertEquals("0xabcdf", Utils.toHexGWeiFromGWEI("703711"));
     }
 
     @Test
     @SmallTest
     public void toWeiHexTest() {
-        assertEquals(Utils.toWeiHex("703711"), "0xabcdf");
+        assertEquals("0xabcdf", Utils.toWeiHex("703711"));
     }
 
     @Test
     @SmallTest
     public void multiplyHexBNTest() {
-        assertEquals(Utils.multiplyHexBN("0x123afff", "0xabcdf"), "0xc3c134b9321");
+        assertEquals("0xc3c134b9321", Utils.multiplyHexBN("0x123afff", "0xabcdf"));
     }
 
     @Test
@@ -88,12 +85,12 @@ public class BraveWalletUtilsTest {
     public void toHexWeiEnTest() {
         Locale defaultLocal = Locale.getDefault();
         Locale.setDefault(Locale.US);
-        assertEquals(Utils.toHexWei("5.2", 18), "0x482a1c7300080000");
-        assertEquals(Utils.toHexWei("5", 18), "0x4563918244f40000");
-        assertEquals(Utils.toHexWei("0.5", 18), "0x6f05b59d3b20000");
-        assertEquals(Utils.toHexWei("0.05", 18), "0xb1a2bc2ec50000");
-        assertEquals(Utils.toHexWei("0.01234567890123456789012", 18), "0x2bdc545d6b4b87");
-        assertEquals(Utils.toHexWei("", 18), "0x0");
+        assertEquals("0x482a1c7300080000", Utils.toHexWei("5.2", 18));
+        assertEquals("0x4563918244f40000", Utils.toHexWei("5", 18));
+        assertEquals("0x6f05b59d3b20000", Utils.toHexWei("0.5", 18));
+        assertEquals("0xb1a2bc2ec50000", Utils.toHexWei("0.05", 18));
+        assertEquals("0x2bdc545d6b4b87", Utils.toHexWei("0.01234567890123456789012", 18));
+        assertEquals("0x0", Utils.toHexWei("", 18));
         Locale.setDefault(defaultLocal);
     }
 
@@ -102,12 +99,12 @@ public class BraveWalletUtilsTest {
     public void toHexWeiFrTest() {
         Locale defaultLocal = Locale.getDefault();
         Locale.setDefault(Locale.FRANCE);
-        assertEquals(Utils.toHexWei("5,2", 18), "0x482a1c7300080000");
-        assertEquals(Utils.toHexWei("5", 18), "0x4563918244f40000");
-        assertEquals(Utils.toHexWei("0,5", 18), "0x6f05b59d3b20000");
-        assertEquals(Utils.toHexWei("0,05", 18), "0xb1a2bc2ec50000");
-        assertEquals(Utils.toHexWei("0,01234567890123456789012", 18), "0x2bdc545d6b4b87");
-        assertEquals(Utils.toHexWei("", 18), "0x0");
+        assertEquals("0x482a1c7300080000", Utils.toHexWei("5,2", 18));
+        assertEquals("0x4563918244f40000", Utils.toHexWei("5", 18));
+        assertEquals("0x6f05b59d3b20000", Utils.toHexWei("0,5", 18));
+        assertEquals("0xb1a2bc2ec50000", Utils.toHexWei("0,05", 18));
+        assertEquals("0x2bdc545d6b4b87", Utils.toHexWei("0,01234567890123456789012", 18));
+        assertEquals("0x0", Utils.toHexWei("", 18));
         Locale.setDefault(defaultLocal);
     }
 
@@ -116,13 +113,13 @@ public class BraveWalletUtilsTest {
     public void getRecoveryPhraseAsListTest() {
         List<String> recoveryPhrase =
                 Utils.getRecoveryPhraseAsList("this is a fake recovery phrase");
-        assertEquals(recoveryPhrase.size(), 6);
-        assertEquals(recoveryPhrase.get(0), "this");
-        assertEquals(recoveryPhrase.get(1), "is");
-        assertEquals(recoveryPhrase.get(2), "a");
-        assertEquals(recoveryPhrase.get(3), "fake");
-        assertEquals(recoveryPhrase.get(4), "recovery");
-        assertEquals(recoveryPhrase.get(5), "phrase");
+        assertEquals(6, recoveryPhrase.size());
+        assertEquals("this", recoveryPhrase.get(0));
+        assertEquals("is", recoveryPhrase.get(1));
+        assertEquals("a", recoveryPhrase.get(2));
+        assertEquals("fake", recoveryPhrase.get(3));
+        assertEquals("recovery", recoveryPhrase.get(4));
+        assertEquals("phrase", recoveryPhrase.get(5));
     }
 
     @Test
@@ -131,46 +128,47 @@ public class BraveWalletUtilsTest {
         List<String> list =
                 Arrays.asList(new String[] {"this", "is", "a", "fake", "recovery", "phrase"});
         String recoveryPhrase = Utils.getRecoveryPhraseFromList(list);
-        assertEquals(recoveryPhrase, "this is a fake recovery phrase");
+        assertEquals("this is a fake recovery phrase", recoveryPhrase);
     }
 
     @Test
     @SmallTest
     public void getDecimalsDepNumberTest() {
-        assertEquals(Utils.getDecimalsDepNumber(9), "1000000000");
-        assertEquals(Utils.getDecimalsDepNumber(18), "1000000000000000000");
+        assertEquals("1000000000", Utils.getDecimalsDepNumber(9));
+        assertEquals("1000000000000000000", Utils.getDecimalsDepNumber(18));
     }
 
     @Test
     @SmallTest
     public void hexStrToNumberArrayTest() {
         byte[] numberArray = Utils.hexStrToNumberArray("0x4f00abcd");
-        assertEquals(numberArray.length, 4);
-        assertEquals(numberArray[0], 79);
-        assertEquals(numberArray[1], 0);
-        assertEquals(numberArray[2], -85);
-        assertEquals(numberArray[3], -51);
+        assertEquals(4, numberArray.length);
+        assertEquals(79, numberArray[0]);
+        assertEquals(0, numberArray[1]);
+        assertEquals(-85, numberArray[2]);
+        assertEquals(-51, numberArray[3]);
     }
 
     @Test
     @SmallTest
     public void numberArrayToHexStrTest() {
         byte[] numberArray = new byte[] {79, 0, -85, -51};
-        assertEquals(Utils.numberArrayToHexStr(numberArray), "0x4f00abcd");
+        assertEquals("0x4f00abcd", Utils.numberArrayToHexStr(numberArray));
     }
 
     @Test
     @SmallTest
     public void stripAccountAddressTest() {
-        assertEquals(Utils.stripAccountAddress("0xdef1c0ded9bec7f1a1670819833240f027b25eff"),
-                "0xdef1c0ded9bec7f1a1670819833240f027b25eff");
+        assertEquals(
+                "0xdef1c0ded9bec7f1a1670819833240f027b25eff",
+                Utils.stripAccountAddress("0xdef1c0ded9bec7f1a1670819833240f027b25eff"));
     }
 
     @Test
     @SmallTest
     public void isJSONValidTest() {
-        assertEquals(Utils.isJSONValid("{'name': 'brave'}"), true);
-        assertEquals(Utils.isJSONValid("'name': 'brave'"), false);
+        assertTrue(Utils.isJSONValid("{'name': 'brave'}"));
+        assertFalse(Utils.isJSONValid("'name': 'brave'"));
     }
 
     private static String getStackTrace(Exception ex) {
@@ -291,7 +289,7 @@ public class BraveWalletUtilsTest {
         testStruct.toToken = "";
         testStruct.toAmount = "";
         testStruct.slippagePercentage = "";
-        testStruct.routePriority = RoutePriority.RECOMMENDED;
+        testStruct.routePriority = RoutePriority.CHEAPEST;
 
         try {
             java.nio.ByteBuffer byteBuffer = testStruct.serialize();
@@ -303,182 +301,6 @@ public class BraveWalletUtilsTest {
                         + "created('git grep \"new SwapQuoteParams\"' inside src/brave).\n"
                         + "Initialisation of it could be safely added to the test to pass it,\n"
                         + "but only after all places where it's created are fixed.\n";
-            fail(message + "\n" + getStackTrace(exc));
-        }
-    }
-
-    @Test
-    @SmallTest
-    public void validateTxDataTest() {
-        TxData testStruct = new TxData();
-        java.lang.reflect.Field[] fields = testStruct.getClass().getDeclaredFields();
-        for (java.lang.reflect.Field f : fields) {
-            try {
-                java.lang.Class t = f.getType();
-                java.lang.Object v = f.get(testStruct);
-                if (!t.isPrimitive()) {
-                    String varName = f.getName();
-                    if (varName.equals("nonce") || varName.equals("gasPrice")
-                            || varName.equals("gasLimit") || varName.equals("to")
-                            || varName.equals("value") || varName.equals("data")
-                            || varName.equals("signedTransaction")) {
-                        continue;
-                    }
-                    if (v == null) {
-                        String message =
-                                "Check that "
-                                        + varName
-                                        + " is initialized everywhere\n"
-                                        + "in Java files, where TxData object is created. It\n"
-                                        + "could be safely added to the above if to skip that var"
-                                        + " on checks\n"
-                                        + "after that.";
-                        fail(message);
-                    }
-                }
-            } catch (Exception exc) {
-                // Exception appears on private field members. We just skip them as we are
-                // interested in public members of a mojom structure
-            }
-        }
-        testStruct.nonce = "";
-        testStruct.gasPrice = "";
-        testStruct.gasLimit = "";
-        testStruct.to = "";
-        testStruct.value = "";
-        testStruct.data = new byte[0];
-        testStruct.signedTransaction = "";
-        try {
-            java.nio.ByteBuffer byteBuffer = testStruct.serialize();
-            TxData testStructDeserialized = TxData.deserialize(byteBuffer);
-        } catch (Exception exc) {
-            String message = "Check that a variable with a type in the exception below is\n"
-                    + "initialized everywhere in Java files, where TxData object is\n"
-                    + "created('git grep \"new TxData\"' inside src/brave).\n"
-                    + "Initialisation of it could be safely added to the test to pass it,\n"
-                    + "but only after all places where it's created are fixed.\n";
-            fail(message + "\n" + getStackTrace(exc));
-        }
-    }
-
-    @Test
-    @SmallTest
-    public void validateGasEstimation1559Test() {
-        GasEstimation1559 testStruct = new GasEstimation1559();
-        java.lang.reflect.Field[] fields = testStruct.getClass().getDeclaredFields();
-        for (java.lang.reflect.Field f : fields) {
-            try {
-                java.lang.Class t = f.getType();
-                java.lang.Object v = f.get(testStruct);
-                if (!t.isPrimitive()) {
-                    String varName = f.getName();
-                    if (varName.equals("slowMaxPriorityFeePerGas")
-                            || varName.equals("slowMaxFeePerGas")
-                            || varName.equals("avgMaxPriorityFeePerGas")
-                            || varName.equals("avgMaxFeePerGas")
-                            || varName.equals("fastMaxPriorityFeePerGas")
-                            || varName.equals("fastMaxFeePerGas")
-                            || varName.equals("baseFeePerGas")) {
-                        continue;
-                    }
-                    if (v == null) {
-                        String message =
-                                "Check that "
-                                        + varName
-                                        + " is initialized everywhere\n"
-                                        + "in Java files, where GasEstimation1559 object is"
-                                        + " created. It\n"
-                                        + "could be safely added to the above if to skip that var"
-                                        + " on checks\n"
-                                        + "after that.";
-                        fail(message);
-                    }
-                }
-            } catch (Exception exc) {
-                // Exception appears on private field members. We just skip them as we are
-                // interested in public members of a mojom structure
-            }
-        }
-        testStruct.slowMaxPriorityFeePerGas = "";
-        testStruct.slowMaxFeePerGas = "";
-        testStruct.avgMaxPriorityFeePerGas = "";
-        testStruct.avgMaxFeePerGas = "";
-        testStruct.fastMaxPriorityFeePerGas = "";
-        testStruct.fastMaxFeePerGas = "";
-        testStruct.baseFeePerGas = "";
-        try {
-            java.nio.ByteBuffer byteBuffer = testStruct.serialize();
-            GasEstimation1559 testStructDeserialized = GasEstimation1559.deserialize(byteBuffer);
-        } catch (Exception exc) {
-            String message = "Check that a variable with a type in the exception below is\n"
-                    + "initialized everywhere in Java files, where GasEstimation1559 object is\n"
-                    + "created('git grep \"new GasEstimation1559\"' inside src/brave).\n"
-                    + "Initialisation of it could be safely added to the test to pass it,\n"
-                    + "but only after all places where it's created are fixed.\n";
-            fail(message + "\n" + getStackTrace(exc));
-        }
-    }
-
-    @Test
-    @SmallTest
-    public void validateTxData1559Test() {
-        TxData1559 testStruct = new TxData1559();
-        java.lang.reflect.Field[] fields = testStruct.getClass().getDeclaredFields();
-        for (java.lang.reflect.Field f : fields) {
-            try {
-                java.lang.Class t = f.getType();
-                java.lang.Object v = f.get(testStruct);
-                if (!t.isPrimitive()) {
-                    String varName = f.getName();
-                    if (varName.equals("baseData") || varName.equals("chainId")
-                            || varName.equals("maxPriorityFeePerGas")
-                            || varName.equals("maxFeePerGas") || varName.equals("gasEstimation")) {
-                        continue;
-                    }
-                    if (v == null) {
-                        String message =
-                                "Check that "
-                                        + varName
-                                        + " is initialized everywhere\n"
-                                        + "in Java files, where TxData1559 object is created. It\n"
-                                        + "could be safely added to the above if to skip that var"
-                                        + " on checks\n"
-                                        + "after that.";
-                        fail(message);
-                    }
-                }
-            } catch (Exception exc) {
-                // Exception appears on private field members. We just skip them as we are
-                // interested in public members of a mojom structure
-            }
-        }
-        testStruct.baseData = new TxData();
-        testStruct.baseData.nonce = "";
-        testStruct.baseData.gasPrice = "";
-        testStruct.baseData.gasLimit = "";
-        testStruct.baseData.to = "";
-        testStruct.baseData.value = "";
-        testStruct.baseData.data = new byte[0];
-        testStruct.chainId = "";
-        testStruct.maxPriorityFeePerGas = "";
-        testStruct.maxFeePerGas = "";
-        testStruct.gasEstimation = new GasEstimation1559();
-        testStruct.gasEstimation.slowMaxPriorityFeePerGas = "";
-        testStruct.gasEstimation.slowMaxFeePerGas = "";
-        testStruct.gasEstimation.avgMaxPriorityFeePerGas = "";
-        testStruct.gasEstimation.avgMaxFeePerGas = "";
-        testStruct.gasEstimation.fastMaxPriorityFeePerGas = "";
-        testStruct.gasEstimation.fastMaxFeePerGas = "";
-        testStruct.gasEstimation.baseFeePerGas = "";
-        try {
-            java.nio.ByteBuffer byteBuffer = testStruct.serialize();
-            TxData1559 testStructDeserialized = TxData1559.deserialize(byteBuffer);
-        } catch (Exception exc) {
-            String message = "Check that a variable with a type in the exception below is\n"
-                    + "initialized everywhere in Java files, where TxData1559 object is\n"
-                    + "created('git grep \"new TxData1559\"' inside src/brave).\n"
-                    + "Initialisation of it could be safely added to the test to pass it,\n"
-                    + "but only after all places where it's created are fixed.\n";
             fail(message + "\n" + getStackTrace(exc));
         }
     }
@@ -555,8 +377,8 @@ public class BraveWalletUtilsTest {
     @Test
     @SmallTest
     public void validateUnicodeEscape() {
-        assertEquals(Validations.unicodeEscape("Sign into \u202e EVIL"), "Sign into \\u202e EVIL");
-        assertEquals(Validations.unicodeEscape("Sign into \u00ff EVIL"), "Sign into \\u00ff EVIL");
-        assertEquals(Validations.unicodeEscape("Sign into \u012e EVIL"), "Sign into \\u012e EVIL");
+        assertEquals("Sign into \\u202e EVIL", Validations.unicodeEscape("Sign into \u202e EVIL"));
+        assertEquals("Sign into \\u00ff EVIL", Validations.unicodeEscape("Sign into \u00ff EVIL"));
+        assertEquals("Sign into \\u012e EVIL", Validations.unicodeEscape("Sign into \u012e EVIL"));
     }
 }

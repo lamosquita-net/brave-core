@@ -17,8 +17,10 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.preference.Preference;
+import androidx.preference.PreferenceViewHolder;
 
 import org.chromium.brave_wallet.mojom.TxService;
 import org.chromium.chrome.R;
@@ -27,12 +29,10 @@ import org.chromium.mojo.bindings.ConnectionErrorHandler;
 import org.chromium.mojo.system.MojoException;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 
-/**
- * The preference used to reset transaction and nonce history in Brave Wallet.
- */
-public class BraveWalletResetTxHistoryAndNoncePreference
-        extends Preference implements Preference.OnPreferenceClickListener, ConnectionErrorHandler {
-    private String TAG = "BraveWalletResetTxHistoryAndNoncePreference";
+/** The preference used to reset transaction and nonce history in Brave Wallet. */
+public class BraveWalletResetTxHistoryAndNoncePreference extends Preference
+        implements Preference.OnPreferenceClickListener, ConnectionErrorHandler {
+    private static final String TAG = "BraveWalletResetTxHistoryAndNoncePreference";
 
     private TxService mTxService;
     private final String mConfirmationPhrase;
@@ -50,6 +50,14 @@ public class BraveWalletResetTxHistoryAndNoncePreference
     public boolean onPreferenceClick(Preference preference) {
         showBraveWalletResetTxHistoryAndNonceDialog();
         return true;
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull PreferenceViewHolder holder) {
+        super.onBindViewHolder(holder);
+        TextView titleView = (TextView) holder.findViewById(android.R.id.title);
+        titleView.setTextAppearance(
+                R.style.TextAppearance_Brave_PreferenceTitle_WalletDestructiveAction);
     }
 
     @Override

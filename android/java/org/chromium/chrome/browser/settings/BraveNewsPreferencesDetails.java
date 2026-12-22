@@ -5,6 +5,9 @@
 
 package org.chromium.chrome.browser.settings;
 
+import static org.chromium.base.ThreadUtils.runOnUiThread;
+import static org.chromium.build.NullUtil.assumeNonNull;
+
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -25,6 +28,10 @@ import androidx.recyclerview.widget.SimpleItemAnimator;
 import com.bumptech.glide.Glide;
 
 import org.chromium.base.BravePreferenceKeys;
+import org.chromium.base.ThreadUtils;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.brave_news.mojom.BraveNewsController;
@@ -32,12 +39,14 @@ import org.chromium.brave_news.mojom.Channel;
 import org.chromium.brave_news.mojom.FeedSearchResultItem;
 import org.chromium.brave_news.mojom.Publisher;
 import org.chromium.brave_news.mojom.UserEnabled;
+import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.BraveConstants;
 import org.chromium.chrome.browser.brave_news.BraveNewsControllerFactory;
 import org.chromium.chrome.browser.brave_news.BraveNewsUtils;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
-import org.chromium.chrome.browser.util.BraveConstants;
 import org.chromium.components.browser_ui.settings.SearchUtils;
+import org.chromium.components.browser_ui.settings.SearchViewProvider;
 import org.chromium.mojo.bindings.ConnectionErrorHandler;
 import org.chromium.mojo.system.MojoException;
 import org.chromium.url.mojom.Url;
@@ -48,15 +57,20 @@ import java.util.List;
 import java.util.Map;
 
 public class BraveNewsPreferencesDetails extends BravePreferenceFragment
-        implements BraveNewsPreferencesListener, ConnectionErrorHandler {
+        implements BraveNewsPreferencesListener,
+                ConnectionErrorHandler,
+                SearchViewProvider,
+                BottomInsetViewProvider {
     private RecyclerView mRecyclerView;
 
     private BraveNewsPreferencesTypeAdapter mAdapter;
     private BraveNewsController mBraveNewsController;
-    private List<Publisher> mPublisherList;
     private String mBraveNewsPreferencesType;
     private String mSearch = "";
     private HashMap<String, String> mFeedSearchResultItemFollowMap = new HashMap<>();
+    private final SettableMonotonicObservableSupplier<String> mPageTitle =
+            ObservableSuppliers.createMonotonic();
+    private @MonotonicNonNull SearchViewProvider.Observer mSearchViewObserver;
 
     @Override
     public View onCreateView(
@@ -65,40 +79,48 @@ public class BraveNewsPreferencesDetails extends BravePreferenceFragment
     }
 
     @Override
+    public View getBottomInsetView(View fragmentView) {
+        return fragmentView.findViewById(R.id.recyclerview);
+    }
+
+    @Override
     public void onActivityCreated(Bundle savedInstanceState) {
         super.onActivityCreated(savedInstanceState);
-
-        initBraveNewsController();
 
         mRecyclerView = (RecyclerView) getView().findViewById(R.id.recyclerview);
 
         mBraveNewsPreferencesType =
                 getArguments().getString(BraveConstants.BRAVE_NEWS_PREFERENCES_TYPE);
-        setData();
+
+        Runnable onBraveNewsControllerReady =
+                () -> {
+                    setData();
+                };
+        initBraveNewsController(onBraveNewsControllerReady);
     }
 
     private void setData() {
         List<Publisher> publisherList = new ArrayList<>();
         List<Channel> channelsList = new ArrayList<>();
         if (mBraveNewsPreferencesType.equalsIgnoreCase(
-                    BraveNewsPreferencesType.PopularSources.toString())) {
+                BraveNewsPreferencesType.PopularSources.toString())) {
             publisherList = BraveNewsUtils.getPopularSources();
-            getActivity().setTitle(R.string.popular);
+            mPageTitle.set(getString(R.string.popular));
         } else if (mBraveNewsPreferencesType.equalsIgnoreCase(
-                           BraveNewsPreferencesType.Suggestions.toString())) {
+                BraveNewsPreferencesType.Suggestions.toString())) {
             publisherList = BraveNewsUtils.getSuggestionsPublisherList();
-            getActivity().setTitle(R.string.suggestions);
+            mPageTitle.set(getString(R.string.suggestions));
         } else if (mBraveNewsPreferencesType.equalsIgnoreCase(
-                           BraveNewsPreferencesType.Channels.toString())) {
-            getActivity().setTitle(R.string.channels);
+                BraveNewsPreferencesType.Channels.toString())) {
+            mPageTitle.set(getString(R.string.channels));
             channelsList = BraveNewsUtils.getChannelList();
         } else if (mBraveNewsPreferencesType.equalsIgnoreCase(
-                           BraveNewsPreferencesType.Following.toString())) {
-            getActivity().setTitle(R.string.following);
+                BraveNewsPreferencesType.Following.toString())) {
+            mPageTitle.set(getString(R.string.following));
             publisherList = BraveNewsUtils.getFollowingPublisherList();
             channelsList = BraveNewsUtils.getFollowingChannelList();
         } else if (mBraveNewsPreferencesType.equalsIgnoreCase(
-                           BraveNewsPreferencesType.Search.toString())) {
+                BraveNewsPreferencesType.Search.toString())) {
             getView().findViewById(R.id.search_divider).setVisibility(View.VISIBLE);
 
             Toolbar actionBar = getActivity().findViewById(R.id.action_bar);
@@ -128,25 +150,56 @@ public class BraveNewsPreferencesDetails extends BravePreferenceFragment
                 new BraveNewsSettingsDividerItemDecoration(horizontalDivider));
     }
 
-    private void initBraveNewsController() {
+    @Override
+    public MonotonicObservableSupplier<String> getPageTitle() {
+        return mPageTitle;
+    }
+
+    private void initBraveNewsController(final Runnable action) {
+        ThreadUtils.assertOnUiThread();
         if (mBraveNewsController != null) {
+            if (action != null) {
+                action.run();
+            }
             return;
         }
 
-        mBraveNewsController =
-                BraveNewsControllerFactory.getInstance().getBraveNewsController(this);
+        BraveNewsControllerFactory.getInstance()
+                .getForProfile(getProfile(), this)
+                .then(
+                        braveNewsController -> {
+                            // If there are future cases where this could be
+                            // null for the original profile we need to adjust
+                            // the UI to hide all brave news related prefs
+                            assert braveNewsController != null
+                                    : "The service should always be available "
+                                            + "for original profile";
+                            if (braveNewsController == null) {
+                                return;
+                            }
+                            mBraveNewsController = braveNewsController;
+                            if (action != null) {
+                                action.run();
+                            }
+                        });
     }
 
     @Override
     public void onChannelSubscribed(int position, Channel channel, boolean isSubscribed) {
-        PostTask.postTask(TaskTraits.BEST_EFFORT, () -> {
-            if (mBraveNewsController != null) {
-                newsChangeSource();
-                mBraveNewsController.setChannelSubscribed(BraveNewsUtils.getLocale(),
-                        channel.channelName, isSubscribed,
-                        ((updatedChannel) -> { BraveNewsUtils.setFollowingChannelList(); }));
-            }
-        });
+        PostTask.postTask(
+                TaskTraits.BEST_EFFORT,
+                () -> {
+                    if (mBraveNewsController != null) {
+                        newsChangeSource();
+                        mBraveNewsController.setChannelSubscribed(
+                                BraveNewsUtils.getLocale(),
+                                channel.channelName,
+                                isSubscribed,
+                                (updatedChannel) -> {
+                                    BraveNewsUtils.setFollowingChannelList();
+                                });
+                    }
+                });
     }
 
     @Override
@@ -162,68 +215,85 @@ public class BraveNewsPreferencesDetails extends BravePreferenceFragment
 
     @Override
     public void findFeeds(String url) {
-        PostTask.postTask(TaskTraits.BEST_EFFORT, () -> {
-            if (mBraveNewsController != null) {
-                Url searchUrl = new Url();
-                searchUrl.url = url;
-                mBraveNewsController.findFeeds(searchUrl, ((results) -> {
-                    if (!url.equals(mSearch)) return;
+        PostTask.postTask(
+                TaskTraits.BEST_EFFORT,
+                () -> {
+                    if (mBraveNewsController != null) {
+                        Url searchUrl = new Url();
+                        searchUrl.url = url;
+                        mBraveNewsController.findFeeds(
+                                searchUrl,
+                                (results) -> {
+                                    if (!url.equals(mSearch)) return;
 
-                    boolean isExistingSource = false;
-                    List<FeedSearchResultItem> sourceList = new ArrayList<>();
-                    for (FeedSearchResultItem resultItem : results) {
-                        if (resultItem.feedUrl != null
-                                && !BraveNewsUtils.searchPublisherForRss(resultItem.feedUrl.url)) {
-                            sourceList.add(resultItem);
-                        } else {
-                            isExistingSource = true;
-                        }
+                                    boolean isExistingSource = false;
+                                    List<FeedSearchResultItem> sourceList = new ArrayList<>();
+                                    for (FeedSearchResultItem resultItem : results) {
+                                        if (resultItem.feedUrl != null
+                                                && !BraveNewsUtils.searchPublisherForRss(
+                                                        resultItem.feedUrl.url)) {
+                                            sourceList.add(resultItem);
+                                        } else {
+                                            isExistingSource = true;
+                                        }
+                                    }
+                                    BraveNewsPreferencesSearchType braveNewsPreferencesSearchType;
+                                    if (sourceList.size() > 0) {
+                                        braveNewsPreferencesSearchType =
+                                                BraveNewsPreferencesSearchType.NewSource;
+                                    } else if (isExistingSource) {
+                                        braveNewsPreferencesSearchType =
+                                                BraveNewsPreferencesSearchType
+                                                        .Init; // ExistingSource;
+                                    } else {
+                                        braveNewsPreferencesSearchType =
+                                                BraveNewsPreferencesSearchType.NotFound;
+                                    }
+                                    mAdapter.setFindFeeds(
+                                            sourceList, braveNewsPreferencesSearchType);
+                                });
                     }
-                    BraveNewsPreferencesSearchType braveNewsPreferencesSearchType;
-                    if (sourceList.size() > 0) {
-                        braveNewsPreferencesSearchType = BraveNewsPreferencesSearchType.NewSource;
-                    } else if (isExistingSource) {
-                        braveNewsPreferencesSearchType =
-                                BraveNewsPreferencesSearchType.Init; // ExistingSource;
-                    } else {
-                        braveNewsPreferencesSearchType = BraveNewsPreferencesSearchType.NotFound;
-                    }
-                    mAdapter.setFindFeeds(sourceList, braveNewsPreferencesSearchType);
-                }));
-            }
-        });
+                });
     }
 
     @Override
     public void subscribeToNewDirectFeed(int position, Url feedUrl, boolean isFromFeed) {
-        PostTask.postTask(TaskTraits.BEST_EFFORT, () -> {
-            if (mBraveNewsController != null) {
-                mBraveNewsController.subscribeToNewDirectFeed(
-                        feedUrl, ((isValidFeed, isDuplicate, publishers) -> {
-                            if (isValidFeed && publishers != null && publishers.size() > 0) {
-                                newsChangeSource();
-                                BraveNewsUtils.setPublishers(publishers);
-                            }
-
-                            if (publishers != null) {
-                                for (Map.Entry<String, Publisher> entry : publishers.entrySet()) {
-                                    Publisher publisher = entry.getValue();
-                                    if (publisher.feedSource.url.equalsIgnoreCase(feedUrl.url)) {
-                                        publisher.userEnabledStatus = UserEnabled.ENABLED;
-                                        if (isFromFeed) {
-                                            updateFeedSearchResultItem(position,
-                                                    publisher.feedSource.url,
-                                                    publisher.publisherId);
-                                        } else {
-                                            mAdapter.notifyItemChanged(position);
-                                        }
-                                        break;
+        PostTask.postTask(
+                TaskTraits.BEST_EFFORT,
+                () -> {
+                    if (mBraveNewsController != null) {
+                        mBraveNewsController.subscribeToNewDirectFeed(
+                                feedUrl,
+                                (isValidFeed, isDuplicate, publishers) -> {
+                                    if (isValidFeed
+                                            && publishers != null
+                                            && publishers.size() > 0) {
+                                        newsChangeSource();
+                                        BraveNewsUtils.setPublishers(publishers);
                                     }
-                                }
-                            }
-                        }));
-            }
-        });
+
+                                    if (publishers != null) {
+                                        for (Map.Entry<String, Publisher> entry :
+                                                publishers.entrySet()) {
+                                            Publisher publisher = entry.getValue();
+                                            if (publisher.feedSource.url.equalsIgnoreCase(
+                                                    feedUrl.url)) {
+                                                publisher.userEnabledStatus = UserEnabled.ENABLED;
+                                                if (isFromFeed) {
+                                                    updateFeedSearchResultItem(
+                                                            position,
+                                                            publisher.feedSource.url,
+                                                            publisher.publisherId);
+                                                } else {
+                                                    mAdapter.notifyItemChanged(position);
+                                                }
+                                                break;
+                                            }
+                                        }
+                                    }
+                                });
+                    }
+                });
     }
 
     @Override
@@ -234,6 +304,38 @@ public class BraveNewsPreferencesDetails extends BravePreferenceFragment
             mFeedSearchResultItemFollowMap.put(url, publisherId);
         }
         mAdapter.setFeedSearchResultItemFollowMap(position, mFeedSearchResultItemFollowMap);
+    }
+
+    @Override
+    public void setSearchViewObserver(SearchViewProvider.Observer observer) {
+        mSearchViewObserver = observer;
+    }
+
+    @Override
+    public void initSearchView(SearchView searchView) {
+        SearchUtils.initializeSearchView(
+                searchView,
+                mSearch,
+                getActivity(),
+                mSearchViewObserver,
+                this::onSearchQueryChanged);
+    }
+
+    private void onSearchQueryChanged(String query) {
+        boolean queryHasChanged =
+                mSearch == null ? query != null && !query.isEmpty() : !mSearch.equals(query);
+        mSearch = query;
+        if (queryHasChanged && mSearch.length() > 0) {
+            search();
+        } else if (mSearch.length() == 0) {
+            mAdapter.notifyItemRangeRemoved(0, mAdapter.getItemCount());
+            mAdapter.setItems(
+                    new ArrayList<Channel>(),
+                    new ArrayList<Publisher>(),
+                    null,
+                    BraveNewsPreferencesSearchType.Init,
+                    mFeedSearchResultItemFollowMap);
+        }
     }
 
     @Override
@@ -250,18 +352,12 @@ public class BraveNewsPreferencesDetails extends BravePreferenceFragment
             SearchView searchView = (SearchView) searchItem.getActionView();
             searchView.setMaxWidth(Integer.MAX_VALUE);
             searchView.setQueryHint(getActivity().getString(R.string.brave_news_settings_search));
-            SearchUtils.initializeSearchView(searchItem, mSearch, getActivity(), (query) -> {
-                boolean queryHasChanged = mSearch == null ? query != null && !query.isEmpty()
-                                                          : !mSearch.equals(query);
-                mSearch = query;
-                if (queryHasChanged && mSearch.length() > 0) {
-                    search();
-                } else if (mSearch.length() == 0) {
-                    mAdapter.notifyItemRangeRemoved(0, mAdapter.getItemCount());
-                    mAdapter.setItems(new ArrayList<Channel>(), new ArrayList<Publisher>(), null,
-                            BraveNewsPreferencesSearchType.Init, mFeedSearchResultItemFollowMap);
-                }
-            });
+            SearchUtils.initializeSearchView(
+                    searchItem,
+                    mSearch,
+                    getActivity(),
+                    assumeNonNull(mSearchViewObserver),
+                    this::onSearchQueryChanged);
         }
     }
 
@@ -303,7 +399,10 @@ public class BraveNewsPreferencesDetails extends BravePreferenceFragment
             mBraveNewsController.close();
         }
         mBraveNewsController = null;
-        initBraveNewsController();
+        runOnUiThread(
+                () -> {
+                    initBraveNewsController(null);
+                });
     }
 
     @Override

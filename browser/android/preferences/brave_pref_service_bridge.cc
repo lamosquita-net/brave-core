@@ -3,21 +3,20 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-#include "brave/build/android/jni_headers/BravePrefServiceBridge_jni.h"
+#include <jni.h>
+
+#include <string>
 
 #include "base/android/jni_string.h"
-#include "brave/components/brave_adaptive_captcha/pref_names.h"
+#include "brave/build/android/jni_headers/BravePrefServiceBridge_jni.h"
 #include "brave/components/brave_news/common/pref_names.h"
 #include "brave/components/brave_perf_predictor/common/pref_names.h"
-#include "brave/components/brave_referrals/common/pref_names.h"
-#include "brave/components/brave_rewards/common/pref_names.h"
-#include "brave/components/brave_shields/content/browser/brave_shields_util.h"
-#include "brave/components/brave_shields/core/common/pref_names.h"
+#include "brave/components/brave_rewards/core/pref_names.h"
+#include "brave/components/brave_shields/core/browser/brave_shields_utils.h"
 #include "brave/components/brave_sync/brave_sync_prefs.h"
 #include "brave/components/constants/pref_names.h"
-#include "brave/components/de_amp/common/pref_names.h"
-#include "brave/components/decentralized_dns/core/pref_names.h"
 #include "build/build_config.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/cookie_settings_factory.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -30,7 +29,7 @@
 #include "url/gurl.h"
 
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaParamRef;
+using base::android::JavaRef;
 using base::android::ScopedJavaLocalRef;
 using brave_shields::ControlType;
 
@@ -73,15 +72,16 @@ std::string GetWebRTCIPHandlingPreference(WebRTCIPHandlingPolicy policy) {
 namespace chrome {
 namespace android {
 
+// This file is deprecated, prefs should be accessed directly from Java
 void JNI_BravePrefServiceBridge_SetCookiesBlockType(
     JNIEnv* env,
-    const base::android::JavaParamRef<jstring>& type) {
+    const base::android::JavaRef<jstring>& type) {
   brave_shields::SetCookieControlType(
       HostContentSettingsMapFactory::GetForProfile(GetOriginalProfile()),
       GetOriginalProfile()->GetPrefs(),
       brave_shields::ControlTypeFromString(
           base::android::ConvertJavaStringToUTF8(env, type)),
-      GURL());
+      GURL(), g_browser_process->local_state());
 }
 
 base::android::ScopedJavaLocalRef<jstring>
@@ -106,19 +106,6 @@ jboolean JNI_BravePrefServiceBridge_GetPlayYTVideoInBrowserEnabled(
       kPlayYTVideoInBrowserEnabled);
 }
 
-void JNI_BravePrefServiceBridge_SetBackgroundVideoPlaybackEnabled(
-    JNIEnv* env,
-    jboolean enabled) {
-  return GetOriginalProfile()->GetPrefs()->SetBoolean(
-      kBackgroundVideoPlaybackEnabled, enabled);
-}
-
-jboolean JNI_BravePrefServiceBridge_GetBackgroundVideoPlaybackEnabled(
-    JNIEnv* env) {
-  return GetOriginalProfile()->GetPrefs()->GetBoolean(
-      kBackgroundVideoPlaybackEnabled);
-}
-
 void JNI_BravePrefServiceBridge_SetDesktopModeEnabled(JNIEnv* env,
                                                       jboolean enabled) {
   return GetOriginalProfile()->GetPrefs()->SetBoolean(kDesktopModeEnabled,
@@ -131,21 +118,21 @@ jboolean JNI_BravePrefServiceBridge_GetDesktopModeEnabled(JNIEnv* env) {
 
 jlong JNI_BravePrefServiceBridge_GetTrackersBlockedCount(
     JNIEnv* env,
-    const base::android::JavaParamRef<jobject>& j_profile) {
+    const base::android::JavaRef<jobject>& j_profile) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   return profile->GetPrefs()->GetUint64(kTrackersBlocked);
 }
 
 jlong JNI_BravePrefServiceBridge_GetAdsBlockedCount(
     JNIEnv* env,
-    const base::android::JavaParamRef<jobject>& j_profile) {
+    const base::android::JavaRef<jobject>& j_profile) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   return profile->GetPrefs()->GetUint64(kAdsBlocked);
 }
 
 jlong JNI_BravePrefServiceBridge_GetDataSaved(
     JNIEnv* env,
-    const base::android::JavaParamRef<jobject>& j_profile) {
+    const base::android::JavaRef<jobject>& j_profile) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   return profile->GetPrefs()->GetUint64(
       brave_perf_predictor::prefs::kBandwidthSavedBytes);
@@ -153,7 +140,7 @@ jlong JNI_BravePrefServiceBridge_GetDataSaved(
 
 void JNI_BravePrefServiceBridge_SetOldTrackersBlockedCount(
     JNIEnv* env,
-    const base::android::JavaParamRef<jobject>& j_profile,
+    const base::android::JavaRef<jobject>& j_profile,
     jlong count) {
   if (count <= 0) {
     return;
@@ -166,7 +153,7 @@ void JNI_BravePrefServiceBridge_SetOldTrackersBlockedCount(
 
 void JNI_BravePrefServiceBridge_SetOldAdsBlockedCount(
     JNIEnv* env,
-    const base::android::JavaParamRef<jobject>& j_profile,
+    const base::android::JavaRef<jobject>& j_profile,
     jlong count) {
   if (count <= 0) {
     return;
@@ -178,7 +165,7 @@ void JNI_BravePrefServiceBridge_SetOldAdsBlockedCount(
 
 void JNI_BravePrefServiceBridge_SetOldHttpsUpgradesCount(
     JNIEnv* env,
-    const base::android::JavaParamRef<jobject>& j_profile,
+    const base::android::JavaRef<jobject>& j_profile,
     jlong count) {
   if (count <= 0) {
     return;
@@ -187,15 +174,6 @@ void JNI_BravePrefServiceBridge_SetOldHttpsUpgradesCount(
   profile->GetPrefs()->SetUint64(
       kHttpsUpgradesStat,
       count + profile->GetPrefs()->GetUint64(kHttpsUpgradesStat));
-}
-
-void JNI_BravePrefServiceBridge_SetSafetynetCheckFailed(JNIEnv* env,
-                                                        jboolean value) {
-  GetOriginalProfile()->GetPrefs()->SetBoolean(kSafetynetCheckFailed, value);
-}
-
-jboolean JNI_BravePrefServiceBridge_GetSafetynetCheckFailed(JNIEnv* env) {
-  return GetOriginalProfile()->GetPrefs()->GetBoolean(kSafetynetCheckFailed);
 }
 
 void JNI_BravePrefServiceBridge_ResetPromotionLastFetchStamp(JNIEnv* env) {
@@ -251,3 +229,5 @@ jboolean JNI_BravePrefServiceBridge_GetShowNews(JNIEnv* env) {
 
 }  // namespace android
 }  // namespace chrome
+
+DEFINE_JNI(BravePrefServiceBridge)

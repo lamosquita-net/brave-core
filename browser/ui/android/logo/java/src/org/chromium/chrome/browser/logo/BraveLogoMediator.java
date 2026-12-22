@@ -6,8 +6,12 @@
 package org.chromium.chrome.browser.logo;
 
 import android.content.Context;
+import android.graphics.drawable.Drawable;
 
 import org.chromium.base.Callback;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.logo.LogoBridge.Logo;
+import org.chromium.chrome.browser.logo.LogoCoordinator.VisibilityObserver;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -20,18 +24,16 @@ public class BraveLogoMediator extends LogoMediator {
             Context context,
             Callback<LoadUrlParams> logoClickedCallback,
             PropertyModel logoModel,
-            boolean shouldFetchDoodle,
-            Callback<LogoBridge.Logo> onLogoAvailableCallback,
-            LogoCoordinator.VisibilityObserver visibilityObserver,
-            CachedTintedBitmap defaultGoogleLogo) {
+            Callback<Logo> onLogoAvailableCallback,
+            @Nullable VisibilityObserver visibilityObserver,
+            @Nullable Drawable defaultGoogleLogoDrawable) {
         super(
                 context,
                 logoClickedCallback,
                 logoModel,
-                shouldFetchDoodle,
                 onLogoAvailableCallback,
                 visibilityObserver,
-                defaultGoogleLogo);
+                defaultGoogleLogoDrawable);
     }
 
     public void updateVisibility() {

@@ -10,17 +10,16 @@
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/json/json_writer.h"
-
-#include "brave/build/android/jni_headers/BraveSyncDevices_jni.h"
+#include "base/logging.h"
 #include "brave/components/brave_sync/sync_service_impl_helper.h"
 #include "brave/components/sync/service/brave_sync_service_impl.h"
-#include "brave/components/sync_device_info/brave_device_info.h"
-
+#include "chrome/android/chrome_jni_headers/BraveSyncDevices_jni.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
-
 #include "components/sync_device_info/device_info_sync_service.h"
 #include "components/sync_device_info/device_info_tracker.h"
 #include "components/sync_device_info/local_device_info_provider.h"
@@ -74,13 +73,15 @@ base::ListValue BraveSyncDevicesAndroid::GetSyncDeviceList() {
   base::ListValue device_list;
 
   for (const auto& device : tracker->GetAllBraveDeviceInfo()) {
-    auto device_value = device->ToValue();
+    auto device_value = device.ToValue();
     bool is_current_device =
-        local_device_info ? local_device_info->guid() == device->guid() : false;
+        local_device_info && local_device_info->guid() == device.guid();
     device_value.Set("isCurrentDevice", is_current_device);
     // DeviceInfo::ToValue doesn't put guid
-    device_value.Set("guid", device->guid());
-    device_value.Set("supportsSelfDelete", device->is_self_delete_supported());
+    device_value.Set("guid", device.guid());
+    device_value.Set(
+        "supportsSelfDelete",
+        device.self_delete_support() == syncer::SelfDeleteSupport::kSupported);
     device_list.Append(std::move(device_value));
   }
 
@@ -108,7 +109,7 @@ syncer::BraveSyncServiceImpl* BraveSyncDevicesAndroid::GetSyncService() const {
 
 void BraveSyncDevicesAndroid::DeleteDevice(
     JNIEnv* env,
-    const base::android::JavaParamRef<jstring>& device_guid) {
+    const base::android::JavaRef<jstring>& device_guid) {
   std::string str_device_guid =
       base::android::ConvertJavaStringToUTF8(device_guid);
   auto* sync_service = GetSyncService();
@@ -124,9 +125,11 @@ void BraveSyncDevicesAndroid::DeleteDevice(
 
 static void JNI_BraveSyncDevices_Init(
     JNIEnv* env,
-    const base::android::JavaParamRef<jobject>& jcaller) {
+    const base::android::JavaRef<jobject>& jcaller) {
   new BraveSyncDevicesAndroid(env, jcaller);
 }
 
 }  // namespace android
 }  // namespace chrome
+
+DEFINE_JNI(BraveSyncDevices)

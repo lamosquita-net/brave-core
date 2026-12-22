@@ -16,33 +16,11 @@ public class BraveNewTabPageLayoutClassAdapter extends BraveClassVisitor {
     public BraveNewTabPageLayoutClassAdapter(ClassVisitor visitor) {
         super(visitor);
 
-        deleteField(sBraveNewTabPageLayoutClassName, "mMvTilesContainerLayout");
-        makeProtectedField(sNewTabPageLayoutClassName, "mMvTilesContainerLayout");
-
-        deleteField(sBraveNewTabPageLayoutClassName, "mLogoCoordinator");
-        makeProtectedField(sNewTabPageLayoutClassName, "mLogoCoordinator");
-
-        deleteField(sBraveNewTabPageLayoutClassName, "mInitialTileNum");
-        makeProtectedField(sNewTabPageLayoutClassName, "mInitialTileNum");
-
-        makePublicMethod(sNewTabPageLayoutClassName, "insertSiteSectionView");
-        addMethodAnnotation(
-                sBraveNewTabPageLayoutClassName, "insertSiteSectionView", "Ljava/lang/Override;");
-
-        makePublicMethod(sNewTabPageLayoutClassName, "setSearchProviderTopMargin");
+        makePublicMethod(sNewTabPageLayoutClassName, "initializeSiteSectionView");
         addMethodAnnotation(
                 sBraveNewTabPageLayoutClassName,
-                "setSearchProviderTopMargin",
+                "initializeSiteSectionView",
                 "Ljava/lang/Override;");
-
-        makePublicMethod(sNewTabPageLayoutClassName, "setSearchProviderBottomMargin");
-        addMethodAnnotation(
-                sBraveNewTabPageLayoutClassName,
-                "setSearchProviderBottomMargin",
-                "Ljava/lang/Override;");
-
-        deleteMethod(sBraveNewTabPageLayoutClassName, "getLogoMargin");
-        makePublicMethod(sNewTabPageLayoutClassName, "getLogoMargin");
 
         changeSuperName(sNewTabPageLayoutClassName, sNewTabPageLayoutSuperClassName);
     }

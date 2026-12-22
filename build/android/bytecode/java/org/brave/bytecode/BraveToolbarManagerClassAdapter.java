@@ -17,8 +17,9 @@ public class BraveToolbarManagerClassAdapter extends BraveClassVisitor {
 
         redirectConstructor(sToolbarManagerClassName, sBraveToolbarManagerClassName);
 
-        deleteField(sBraveToolbarManagerClassName, "mBottomControlsCoordinatorSupplier");
-        makeProtectedField(sToolbarManagerClassName, "mBottomControlsCoordinatorSupplier");
+        deleteField(sBraveToolbarManagerClassName, "mTabGroupUiBottomControlsCoordinatorSupplier");
+        makeProtectedField(
+                sToolbarManagerClassName, "mTabGroupUiBottomControlsCoordinatorSupplier");
 
         deleteField(sBraveToolbarManagerClassName, "mCallbackController");
         makeProtectedField(sToolbarManagerClassName, "mCallbackController");
@@ -35,8 +36,8 @@ public class BraveToolbarManagerClassAdapter extends BraveClassVisitor {
         deleteField(sBraveToolbarManagerClassName, "mAppThemeColorProvider");
         makeProtectedField(sToolbarManagerClassName, "mAppThemeColorProvider");
 
-        deleteField(sBraveToolbarManagerClassName, "mScrimCoordinator");
-        makeProtectedField(sToolbarManagerClassName, "mScrimCoordinator");
+        deleteField(sBraveToolbarManagerClassName, "mScrimManager");
+        makeProtectedField(sToolbarManagerClassName, "mScrimManager");
 
         deleteField(sBraveToolbarManagerClassName, "mMenuButtonCoordinator");
         makeProtectedField(sToolbarManagerClassName, "mMenuButtonCoordinator");
@@ -80,9 +81,6 @@ public class BraveToolbarManagerClassAdapter extends BraveClassVisitor {
         deleteField(sBraveToolbarManagerClassName, "mTabCreatorManager");
         makeProtectedField(sToolbarManagerClassName, "mTabCreatorManager");
 
-        deleteField(sBraveToolbarManagerClassName, "mSnackbarManager");
-        makeProtectedField(sToolbarManagerClassName, "mSnackbarManager");
-
         deleteField(sBraveToolbarManagerClassName, "mModalDialogManagerSupplier");
         makeProtectedField(sToolbarManagerClassName, "mModalDialogManagerSupplier");
 
@@ -91,6 +89,21 @@ public class BraveToolbarManagerClassAdapter extends BraveClassVisitor {
 
         deleteField(sBraveToolbarManagerClassName, "mReadAloudControllerSupplier");
         makeProtectedField(sToolbarManagerClassName, "mReadAloudControllerSupplier");
+
+        deleteField(sBraveToolbarManagerClassName, "mToolbarThemeColorProvider");
+        makeProtectedField(sToolbarManagerClassName, "mToolbarThemeColorProvider");
+
+        deleteField(sBraveToolbarManagerClassName, "mCurrentOrientation");
+        makeProtectedField(sToolbarManagerClassName, "mCurrentOrientation");
+
+        deleteField(sBraveToolbarManagerClassName, "mInitializedWithNative");
+        makeProtectedField(sToolbarManagerClassName, "mInitializedWithNative");
+
+        deleteField(sBraveToolbarManagerClassName, "mTabGroupUiOneshotSupplier");
+        makeProtectedField(sToolbarManagerClassName, "mTabGroupUiOneshotSupplier");
+
+        deleteField(sBraveToolbarManagerClassName, "mUndoBarThrottle");
+        makeProtectedField(sToolbarManagerClassName, "mUndoBarThrottle");
 
         makePublicMethod(sToolbarManagerClassName, "onOrientationChange");
         addMethodAnnotation(

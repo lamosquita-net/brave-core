@@ -36,17 +36,15 @@ import org.chromium.brave_wallet.mojom.OriginInfo;
 import org.chromium.brave_wallet.mojom.SignDataUnion;
 import org.chromium.brave_wallet.mojom.SignMessageRequest;
 import org.chromium.brave_wallet.mojom.SiweMessage;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.app.BraveActivity;
-import org.chromium.chrome.browser.app.domain.DappsModel;
-import org.chromium.chrome.browser.app.domain.WalletModel;
 import org.chromium.chrome.browser.app.helpers.ImageLoader;
 import org.chromium.chrome.browser.crypto_wallet.BlockchainRegistryFactory;
 import org.chromium.chrome.browser.crypto_wallet.adapters.TwoLineItemRecyclerViewAdapter;
 import org.chromium.chrome.browser.crypto_wallet.fragments.TwoLineItemBottomSheetFragment;
 import org.chromium.chrome.browser.crypto_wallet.fragments.WalletBottomSheetDialogFragment;
 import org.chromium.chrome.browser.crypto_wallet.util.AndroidUtils;
-import org.chromium.chrome.browser.crypto_wallet.util.JavaUtils;
 import org.chromium.chrome.browser.crypto_wallet.util.Utils;
 import org.chromium.chrome.browser.crypto_wallet.util.WalletConstants;
 import org.chromium.url.mojom.Url;
@@ -56,19 +54,18 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
-/**
- * Fragment used by DApps sign in operation
- */
+/** Fragment used by DApps sign in operation */
+@NullMarked
 public class SiweMessageFragment extends WalletBottomSheetDialogFragment {
     private static final String TAG = "SignMessageFragment";
 
-    private List<String> mTabTitles;
-    private SignMessageRequest mCurrentSignMessageRequest;
-    private SiweMessage mSiweMessageData;
+    @Nullable private SignMessageRequest mCurrentSignMessageRequest;
+    @Nullable private SiweMessage mSiweMessageData;
     private TextView mTvOrigin;
     private TextView mTvUrl;
     private ImageView mIvFav;
@@ -78,32 +75,22 @@ public class SiweMessageFragment extends WalletBottomSheetDialogFragment {
     protected Button mBtSign;
     private ExecutorService mExecutor;
     private Handler mHandler;
-    private WalletModel mWalletModel;
-    private DappsModel mDappsModel;
     private View mIvFavNetworkContainer;
     private RecyclerView mRvDetails;
     private TwoLineItemRecyclerViewAdapter mTwoLineAdapter;
 
     @Override
-    public void onCreate(Bundle savedInstanceState) {
+    public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         mExecutor = Executors.newSingleThreadExecutor();
         mHandler = new Handler(Looper.getMainLooper());
-        mTabTitles = new ArrayList<>();
-        mTabTitles.add(getString(R.string.details));
-        try {
-            BraveActivity activity = BraveActivity.getBraveActivity();
-            mWalletModel = activity.getWalletModel();
-            mDappsModel = mWalletModel.getDappsModel();
-            registerKeyringObserver(mWalletModel.getKeyringModel());
-        } catch (BraveActivity.BraveActivityNotFoundException e) {
-            Log.e(TAG, "onCreate ", e);
-        }
     }
 
     @Override
     public View onCreateView(
-            LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+            LayoutInflater inflater,
+            @Nullable ViewGroup container,
+            @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_siwe, container, false);
         mIvFav = view.findViewById(R.id.frag_siwe_iv_fav);
         mTvOrigin = view.findViewById(R.id.frag_siwe_tv_origin);
@@ -117,58 +104,74 @@ public class SiweMessageFragment extends WalletBottomSheetDialogFragment {
 
         mBtCancel = view.findViewById(R.id.frag_siwe_msg_btn_cancel);
         mBtSign = view.findViewById(R.id.frag_siwe_msg_btn_sign);
-        initComponents();
+        fillSignMessageInfo(true);
 
         mBtSign.setText(R.string.brave_wallet_sign_in_message_positive_button_action);
         return view;
     }
 
     private void notifySignMessageRequestProcessed(boolean isApproved) {
-        if (mDappsModel == null) return;
-        mDappsModel.notifySignMessageRequestProcessed(isApproved, mCurrentSignMessageRequest.id);
+        if (mCurrentSignMessageRequest == null) return;
+        getWalletModel()
+                .getDappsModel()
+                .notifySignMessageRequestProcessed(isApproved, mCurrentSignMessageRequest.id);
         fillSignMessageInfo(false);
     }
 
-    private void initComponents() {
-        fillSignMessageInfo(true);
-    }
-
     private void fillSignMessageInfo(boolean init) {
-        if (mDappsModel == null) return;
-        mDappsModel.getPendingSignMessageRequests(requests -> {
-            if (requests == null || requests.length == 0) {
-                Intent intent = new Intent();
-                getActivity().setResult(Activity.RESULT_OK, intent);
-                getActivity().finish();
-                return;
-            }
+        getWalletModel()
+                .getDappsModel()
+                .getPendingSignMessageRequests(
+                        requests -> {
+                            if (requests == null || requests.length == 0) {
+                                Intent intent = new Intent();
+                                final Activity activity = getActivity();
+                                if (activity != null) {
+                                    activity.setResult(Activity.RESULT_OK, intent);
+                                    activity.finish();
+                                }
+                                return;
+                            }
 
-            mCurrentSignMessageRequest = requests[0];
-            if (mCurrentSignMessageRequest.signData.which() == SignDataUnion.Tag.EthSiweData) {
-                mSiweMessageData = mCurrentSignMessageRequest.signData.getEthSiweData();
-            }
-            if (init) {
-                mBtCancel.setOnClickListener(v -> { notifySignMessageRequestProcessed(false); });
-                mBtSign.setOnClickListener(v -> { notifySignMessageRequestProcessed(true); });
-            }
-            if (mCurrentSignMessageRequest.originInfo != null
-                    && URLUtil.isValidUrl(mCurrentSignMessageRequest.originInfo.originSpec)) {
-                mTvOrigin.setText(mCurrentSignMessageRequest.originInfo.eTldPlusOne);
-                mTvUrl.setText(Utils.geteTldSpanned(mCurrentSignMessageRequest.originInfo));
-            }
-            updateDetails(mCurrentSignMessageRequest.chainId, mCurrentSignMessageRequest.accountId);
-            updateNetwork(mCurrentSignMessageRequest.chainId);
-            updateFavIcon(mCurrentSignMessageRequest.originInfo,
-                    mCurrentSignMessageRequest.accountId.address);
-        });
+                            mCurrentSignMessageRequest = requests[0];
+                            if (mCurrentSignMessageRequest.signData.which()
+                                    == SignDataUnion.Tag.EthSiweData) {
+                                mSiweMessageData =
+                                        mCurrentSignMessageRequest.signData.getEthSiweData();
+                            }
+                            if (init) {
+                                mBtCancel.setOnClickListener(
+                                        v -> notifySignMessageRequestProcessed(false));
+                                mBtSign.setOnClickListener(
+                                        v -> notifySignMessageRequestProcessed(true));
+                            }
+                            if (mCurrentSignMessageRequest.originInfo != null
+                                    && URLUtil.isValidUrl(
+                                            mCurrentSignMessageRequest.originInfo.originSpec)) {
+                                mTvOrigin.setText(
+                                        mCurrentSignMessageRequest.originInfo.eTldPlusOne);
+                                mTvUrl.setText(
+                                        Utils.geteTldSpanned(
+                                                mCurrentSignMessageRequest.originInfo));
+                            }
+                            updateDetails(
+                                    mCurrentSignMessageRequest.chainId,
+                                    mCurrentSignMessageRequest.accountId);
+                            updateNetwork(mCurrentSignMessageRequest.chainId);
+                            updateFavIcon(
+                                    mCurrentSignMessageRequest.originInfo,
+                                    mCurrentSignMessageRequest.accountId.address);
+                        });
     }
 
     private void updateDetails(String chainId, AccountId accountId) {
-        if (JavaUtils.anyNull(mWalletModel, chainId)) return;
-        NetworkInfo network = mWalletModel.getNetworkModel().getNetwork(chainId);
+        if (TextUtils.isEmpty(chainId)) {
+            return;
+        }
+        NetworkInfo network = getWalletModel().getNetworkModel().getNetwork(chainId);
         if (network == null || accountId == null) return;
         assert (accountId.coin == CoinType.ETH);
-        AccountInfo accountInfo = mWalletModel.getKeyringModel().getAccount(accountId.address);
+        AccountInfo accountInfo = getKeyringModel().getAccount(accountId.address);
         if (accountInfo == null) return;
         assert (accountInfo.address != null);
 
@@ -180,21 +183,27 @@ public class SiweMessageFragment extends WalletBottomSheetDialogFragment {
         account.imgData = accountId.address;
         items.add(account);
 
-        if (mCurrentSignMessageRequest.originInfo != null) {
+        if (mCurrentSignMessageRequest != null && mCurrentSignMessageRequest.originInfo != null) {
             TwoLineItemRecyclerViewAdapter.TwoLineSingleText details =
                     new TwoLineItemRecyclerViewAdapter.TwoLineSingleText();
             String separator = System.getProperty(WalletConstants.LINE_SEPARATOR);
             SpannableStringBuilder builder = new SpannableStringBuilder();
             builder.append(separator);
-            builder.append(getString(R.string.brave_wallet_sign_in_with_brave_wallet_message,
-                    mCurrentSignMessageRequest.originInfo.eTldPlusOne));
+            builder.append(
+                    getString(
+                            R.string.brave_wallet_sign_in_with_brave_wallet_message,
+                            mCurrentSignMessageRequest.originInfo.eTldPlusOne));
             builder.append(separator);
-            builder.append(AndroidUtils.createClickableSpanString(requireContext(),
-                    R.string.brave_wallet_see_details, (view) -> { showSiweDetails(); }));
-            details.updateViewCb = textView -> {
-                textView.setMovementMethod(LinkMovementMethod.getInstance());
-                textView.setText(builder);
-            };
+            builder.append(
+                    AndroidUtils.createClickableSpanString(
+                            requireContext(),
+                            R.string.brave_wallet_see_details,
+                            (view) -> showSiweDetails()));
+            details.updateViewCb =
+                    textView -> {
+                        textView.setMovementMethod(LinkMovementMethod.getInstance());
+                        textView.setText(builder);
+                    };
             items.add(details);
             items.add(new TwoLineItemRecyclerViewAdapter.TwoLineItemDivider());
         }
@@ -218,10 +227,11 @@ public class SiweMessageFragment extends WalletBottomSheetDialogFragment {
         mTwoLineAdapter.notifyItemRangeChanged(0, items.size());
     }
 
-    private String getSiweResources(Url[] urls) {
+    @SuppressWarnings("NoStreams")
+    private String getSiweResources(Url @Nullable [] urls) {
         if (urls == null || urls.length == 0) return "";
         return Arrays.stream(urls)
-                .filter(url -> url != null)
+                .filter(Objects::nonNull)
                 .map(url -> url.url)
                 .collect(Collectors.joining(System.getProperty(WalletConstants.LINE_SEPARATOR)));
     }
@@ -229,7 +239,10 @@ public class SiweMessageFragment extends WalletBottomSheetDialogFragment {
     private void updateFavIcon(OriginInfo originInfo, String accountAddress) {
         if (originInfo == null || !URLUtil.isValidUrl(originInfo.originSpec)) return;
         ImageLoader.fetchFavIcon(
-                originInfo.originSpec, new WeakReference<>(getContext()), bitmap -> {
+                originInfo.originSpec,
+                false,
+                new WeakReference<>(getContext()),
+                bitmap -> {
                     if (bitmap != null) {
                         mIvFav.setImageBitmap(bitmap);
                     } else if (accountAddress != null) {
@@ -240,19 +253,31 @@ public class SiweMessageFragment extends WalletBottomSheetDialogFragment {
     }
 
     private void updateNetwork(String chainId) {
-        if (JavaUtils.anyNull(mWalletModel, chainId)) return;
-        NetworkInfo network = mWalletModel.getNetworkModel().getNetwork(chainId);
+        if (TextUtils.isEmpty(chainId)) {
+            return;
+        }
+        NetworkInfo network = getWalletModel().getNetworkModel().getNetwork(chainId);
         if (network == null) return;
         String tokensPath = BlockchainRegistryFactory.getInstance().getTokensIconsLocation();
-        String logo = Utils.getNetworkIconName(network.chainId, network.coin);
+        String logo = Utils.getNetworkIconName(network);
         if (TextUtils.isEmpty(logo)) return;
-        Utils.setBitmapResource(mExecutor, mHandler, requireContext(),
-                "file://" + tokensPath + "/" + logo, Integer.MIN_VALUE, mIvFavNetwork, null, true);
+        Utils.setBitmapResource(
+                mExecutor,
+                mHandler,
+                requireContext(),
+                "file://" + tokensPath + "/" + logo,
+                Integer.MIN_VALUE,
+                mIvFavNetwork,
+                null,
+                true);
         AndroidUtils.show(mIvFavNetworkContainer);
         mNetworkName.setText(network.chainName);
     }
 
     private void showSiweDetails() {
+        if (mCurrentSignMessageRequest == null || mSiweMessageData == null) {
+            return;
+        }
         assert mCurrentSignMessageRequest.signData.which() == SignDataUnion.Tag.EthSiweData;
 
         List<TwoLineItemRecyclerViewAdapter.TwoLineItem> items = new ArrayList<>();
@@ -268,21 +293,22 @@ public class SiweMessageFragment extends WalletBottomSheetDialogFragment {
         addDetail(items, R.string.brave_wallet_not_before, mSiweMessageData.notBefore);
         addDetail(items, R.string.brave_wallet_request_id, mSiweMessageData.requestId);
         addDetail(items, R.string.resources, getSiweResources(mSiweMessageData.resources));
-        TwoLineItemBottomSheetFragment fragment = TwoLineItemBottomSheetFragment.newInstance(items);
-        fragment.mTitle = getString(R.string.brave_wallet_see_details);
+        TwoLineItemBottomSheetFragment fragment = new TwoLineItemBottomSheetFragment();
+        fragment.setItems(items);
         fragment.show(getParentFragmentManager(), TAG);
     }
 
-    private void addDetail(List<TwoLineItemRecyclerViewAdapter.TwoLineItem> allDetails,
-            @StringRes int id, String value) {
+    private void addDetail(
+            List<TwoLineItemRecyclerViewAdapter.TwoLineItem> allDetails,
+            @StringRes int id,
+            @Nullable String value) {
         if (TextUtils.isEmpty(value)) return;
         allDetails.add(new TwoLineItemRecyclerViewAdapter.TwoLineItemText(getString(id), value));
         allDetails.add(new TwoLineItemRecyclerViewAdapter.TwoLineItemDivider());
     }
 
+    @Nullable
     private String getOriginJson(org.chromium.url.internal.mojom.Origin origin) {
-        if (origin == null) return null;
-
         try {
             JSONObject jsonObject = new JSONObject();
 
@@ -292,7 +318,7 @@ public class SiweMessageFragment extends WalletBottomSheetDialogFragment {
 
             return jsonObject.toString();
         } catch (JSONException e) {
-            Log.e(TAG, e.getMessage());
+            Log.e(TAG, "Error when extracting Siwe message data origin.", e);
         }
 
         return null;

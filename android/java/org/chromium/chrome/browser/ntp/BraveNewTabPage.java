@@ -5,74 +5,94 @@
 
 package org.chromium.chrome.browser.ntp;
 
-import android.app.Activity;
-import android.view.LayoutInflater;
+import static org.chromium.build.NullUtil.assertNonNull;
+import static org.chromium.build.NullUtil.assumeNonNull;
 
-import org.chromium.base.jank_tracker.JankTracker;
-import org.chromium.base.supplier.ObservableSupplier;
+import android.app.Activity;
+
+import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.OneshotSupplier;
-import org.chromium.base.supplier.Supplier;
+import org.chromium.build.annotations.EnsuresNonNull;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.feed.BraveFeedSurfaceCoordinator;
+import org.chromium.chrome.browser.feed.FeedActionDelegate;
+import org.chromium.chrome.browser.feed.FeedActionDelegate.PageLoadObserver;
 import org.chromium.chrome.browser.feed.FeedFeatures;
 import org.chromium.chrome.browser.feed.FeedSurfaceCoordinator;
 import org.chromium.chrome.browser.feed.FeedSurfaceProvider;
 import org.chromium.chrome.browser.feed.FeedSwipeRefreshLayout;
-import org.chromium.chrome.browser.feedback.HelpAndFeedbackLauncherImpl;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.magic_stack.ModuleRegistry;
+import org.chromium.chrome.browser.metrics.StartupMetricsTracker;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.share.ShareDelegate;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tasks.HomeSurfaceTracker;
 import org.chromium.chrome.browser.toolbar.top.Toolbar;
+import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeController;
+import org.chromium.chrome.browser.ui.edge_to_edge.TopInsetProvider;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.native_page.NativePageHost;
+import org.chromium.chrome.browser.ui.side_ui.SideUiStateProvider;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.search_engines.TemplateUrlService;
+import org.chromium.content_public.browser.LoadUrlParams;
+import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 
-public class BraveNewTabPage extends NewTabPage {
-    private JankTracker mJankTracker;
+import java.util.function.Supplier;
 
+@NullMarked
+public class BraveNewTabPage extends NewTabPage {
     // To delete in bytecode, members from parent class will be used instead.
-    private BrowserControlsStateProvider mBrowserControlsStateProvider;
-    private NewTabPageLayout mNewTabPageLayout;
-    private FeedSurfaceProvider mFeedSurfaceProvider;
-    private Supplier<Toolbar> mToolbarSupplier;
-    private BottomSheetController mBottomSheetController;
-    private ObservableSupplier<Integer> mTabStripHeightSupplier;
+    private @Nullable BrowserControlsStateProvider mBrowserControlsStateProvider;
+    private @Nullable NewTabPageLayout mNewTabPageLayout;
+    private @Nullable NewTabPageCoordinator mNewTabPageCoordinator;
+
+    @SuppressWarnings("UnusedVariable")
+    private @Nullable FeedSurfaceProvider mFeedSurfaceProvider;
+
+    private @Nullable Supplier<Toolbar> mToolbarSupplier;
+    private final BottomSheetController mBottomSheetController;
+    private final NonNullObservableSupplier<Integer> mTabStripHeightSupplier;
 
     public BraveNewTabPage(
             Activity activity,
             BrowserControlsStateProvider browserControlsStateProvider,
-            Supplier<Tab> activityTabProvider,
+            Supplier<@Nullable Tab> activityTabProvider,
             ModalDialogManager modalDialogManager,
             SnackbarManager snackbarManager,
             ActivityLifecycleDispatcher lifecycleDispatcher,
             TabModelSelector tabModelSelector,
             boolean isTablet,
-            NewTabPageUma uma,
+            NewTabPageCreationTracker tabCreationTracker,
             boolean isInNightMode,
             NativePageHost nativePageHost,
             Tab tab,
             String url,
             BottomSheetController bottomSheetController,
-            Supplier<ShareDelegate> shareDelegateSupplier,
+            Supplier<@Nullable ShareDelegate> shareDelegateSupplier,
             WindowAndroid windowAndroid,
-            JankTracker jankTracker,
             Supplier<Toolbar> toolbarSupplier,
-            HomeSurfaceTracker homeSurfaceTracker,
-            ObservableSupplier<TabContentManager> tabContentManagerSupplier,
-            ObservableSupplier<Integer> tabStripHeightSupplier,
-            OneshotSupplier<ModuleRegistry> moduleRegistrySupplier) {
+            @Nullable HomeSurfaceTracker homeSurfaceTracker,
+            ActivityResultTracker activityResultTracker,
+            NonNullObservableSupplier<Integer> tabStripHeightSupplier,
+            OneshotSupplier<ModuleRegistry> moduleRegistrySupplier,
+            MonotonicObservableSupplier<EdgeToEdgeController> edgeToEdgeControllerSupplier,
+            TopInsetProvider topInsetProvider,
+            OneshotSupplier<SideUiStateProvider> sideUiStateProviderSupplier,
+            StartupMetricsTracker startupMetricsTracker,
+            BackPressManager backPressManager) {
         super(
                 activity,
                 browserControlsStateProvider,
@@ -82,7 +102,7 @@ public class BraveNewTabPage extends NewTabPage {
                 lifecycleDispatcher,
                 tabModelSelector,
                 isTablet,
-                uma,
+                tabCreationTracker,
                 isInNightMode,
                 nativePageHost,
                 tab,
@@ -90,22 +110,29 @@ public class BraveNewTabPage extends NewTabPage {
                 bottomSheetController,
                 shareDelegateSupplier,
                 windowAndroid,
-                jankTracker,
                 toolbarSupplier,
                 homeSurfaceTracker,
-                tabContentManagerSupplier,
+                activityResultTracker,
                 tabStripHeightSupplier,
-                moduleRegistrySupplier);
+                moduleRegistrySupplier,
+                edgeToEdgeControllerSupplier,
+                topInsetProvider,
+                sideUiStateProviderSupplier,
+                startupMetricsTracker,
+                backPressManager);
 
-        mJankTracker = jankTracker;
+        mBottomSheetController = bottomSheetController;
+        mTabStripHeightSupplier = tabStripHeightSupplier;
 
+        assertNonNull(mNewTabPageLayout);
         assert mNewTabPageLayout instanceof BraveNewTabPageLayout;
         if (mNewTabPageLayout instanceof BraveNewTabPageLayout) {
             ((BraveNewTabPageLayout) mNewTabPageLayout).setTab(tab);
             ((BraveNewTabPageLayout) mNewTabPageLayout).setTabProvider(activityTabProvider);
         }
 
-        // We have no way to know exactly which service the observer is added to, so try remove on
+        // We have no way to know exactly which service the observer is added to, so try
+        // remove on
         // both
         if (tabModelSelector != null) {
             for (TabModel tabModel : tabModelSelector.getModels()) {
@@ -119,33 +146,58 @@ public class BraveNewTabPage extends NewTabPage {
         // Re-add to the new tab's profile
         TemplateUrlService templateUrlService =
                 TemplateUrlServiceFactory.getForProfile(
-                        Profile.fromWebContents(mTab.getWebContents()));
+                        Profile.fromWebContents(assertNonNull(mTab.getWebContents())));
         templateUrlService.addObserver(this);
     }
 
     @Override
-    protected void initializeMainView(
+    @EnsuresNonNull({"mFeedSurfaceProvider"})
+    protected void initializeFeedSurfaceProvider(
             Activity activity,
             WindowAndroid windowAndroid,
+            ActivityResultTracker activityResultTracker,
             SnackbarManager snackbarManager,
-            NewTabPageUma uma,
             boolean isInNightMode,
-            Supplier<ShareDelegate> shareDelegateSupplier,
-            String url) {
+            Supplier<@Nullable ShareDelegate> shareDelegateSupplier,
+            ModalDialogManager modalDialogManager,
+            MonotonicObservableSupplier<EdgeToEdgeController> edgeToEdgeControllerSupplier,
+            StartupMetricsTracker startupMetricsTracker,
+            TabModelSelector tabModelSelector,
+            OneshotSupplier<ModuleRegistry> moduleRegistrySupplier) {
         // Override surface provider
         Profile profile = Profile.fromWebContents(mTab.getWebContents());
+        assertNonNull(profile);
 
-        LayoutInflater inflater = LayoutInflater.from(activity);
-        mNewTabPageLayout = (NewTabPageLayout) inflater.inflate(R.layout.new_tab_page_layout, null);
+        assert mNewTabPageLayout != null : "Must be already created at NewTabPage.c-tor";
+        assert mNewTabPageCoordinator != null : "Must be already created at NewTabPage.c-tor";
 
+        // No-op stub to deal with non-null requirement
+        FeedSurfaceCoordinator.ActionDelegateFactory actionDelegate =
+                () ->
+                        new FeedActionDelegate() {
+                            @Override
+                            public void openSuggestionUrl(
+                                    int disposition,
+                                    LoadUrlParams params,
+                                    boolean inGroup,
+                                    int pageId,
+                                    PageLoadObserver pageLoadObserver,
+                                    int surfaceId) {
+                                assert false : "Not supposed to be invoked";
+                            }
+                        };
+
+        assertNonNull(mBrowserControlsStateProvider);
+        assertNonNull(mToolbarSupplier);
+        assertNonNull(mTabStripHeightSupplier);
+        assertNonNull(mBottomSheetController);
         assert !FeedFeatures.isFeedEnabled(profile);
         FeedSurfaceCoordinator feedSurfaceCoordinator =
                 new BraveFeedSurfaceCoordinator(
                         activity,
                         snackbarManager,
                         windowAndroid,
-                        mJankTracker,
-                        new SnapScrollHelperImpl(mNewTabPageManager, mNewTabPageLayout),
+                        new SnapScrollHelperImpl(mNewTabPageManager, mNewTabPageCoordinator),
                         mNewTabPageLayout,
                         mBrowserControlsStateProvider.getTopControlsHeight(),
                         isInNightMode,
@@ -154,21 +206,21 @@ public class BraveNewTabPage extends NewTabPage {
                         mBottomSheetController,
                         shareDelegateSupplier,
                         /* externalScrollableContainerDelegate= */ null,
-                        NewTabPageUtils.decodeOriginFromNtpUrl(url),
                         PrivacyPreferencesManagerImpl.getInstance(),
                         mToolbarSupplier,
                         mConstructedTimeNs,
                         FeedSwipeRefreshLayout.create(activity, R.id.toolbar_container),
                         /* overScrollDisabled= */ false,
-                        /* viewportView= */ null,
-                        /* actionDelegate= */ null,
-                        HelpAndFeedbackLauncherImpl.getForProfile(profile),
-                        mTabStripHeightSupplier);
+                        actionDelegate,
+                        mTabStripHeightSupplier,
+                        edgeToEdgeControllerSupplier,
+                        assumeNonNull(moduleRegistrySupplier).get());
 
         mFeedSurfaceProvider = feedSurfaceCoordinator;
+        startupMetricsTracker.registerNtpViewObserver(mFeedSurfaceProvider.getView());
     }
 
-    public void updateSearchProviderHasLogo() {
+    public void updateSearchProvider() {
         // Search provider logo is not used in Brave's NTP.
         mSearchProviderHasLogo = false;
     }

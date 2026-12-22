@@ -5,31 +5,63 @@
 
 package org.chromium.chrome.browser.bookmarks;
 
-import android.content.ComponentName;
-import android.content.Context;
+import android.app.Activity;
+import android.view.View;
 
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.back_press.BackPressManager;
+import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
+import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.ActivityWindowAndroid;
+import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.edge_to_edge.EdgeToEdgePadAdjuster;
 
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+@NullMarked
 public class BraveBookmarkManagerCoordinator extends BookmarkManagerCoordinator {
     // Overridden Chromium's BookmarkManagerCoordinator.mMediator
-    private BookmarkManagerMediator mMediator;
+    private @Nullable BookmarkManagerMediator mMediator;
 
     public BraveBookmarkManagerCoordinator(
-            Context context,
-            ComponentName openBookmarkComponentName,
+            WindowAndroid windowAndroid,
+            Activity activity,
             boolean isDialogUi,
             SnackbarManager snackbarManager,
+            Supplier<BottomSheetController> bottomSheetControllerSupplier,
+            ActivityResultTracker activityResultTracker,
             Profile profile,
-            BookmarkUiPrefs bookmarkUiPrefs) {
+            BookmarkUiPrefs bookmarkUiPrefs,
+            BookmarkOpener bookmarkOpener,
+            BookmarkManagerOpener bookmarkManagerOpener,
+            PriceDropNotificationManager priceDropNotificationManager,
+            @Nullable Function<View, EdgeToEdgePadAdjuster> edgeToEdgePadAdjusterGenerator,
+            @Nullable BackPressManager backPressManager,
+            SigninAndHistorySyncActivityLauncher signinAndHistorySyncActivityLauncher,
+            DeviceLockActivityLauncher deviceLockActivityLauncher) {
         super(
-                context,
-                openBookmarkComponentName,
+                windowAndroid,
+                activity,
                 isDialogUi,
                 snackbarManager,
+                bottomSheetControllerSupplier,
+                activityResultTracker,
                 profile,
-                bookmarkUiPrefs);
+                bookmarkUiPrefs,
+                bookmarkOpener,
+                bookmarkManagerOpener,
+                priceDropNotificationManager,
+                edgeToEdgePadAdjusterGenerator,
+                backPressManager,
+                signinAndHistorySyncActivityLauncher,
+                deviceLockActivityLauncher);
     }
 
     public void setWindow(ActivityWindowAndroid window) {

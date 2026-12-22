@@ -6,58 +6,71 @@
 package org.chromium.chrome.browser.toolbar.top;
 
 import android.content.Context;
+import android.graphics.Color;
 import android.view.View;
-import android.view.View.OnClickListener;
+import android.view.View.OnLongClickListener;
 
 import androidx.annotation.ColorInt;
-import androidx.annotation.Nullable;
 
-import org.chromium.base.BraveReflectionUtil;
-import org.chromium.base.supplier.ObservableSupplier;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.NonNullObservableSupplier;
+import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.base.supplier.OneshotSupplier;
-import org.chromium.base.supplier.Supplier;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
 import org.chromium.chrome.browser.browser_controls.BrowserStateBrowserControlsVisibilityDelegate;
+import org.chromium.chrome.browser.browser_controls.TopControlsStacker;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
-import org.chromium.chrome.browser.layouts.LayoutManager;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
+import org.chromium.chrome.browser.omnibox.OmniboxStub;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObscuringHandler;
-import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.tabmodel.IncognitoStateProvider;
+import org.chromium.chrome.browser.theme.BraveDynamicColors;
 import org.chromium.chrome.browser.theme.ThemeColorProvider;
-import org.chromium.chrome.browser.theme.TopUiThemeColorProvider;
-import org.chromium.chrome.browser.toolbar.ButtonDataProvider;
 import org.chromium.chrome.browser.toolbar.ToolbarDataProvider;
+import org.chromium.chrome.browser.toolbar.ToolbarProgressBar;
 import org.chromium.chrome.browser.toolbar.ToolbarTabController;
+import org.chromium.chrome.browser.toolbar.back_button.BackButtonCoordinator;
+import org.chromium.chrome.browser.toolbar.forward_button.ForwardButtonCoordinator;
+import org.chromium.chrome.browser.toolbar.home_button.HomeButtonCoordinator;
 import org.chromium.chrome.browser.toolbar.menu_button.MenuButton;
 import org.chromium.chrome.browser.toolbar.menu_button.MenuButtonCoordinator;
+import org.chromium.chrome.browser.toolbar.optional_button.ButtonDataProvider;
 import org.chromium.chrome.browser.toolbar.top.NavigationPopup.HistoryDelegate;
-import org.chromium.chrome.browser.toolbar.top.ToolbarTablet.OfflineDownloader;
 import org.chromium.chrome.browser.toolbar.top.tab_strip.TabStripTransitionCoordinator.TabStripTransitionDelegate;
+import org.chromium.chrome.browser.toolbar.top.tab_strip.TabStripTransitionCoordinator.TabStripTransitionHandler;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuButtonHelper;
-import org.chromium.chrome.browser.ui.appmenu.AppMenuDelegate;
-import org.chromium.chrome.browser.ui.desktop_windowing.DesktopWindowStateProvider;
+import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
+import org.chromium.chrome.browser.ui.bottombar.BottomBarUtils;
+import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
 import org.chromium.chrome.browser.user_education.UserEducationHelper;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateManager;
+import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
+import org.chromium.ui.base.ActivityResultTracker;
+import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.resources.ResourceManager;
 import org.chromium.ui.util.ColorUtils;
 
 import java.util.List;
-import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 public class BraveTopToolbarCoordinator extends TopToolbarCoordinator {
     // To delete in bytecode. Variables from the parent class will be used instead.
     private OptionalBrowsingModeButtonController mOptionalButtonController;
-    private ToolbarColorObserverManager mToolbarColorObserverManager;
 
     // Own members.
-    private ToolbarLayout mBraveToolbarLayout;
-    private MenuButtonCoordinator mBraveMenuButtonCoordinator;
-    private boolean mIsBottomToolbarVisible;
-    private ObservableSupplier<Integer> mConstraintsProxy;
-    private ObservableSupplier<TabModelSelector> mTabModelSelectorSupplier;
-    private ToolbarControlContainer mControlContainer;
+    private final ToolbarLayout mBraveToolbarLayout;
+    private final MenuButtonCoordinator mBraveMenuButtonCoordinator;
+    private boolean mIsBottomControlsVisible;
+    private final NullableObservableSupplier<@BrowserControlsState Integer> mConstraintsProxy;
+    private final ToolbarControlContainer mControlContainer;
     private boolean mInTabSwitcherMode;
 
     public BraveTopToolbarCoordinator(
@@ -69,23 +82,45 @@ public class BraveTopToolbarCoordinator extends TopToolbarCoordinator {
             List<ButtonDataProvider> buttonDataProviders,
             OneshotSupplier<LayoutStateProvider> layoutStateProviderSupplier,
             ThemeColorProvider normalThemeColorProvider,
+            IncognitoStateProvider incognitoStateProvider,
             MenuButtonCoordinator browsingModeMenuButtonCoordinator,
-            ObservableSupplier<AppMenuButtonHelper> appMenuButtonHelperSupplier,
-            ObservableSupplier<TabModelSelector> tabModelSelectorSupplier,
-            ObservableSupplier<Boolean> homepageEnabledSupplier,
+            MonotonicObservableSupplier<AppMenuButtonHelper> appMenuButtonHelperSupplier,
+            @Nullable ToggleTabStackButtonCoordinator tabSwitcherButtonCoordinator,
+            MonotonicObservableSupplier<Integer> tabCountSupplier,
+            NonNullObservableSupplier<Boolean> homepageEnabledSupplier,
             Supplier<ResourceManager> resourceManagerSupplier,
             HistoryDelegate historyDelegate,
-            BooleanSupplier partnerHomepageEnabledSupplier,
-            OfflineDownloader offlineDownloader,
             boolean initializeWithIncognitoColors,
-            ObservableSupplier<Integer> constraintsSupplier,
-            ObservableSupplier<Boolean> compositorInMotionSupplier,
+            NullableObservableSupplier<@BrowserControlsState Integer> constraintsSupplier,
+            NonNullObservableSupplier<Boolean> compositorInMotionSupplier,
             BrowserStateBrowserControlsVisibilityDelegate
                     browserStateBrowserControlsVisibilityDelegate,
             FullscreenManager fullscreenManager,
             TabObscuringHandler tabObscuringHandler,
-            @Nullable DesktopWindowStateProvider desktopWindowStateProvider,
-            OneshotSupplier<TabStripTransitionDelegate> tabStripTransitionDelegateSupplier) {
+            @Nullable DesktopWindowStateManager desktopWindowStateManager,
+            OneshotSupplier<TabStripTransitionDelegate> tabStripTransitionDelegateSupplier,
+            TabStripTransitionHandler tabStripTransitionHandler,
+            @Nullable OnLongClickListener onLongClickListener,
+            ToolbarProgressBar progressBar,
+            NullableObservableSupplier<Tab> tabSupplier,
+            NonNullObservableSupplier<Boolean> toolbarNavControlsEnabledSupplier,
+            @Nullable BackButtonCoordinator backButtonCoordinator,
+            @Nullable ForwardButtonCoordinator forwardButtonCoordinator,
+            HomeButtonCoordinator homeButtonCoordinator,
+            TopControlsStacker topControlsStacker,
+            BrowserControlsVisibilityManager browserControlsVisibilityManager,
+            Supplier<Integer> incognitoWindowCountSupplier,
+            MonotonicObservableSupplier<Profile> profileSupplier,
+            OneshotSupplier<OmniboxStub> omniboxStubSupplier,
+            SigninAndHistorySyncActivityLauncher signinAndHistorySyncActivityLauncher,
+            WindowAndroid windowAndroid,
+            ActivityResultTracker activityResultTracker,
+            DeviceLockActivityLauncher deviceLockActivityLauncher,
+            BottomSheetController bottomSheetController,
+            ModalDialogManager modalDialogManager,
+            SnackbarManager snackbarManager,
+            Runnable onSigninTapped,
+            boolean suppressTabStripAtStart) {
         super(
                 controlContainer,
                 toolbarLayout,
@@ -95,81 +130,114 @@ public class BraveTopToolbarCoordinator extends TopToolbarCoordinator {
                 buttonDataProviders,
                 layoutStateProviderSupplier,
                 normalThemeColorProvider,
+                incognitoStateProvider,
                 browsingModeMenuButtonCoordinator,
                 appMenuButtonHelperSupplier,
-                tabModelSelectorSupplier,
+                tabSwitcherButtonCoordinator,
+                tabCountSupplier,
                 homepageEnabledSupplier,
                 resourceManagerSupplier,
                 historyDelegate,
-                partnerHomepageEnabledSupplier,
-                offlineDownloader,
                 initializeWithIncognitoColors,
                 constraintsSupplier,
                 compositorInMotionSupplier,
                 browserStateBrowserControlsVisibilityDelegate,
                 fullscreenManager,
                 tabObscuringHandler,
-                desktopWindowStateProvider,
-                tabStripTransitionDelegateSupplier);
+                desktopWindowStateManager,
+                tabStripTransitionDelegateSupplier,
+                tabStripTransitionHandler,
+                onLongClickListener,
+                progressBar,
+                tabSupplier,
+                toolbarNavControlsEnabledSupplier,
+                backButtonCoordinator,
+                forwardButtonCoordinator,
+                homeButtonCoordinator,
+                topControlsStacker,
+                browserControlsVisibilityManager,
+                incognitoWindowCountSupplier,
+                profileSupplier,
+                omniboxStubSupplier,
+                signinAndHistorySyncActivityLauncher,
+                windowAndroid,
+                activityResultTracker,
+                deviceLockActivityLauncher,
+                bottomSheetController,
+                modalDialogManager,
+                snackbarManager,
+                onSigninTapped,
+                suppressTabStripAtStart);
 
         mBraveToolbarLayout = toolbarLayout;
         mBraveMenuButtonCoordinator = browsingModeMenuButtonCoordinator;
         mConstraintsProxy = constraintsSupplier;
-        mTabModelSelectorSupplier = tabModelSelectorSupplier;
         mControlContainer = controlContainer;
 
         if (isToolbarPhone()) {
-            // We basically do here what we must do at ToolbarPhone.ctor
-            // mLocationBarBackgroundColorForNtp =
-            //      getContext().getColor(R.color.location_bar_background_color_for_ntp);
-            // But we can't use bytecode patching to overide constructor because ToolbarPhone object
-            // is created via reflection during inflate of layout/toolbar_phone.xml.
-            // So use reflection to set ToolbarPhone.mLocationBarBackgroundColorForNtp
+            ToolbarPhone toolbarPhone = (ToolbarPhone) mBraveToolbarLayout;
+            if (BraveDynamicColors.isDynamicColorsEnabled()) {
+                // Preserve and normalize the active dynamic NTP colors.
+                // The translucent location bar overlaps Brave's toolbar button backgrounds.
+                // Flatten its color first so the overlap does not apply the NTP accent twice.
+                @ColorInt
+                int opaqueLocationBarBackgroundColorForNtp =
+                        ColorUtils.overlayColor(
+                                toolbarPhone.mToolbarBackgroundColorForNtp,
+                                toolbarPhone.mLocationBarBackgroundColorForNtp);
+                toolbarPhone.mLocationBarBackgroundColorForNtp =
+                        opaqueLocationBarBackgroundColorForNtp;
+            } else {
+                // We basically do here what we must do at ToolbarPhone.ctor
+                // mLocationBarBackgroundColorForNtp =
+                //      getContext().getColor(R.color.location_bar_background_color_for_ntp);
 
-            // ContextUtils.getApplicationContext() does not respect Dark theme,
-            // we must get ToolbarPhone context.
-            Object toolbarContext =
-                    BraveReflectionUtil.invokeMethod(
-                            android.view.View.class, mBraveToolbarLayout, "getContext");
+                // The application context does not respect the dark theme.
+                Context toolbarContext = mBraveToolbarLayout.getContext();
 
-            assert toolbarContext instanceof Context;
+                @ColorInt
+                int locationBarBackgroundColorForNtp =
+                        toolbarContext.getColor(R.color.location_bar_background_color_for_ntp);
+                toolbarPhone.mLocationBarBackgroundColorForNtp = locationBarBackgroundColorForNtp;
 
-            @ColorInt
-            int locationBarBackgroundColorForNtp =
-                    ((Context) toolbarContext)
-                            .getColor(R.color.location_bar_background_color_for_ntp);
+                // We need to set toolbar background color which in upstream is calculated
+                // at ToolbarPhone.updateLocationBarLayoutForExpansionAnimation with
+                // ColorUtils.blendColorsMultiply(...), which otherwise will be a bit
+                // more gray than white and will have poor contrast with address bar area.
+                @ColorInt
+                int toolbarBackgroundColorForNtp =
+                        toolbarContext.getColor(R.color.toolbar_background_color_for_ntp);
 
-            BraveReflectionUtil.setField(
-                    ToolbarPhone.class,
-                    "mLocationBarBackgroundColorForNtp",
-                    mBraveToolbarLayout,
-                    locationBarBackgroundColorForNtp);
+                if (!ColorUtils.inNightMode(toolbarContext)) {
+                    toolbarPhone.mToolbarBackgroundColorForNtp = toolbarBackgroundColorForNtp;
+                }
+            }
 
-            // We need to set toolbar background color which in upstream is calculated
-            // at ToolbarPhone.updateLocationBarLayoutForExpansionAnimation with
-            // ColorUtils.blendColorsMultiply(...), which otherwise will be a bit
-            // more gray than white and will have poor contrast with address bar area.
-            @ColorInt
-            int toolbarBackgroundColorForNtp =
-                    ((Context) toolbarContext).getColor(R.color.toolbar_background_color_for_ntp);
-
-            if (!ColorUtils.inNightMode((Context) toolbarContext)) {
-                BraveReflectionUtil.setField(
-                        ToolbarPhone.class,
-                        "mToolbarBackgroundColorForNtp",
-                        mBraveToolbarLayout,
-                        toolbarBackgroundColorForNtp);
+            // Brave's NTP draws a background image rather than upstream's home surface color, so
+            // the toolbar matches the bottom bar instead.
+            Context toolbarContext = mBraveToolbarLayout.getContext();
+            if (BottomBarConfigUtils.isBottomBarEnabled(toolbarContext)) {
+                toolbarPhone.mToolbarBackgroundColorForNtp =
+                        BottomBarUtils.getBottomBarBackgroundColor(
+                                toolbarContext, /* isIncognito= */ false);
+                // The default light location bar color is too close to the bottom bar's.
+                if (!BraveDynamicColors.isDynamicColorsEnabled()
+                        && !ColorUtils.inNightMode(toolbarContext)) {
+                    toolbarPhone.mLocationBarBackgroundColorForNtp = Color.WHITE;
+                }
             }
         }
     }
 
-    public void onBottomToolbarVisibilityChanged(boolean isVisible) {
-        mIsBottomToolbarVisible = isVisible;
+    public void onBottomControlsVisibilityChanged(boolean isVisible) {
+        mIsBottomControlsVisible = isVisible;
         if (mBraveToolbarLayout instanceof BraveToolbarLayout) {
             ((BraveToolbarLayoutImpl) mBraveToolbarLayout)
-                    .onBottomToolbarVisibilityChanged(isVisible);
+                    .onBottomControlsVisibilityChanged(isVisible);
         }
-        mOptionalButtonController.updateButtonVisibility();
+        if (mOptionalButtonController != null) {
+            mOptionalButtonController.updateButtonVisibility();
+        }
     }
 
     public boolean isToolbarPhone() {
@@ -178,44 +246,12 @@ public class BraveTopToolbarCoordinator extends TopToolbarCoordinator {
 
     @Override
     public MenuButton getMenuButtonWrapper() {
-        // We consider that there is no top toolbar menu button, if bottom toolbar is visible.
-        return mIsBottomToolbarVisible ? null : mBraveMenuButtonCoordinator.getMenuButton();
+        // We consider that there is no top toolbar menu button, if bottom controls are visible.
+        return mIsBottomControlsVisible ? null : mBraveMenuButtonCoordinator.getMenuButton();
     }
 
-    public ObservableSupplier<Integer> getConstraintsProxy() {
+    public NullableObservableSupplier<@BrowserControlsState Integer> getConstraintsProxy() {
         return mConstraintsProxy;
-    }
-
-    @Override
-    public void initializeWithNative(
-            Profile profile,
-            Runnable layoutUpdater,
-            OnClickListener tabSwitcherClickHandler,
-            OnClickListener bookmarkClickHandler,
-            OnClickListener customTabsBackClickHandler,
-            AppMenuDelegate appMenuDelegate,
-            LayoutManager layoutManager,
-            ObservableSupplier<Tab> tabSupplier,
-            BrowserControlsVisibilityManager browserControlsVisibilityManager,
-            TopUiThemeColorProvider topUiThemeColorProvider) {
-        super.initializeWithNative(
-                profile,
-                layoutUpdater,
-                tabSwitcherClickHandler,
-                bookmarkClickHandler,
-                customTabsBackClickHandler,
-                appMenuDelegate,
-                layoutManager,
-                tabSupplier,
-                browserControlsVisibilityManager,
-                topUiThemeColorProvider);
-
-        assert mBraveToolbarLayout instanceof BraveToolbarLayoutImpl
-                : "Something has changed in the upstream!";
-        if (mBraveToolbarLayout instanceof BraveToolbarLayoutImpl) {
-            ((BraveToolbarLayoutImpl) mBraveToolbarLayout)
-                    .setTabModelSelector(mTabModelSelectorSupplier.get());
-        }
     }
 
     @Override

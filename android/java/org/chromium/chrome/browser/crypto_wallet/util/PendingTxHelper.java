@@ -11,7 +11,6 @@ import androidx.lifecycle.MutableLiveData;
 import org.chromium.brave_wallet.mojom.AccountInfo;
 import org.chromium.brave_wallet.mojom.TransactionInfo;
 import org.chromium.brave_wallet.mojom.TransactionStatus;
-import org.chromium.brave_wallet.mojom.TransactionType;
 import org.chromium.brave_wallet.mojom.TxService;
 import org.chromium.chrome.browser.crypto_wallet.observers.TxServiceObserverImpl;
 import org.chromium.chrome.browser.crypto_wallet.observers.TxServiceObserverImpl.TxServiceObserverImplDelegate;
@@ -27,23 +26,26 @@ import java.util.Map;
 public class PendingTxHelper implements TxServiceObserverImplDelegate {
     private TxService mTxService;
     private AccountInfo[] mAccountInfos;
-    private HashMap<String, TransactionInfo[]> mTxInfos;
-    private boolean mReturnAll;
-    private String mFilterByContractAddress;
+    private final HashMap<String, TransactionInfo[]> mTxInfos;
+    private final boolean mReturnAll;
     private final List<TransactionInfo> mTransactionInfos;
     private final List<TransactionCacheRecord> mCacheTransactionInfos;
-    private boolean isFetchingTx;
-    private final MutableLiveData<TransactionInfo> _mSelectedPendingRequest;
-    private final MutableLiveData<Boolean> _mHasNoPendingTxAfterProcessing;
-    private final MutableLiveData<List<TransactionInfo>> _mTransactionInfos;
-    private final MutableLiveData<List<TransactionInfo>> _mPendingTransactionInfoLd;
+    private boolean mIsFetchingTx;
+    private final MutableLiveData<TransactionInfo> mSelectedPendingRequestMutable;
+    private final MutableLiveData<Boolean> mHasNoPendingTxAfterProcessingMutable;
+    private final MutableLiveData<List<TransactionInfo>> mTransactionInfosMutable;
+    private final MutableLiveData<List<TransactionInfo>> mPendingTransactionInfoLdMutable;
     public LiveData<List<TransactionInfo>> mPendingTransactionInfoLd;
     public LiveData<List<TransactionInfo>> mTransactionInfoLd;
     public LiveData<TransactionInfo> mSelectedPendingRequest;
     public LiveData<Boolean> mHasNoPendingTxAfterProcessing;
     private TxServiceObserverImpl mTxServiceObserver;
 
-    public PendingTxHelper(TxService txService, AccountInfo[] accountInfos, boolean returnAll) {
+    public PendingTxHelper(
+            TxService txService,
+            AccountInfo[] accountInfos,
+            boolean returnAll,
+            boolean shouldObserveTxUpdates) {
         assert txService != null;
         mTxService = txService;
         mAccountInfos = accountInfos;
@@ -52,22 +54,15 @@ public class PendingTxHelper implements TxServiceObserverImplDelegate {
 
         mTransactionInfos = new ArrayList<>();
         mCacheTransactionInfos = new ArrayList<>();
-        _mSelectedPendingRequest = new MutableLiveData<>();
-        _mHasNoPendingTxAfterProcessing = new MutableLiveData<>();
-        _mTransactionInfos = new MutableLiveData<>(Collections.emptyList());
-        _mPendingTransactionInfoLd = new MutableLiveData<>(Collections.emptyList());
-        mPendingTransactionInfoLd = _mPendingTransactionInfoLd;
-        mTransactionInfoLd = _mTransactionInfos;
-        mSelectedPendingRequest = _mSelectedPendingRequest;
-        mHasNoPendingTxAfterProcessing = _mHasNoPendingTxAfterProcessing;
-    }
+        mSelectedPendingRequestMutable = new MutableLiveData<>();
+        mHasNoPendingTxAfterProcessingMutable = new MutableLiveData<>();
+        mTransactionInfosMutable = new MutableLiveData<>(Collections.emptyList());
+        mPendingTransactionInfoLdMutable = new MutableLiveData<>(Collections.emptyList());
+        mPendingTransactionInfoLd = mPendingTransactionInfoLdMutable;
+        mTransactionInfoLd = mTransactionInfosMutable;
+        mSelectedPendingRequest = mSelectedPendingRequestMutable;
+        mHasNoPendingTxAfterProcessing = mHasNoPendingTxAfterProcessingMutable;
 
-    public PendingTxHelper(
-            TxService txService,
-            AccountInfo[] accountInfos,
-            boolean returnAll,
-            boolean shouldObserveTxUpdates) {
-        this(txService, accountInfos, returnAll);
         if (shouldObserveTxUpdates) {
             mTxServiceObserver = new TxServiceObserverImpl(this);
             txService.addObserver(mTxServiceObserver);
@@ -80,23 +75,28 @@ public class PendingTxHelper implements TxServiceObserverImplDelegate {
             mTxServiceObserver.destroy();
             mTxServiceObserver = null;
         }
+        mTxService = null;
     }
 
     public HashMap<String, TransactionInfo[]> getTransactions() {
         return mTxInfos;
     }
 
-    public void fetchTransactions(Runnable runWhenDone) {
-        isFetchingTx = true;
+    public void fetchTransactions() {
+        // mTxService can be null if destroy() was called or the Mojo connection died.
+        // Safe to skip — no UI is observing this helper, and a fresh instance will be
+        // created with a valid service when the user reopens the wallet.
+        if (mTxService == null) return;
+        mIsFetchingTx = true;
         mTransactionInfos.clear();
         mCacheTransactionInfos.clear();
         mTxInfos.clear();
-        _mTransactionInfos.postValue(Collections.emptyList());
-        _mSelectedPendingRequest.postValue(null);
+        mTransactionInfosMutable.postValue(Collections.emptyList());
+        mSelectedPendingRequestMutable.postValue(null);
         AsyncUtils.MultiResponseHandler allTxMultiResponse =
                 new AsyncUtils.MultiResponseHandler(mAccountInfos.length);
         ArrayList<AsyncUtils.GetAllTransactionInfoResponseContext> allTxContexts =
-                new ArrayList<AsyncUtils.GetAllTransactionInfoResponseContext>();
+                new ArrayList<>();
         for (AccountInfo accountInfo : mAccountInfos) {
             AsyncUtils.GetAllTransactionInfoResponseContext allTxContext =
                     new AsyncUtils.GetAllTransactionInfoResponseContext(
@@ -105,41 +105,32 @@ public class PendingTxHelper implements TxServiceObserverImplDelegate {
             mTxService.getAllTransactionInfo(
                     accountInfo.accountId.coin, null, accountInfo.accountId, allTxContext);
         }
-        allTxMultiResponse.setWhenAllCompletedAction(() -> {
-            for (AsyncUtils.GetAllTransactionInfoResponseContext allTxContext : allTxContexts) {
-                ArrayList<TransactionInfo> newValue = new ArrayList<TransactionInfo>();
-                for (TransactionInfo txInfo : allTxContext.txInfos) {
-                    if (mReturnAll || txInfo.txStatus == TransactionStatus.UNAPPROVED) {
-                        if (mFilterByContractAddress == null) {
-                            // Don't filter by contract
-                            newValue.add(txInfo);
-                        } else if (txInfo.txType != TransactionType.ERC20_APPROVE
-                                && txInfo.txType != TransactionType.ERC20_TRANSFER
-                                && txInfo.txType != TransactionType.ERC721_TRANSFER_FROM
-                                && txInfo.txType != TransactionType.ERC721_SAFE_TRANSFER_FROM) {
-                            // TODO: Filter by ETH only
-                            newValue.add(txInfo);
+        allTxMultiResponse.setWhenAllCompletedAction(
+                () -> {
+                    for (AsyncUtils.GetAllTransactionInfoResponseContext allTxContext :
+                            allTxContexts) {
+                        ArrayList<TransactionInfo> newValue = new ArrayList<>();
+                        for (TransactionInfo txInfo : allTxContext.txInfos) {
+                            if (mReturnAll || txInfo.txStatus == TransactionStatus.UNAPPROVED) {
+                                newValue.add(txInfo);
+                            }
+                        }
+                        newValue.sort(mSortByDateComparator);
+                        TransactionInfo[] newArray = new TransactionInfo[newValue.size()];
+                        newArray = newValue.toArray(newArray);
+                        TransactionInfo[] value = mTxInfos.get(allTxContext.name);
+                        if (value == null) {
+                            mTxInfos.put(allTxContext.name, newArray);
+                        } else {
+                            TransactionInfo[] both =
+                                    Arrays.copyOf(value, value.length + newArray.length);
+                            System.arraycopy(newArray, 0, both, value.length, newArray.length);
+                            mTxInfos.put(allTxContext.name, both);
                         }
                     }
-                }
-                Collections.sort(newValue, sortByDateComparator);
-                TransactionInfo[] newArray = new TransactionInfo[newValue.size()];
-                newArray = newValue.toArray(newArray);
-                TransactionInfo[] value = mTxInfos.get(allTxContext.name);
-                if (value == null) {
-                    mTxInfos.put(allTxContext.name, newArray);
-                } else {
-                    TransactionInfo[] both = Arrays.copyOf(value, value.length + newArray.length);
-                    System.arraycopy(newArray, 0, both, value.length, newArray.length);
-                    mTxInfos.put(allTxContext.name, both);
-                }
-            }
-            isFetchingTx = false;
-            updateTransactionList();
-            if (runWhenDone != null) {
-                runWhenDone.run();
-            }
-        });
+                    mIsFetchingTx = false;
+                    updateTransactionList();
+                });
     }
 
     public void updateTxInfosMap(TransactionInfo transactionInfo) {
@@ -159,17 +150,17 @@ public class PendingTxHelper implements TxServiceObserverImplDelegate {
 
     public void setAccountInfos(AccountInfo[] accountInfos) {
         this.mAccountInfos = accountInfos;
-        fetchTransactions(null);
+        fetchTransactions();
     }
 
     public void setAccountInfos(List<AccountInfo> accountInfos) {
         this.mAccountInfos = accountInfos.toArray(new AccountInfo[0]);
-        fetchTransactions(null);
+        fetchTransactions();
     }
 
     @Override
     public void onNewUnapprovedTx(TransactionInfo txInfo) {
-        fetchTransactions(null);
+        fetchTransactions();
     }
 
     @Override
@@ -197,18 +188,18 @@ public class PendingTxHelper implements TxServiceObserverImplDelegate {
             Collections.addAll(mTransactionInfos, transactionInfoArr);
         }
         processCachedTx();
-        Collections.sort(mTransactionInfos, sortByDateComparator);
-        _mTransactionInfos.postValue(mTransactionInfos);
+        mTransactionInfos.sort(mSortByDateComparator);
+        mTransactionInfosMutable.postValue(mTransactionInfos);
         updatePending(mTransactionInfos);
         postTxUpdates();
     }
 
     private void processTx(TransactionInfo txInfo, TxActionType txActionType) {
-        if (isFetchingTx) {
+        if (mIsFetchingTx) {
             mCacheTransactionInfos.add(new TransactionCacheRecord(txActionType, txInfo));
         } else {
             updateTransactionList(txInfo, txActionType);
-            _mTransactionInfos.postValue(mTransactionInfos);
+            mTransactionInfosMutable.postValue(mTransactionInfos);
             updatePending(mTransactionInfos);
         }
     }
@@ -224,8 +215,8 @@ public class PendingTxHelper implements TxServiceObserverImplDelegate {
 
     private void updateTransactionList(TransactionInfo txInfo, TxActionType txActionType) {
         if (txActionType == TxActionType.NEW_UNAPPROVED_TRANSACTION) {
-            if (mTransactionInfos.size() == 0) {
-                _mSelectedPendingRequest.postValue(txInfo);
+            if (mTransactionInfos.isEmpty()) {
+                mSelectedPendingRequestMutable.postValue(txInfo);
             }
             mTransactionInfos.add(txInfo);
         } else {
@@ -239,7 +230,7 @@ public class PendingTxHelper implements TxServiceObserverImplDelegate {
                 }
                 if (getSelectedPendingRequest() != null
                         && getSelectedPendingRequest().id.equals(txInfo.id)) {
-                    _mSelectedPendingRequest.postValue(txInfo);
+                    mSelectedPendingRequestMutable.postValue(txInfo);
                 }
             } else if (txActionType == TxActionType.TRANSACTION_STATUS_CHANGED) {
                 List<TransactionInfo> newTransactionInfos = new ArrayList<>();
@@ -254,10 +245,10 @@ public class PendingTxHelper implements TxServiceObserverImplDelegate {
                 }
                 mTransactionInfos.clear();
                 mTransactionInfos.addAll(newTransactionInfos);
-                Collections.sort(mTransactionInfos, sortByDateComparator);
-                if ((_mSelectedPendingRequest.getValue() != null
-                                    && _mSelectedPendingRequest.getValue().id.equals(txInfo.id)
-                            || _mSelectedPendingRequest.getValue() == null)) {
+                mTransactionInfos.sort(mSortByDateComparator);
+                if (((mSelectedPendingRequestMutable.getValue() != null
+                                && mSelectedPendingRequestMutable.getValue().id.equals(txInfo.id))
+                        || mSelectedPendingRequestMutable.getValue() == null)) {
                     postTxUpdates();
                 }
             }
@@ -270,8 +261,8 @@ public class PendingTxHelper implements TxServiceObserverImplDelegate {
 
     private void postTxUpdates() {
         TransactionInfo mFirstPendingInfo = getFirstUnapprovedTx();
-        _mSelectedPendingRequest.postValue(mFirstPendingInfo);
-        _mHasNoPendingTxAfterProcessing.postValue(mFirstPendingInfo == null);
+        mSelectedPendingRequestMutable.postValue(mFirstPendingInfo);
+        mHasNoPendingTxAfterProcessingMutable.postValue(mFirstPendingInfo == null);
     }
 
     private void updatePending(List<TransactionInfo> transactionInfos) {
@@ -281,7 +272,7 @@ public class PendingTxHelper implements TxServiceObserverImplDelegate {
                 infos.add(info);
             }
         }
-        _mPendingTransactionInfoLd.postValue(infos);
+        mPendingTransactionInfoLdMutable.postValue(infos);
     }
 
     /*
@@ -297,7 +288,7 @@ public class PendingTxHelper implements TxServiceObserverImplDelegate {
         return null;
     }
 
-    private final Comparator<TransactionInfo> sortByDateComparator =
+    private final Comparator<TransactionInfo> mSortByDateComparator =
             (lhs, rhs) -> Long.compare(rhs.createdTime.microseconds, lhs.createdTime.microseconds);
 
     private static class TransactionCacheRecord {

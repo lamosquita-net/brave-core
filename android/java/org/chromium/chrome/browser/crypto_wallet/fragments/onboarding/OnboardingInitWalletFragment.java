@@ -26,15 +26,19 @@ import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.app.helpers.Api33AndPlusBackPressHelper;
 import org.chromium.chrome.browser.crypto_wallet.activities.BraveWalletActivity;
 
-/**
- * Initial onboarding fragment to setup Brave Wallet.
- */
+/** Initial onboarding fragment to setup Brave Wallet. */
 public class OnboardingInitWalletFragment extends BaseOnboardingWalletFragment {
     private static final String TAG = "SetupWalletFragment";
 
     private boolean mRestartSetupAction;
     private boolean mRestartRestoreAction;
     private boolean mButtonClicked;
+
+    // Default constructor required by Android Fragment system. This happens, for example, on
+    // folding/unfolding screen.
+    public OnboardingInitWalletFragment() {
+        this(false, false);
+    }
 
     public OnboardingInitWalletFragment(boolean restartSetupAction, boolean restartRestoreAction) {
         mRestartSetupAction = restartSetupAction;

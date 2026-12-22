@@ -28,11 +28,13 @@ import android.util.DisplayMetrics;
 import android.view.TouchDelegate;
 import android.view.View;
 
-import androidx.annotation.Nullable;
-
 import org.jni_zero.CalledByNative;
 
+import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
@@ -40,10 +42,11 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.components.browser_ui.widget.RoundedIconGenerator;
 import org.chromium.components.favicon.IconType;
 import org.chromium.components.favicon.LargeIconBridge;
-import org.chromium.ui.text.NoUnderlineClickableSpan;
+import org.chromium.ui.text.ChromeClickableSpan;
 import org.chromium.url.GURL;
 
 import java.math.BigDecimal;
@@ -52,6 +55,7 @@ import java.text.NumberFormat;
 import java.util.Calendar;
 import java.util.Locale;
 
+@NullMarked
 public class BraveRewardsHelper implements LargeIconBridge.LargeIconCallback {
     private static final String PREF_SHOW_BRAVE_REWARDS_ONBOARDING_MODAL =
             "show_brave_rewards_onboarding_modal";
@@ -73,7 +77,7 @@ public class BraveRewardsHelper implements LargeIconBridge.LargeIconCallback {
     private static final int FAVICON_TEXT_SIZE = 50; // dp
     private static final int FAVICON_FETCH_INTERVAL = 1000; // In milliseconds
     private static final int FAVICON_DESIRED_SIZE = 64; // px
-    private static LargeIconBridge sLargeIconBridge;
+    private static @Nullable LargeIconBridge sLargeIconBridge;
 
     public static final String BAT_TEXT = "BAT";
     public static final String USD_TEXT = "USD";
@@ -81,18 +85,18 @@ public class BraveRewardsHelper implements LargeIconBridge.LargeIconCallback {
     public static final String FIVE_BAT_TEXT = "5 BAT";
     public static final String TEN_BAT_TEXT = "10 BAT";
 
-    private String mFaviconUrl;
-    private LargeIconReadyCallback mCallback;
+    private @Nullable String mFaviconUrl;
+    private @Nullable LargeIconReadyCallback mCallback;
     private final Handler mHandler = new Handler();
     private int mFetchCount;
     private static final int MAX_FAVICON_FETCH_COUNT = 8;
-    public static final int CROSS_FADE_DURATION = 1000; //ms
-    public static final int THANKYOU_FADE_OUT_DURATION = 1500; //ms
-    public static final int THANKYOU_FADE_IN_DURATION = 1500; //ms
-    public static final int THANKYOU_STAY_DURATION = 2000; //ms
+    public static final int CROSS_FADE_DURATION = 1000; // ms
+    public static final int THANKYOU_FADE_OUT_DURATION = 1500; // ms
+    public static final int THANKYOU_FADE_IN_DURATION = 1500; // ms
+    public static final int THANKYOU_STAY_DURATION = 2000; // ms
     private static final float DP_PER_INCH_MDPI = 160f;
-    private Tab mTab;
-    private Profile mProfile;
+    private final Tab mTab;
+    private final Profile mProfile;
 
     public static boolean isRewardsEnabled() {
         BraveRewardsNativeWorker worker = BraveRewardsNativeWorker.getInstance();
@@ -242,17 +246,8 @@ public class BraveRewardsHelper implements LargeIconBridge.LargeIconCallback {
         }
     }
 
-    /** we don't destroy sLargeIconBridge sisnce it's static */
-    private void destroy() {
-        if (sLargeIconBridge != null) {
-            sLargeIconBridge.destroy();
-            sLargeIconBridge = null;
-        }
-        mCallback =  null;
-    }
-
     public void detach() {
-        mCallback =  null;
+        mCallback = null;
     }
 
     public void retrieveLargeIcon(String favIconURL, LargeIconReadyCallback callback) {
@@ -295,10 +290,13 @@ public class BraveRewardsHelper implements LargeIconBridge.LargeIconCallback {
     }
 
     @Override
-    @CalledByNative("LargeIconCallback")
-    public void onLargeIconAvailable(@Nullable Bitmap icon, int fallbackColor,
-                                     boolean isFallbackColorDefault, @IconType int iconType) {
-        if (mFaviconUrl.isEmpty()) {
+    @CalledByNative
+    public void onLargeIconAvailable(
+            @Nullable Bitmap icon,
+            int fallbackColor,
+            boolean isFallbackColorDefault,
+            @IconType int iconType) {
+        if (mFaviconUrl == null || mFaviconUrl.isEmpty()) {
             return;
         }
 
@@ -312,9 +310,8 @@ public class BraveRewardsHelper implements LargeIconBridge.LargeIconCallback {
             scheduleIconRetrievalWithDelay();
             return;
         }
-        //else: icon is available
 
-        if (mCallback != null) {
+        if (mCallback != null && icon != null) {
             mCallback.onLargeIconReady(icon);
         }
     }
@@ -351,9 +348,9 @@ public class BraveRewardsHelper implements LargeIconBridge.LargeIconCallback {
         float r = 0;
 
         if (bitmap.getWidth() > bitmap.getHeight()) {
-            r = bitmap.getHeight() / 2;
+            r = bitmap.getHeight() / 2f;
         } else {
-            r = bitmap.getWidth() / 2;
+            r = bitmap.getWidth() / 2f;
         }
 
         paint.setAntiAlias(true);
@@ -427,13 +424,22 @@ public class BraveRewardsHelper implements LargeIconBridge.LargeIconCallback {
         return Integer.toString(currentTime.get(Calendar.YEAR));
     }
 
-  public static Tab currentActiveChromeTabbedActivityTab() {
-      ChromeTabbedActivity activity = BraveRewardsHelper.getChromeTabbedActivity();
-      if (activity == null || activity.getTabModelSelector() == null) {
-          return null;
-      }
-      return activity.getActivityTab();
-  }
+    @Nullable
+    public static Tab currentActiveChromeTabbedActivityTab() {
+        ChromeTabbedActivity activity = BraveRewardsHelper.getChromeTabbedActivity();
+        if (activity == null) {
+            return null;
+        }
+
+        MonotonicObservableSupplier<TabModelSelector> supplier =
+                activity.getTabModelSelectorSupplier();
+        TabModelSelector selector = supplier.get();
+        if (selector == null) {
+            return null;
+        }
+
+        return activity.getActivityTab();
+    }
 
     /**
      * @param fadeout: can be null
@@ -505,32 +511,31 @@ public class BraveRewardsHelper implements LargeIconBridge.LargeIconCallback {
 
     /**
      * Expands touchable area of a small view
-      * @param parentView
-     * @param childView
-     * @param extraPadding: dp
+     *
+     * @param parentView Parent view.
+     * @param childView Child view.
+     * @param extraPadding Extra padding in dp.
      */
-  public static void expandTouchArea(final View parentView, final View childView, final int extraPadding) {
-        parentView.post(new Runnable() {
-            @Override
-            public void run() {
-                Rect rect = new Rect();
-                childView.getHitRect(rect);
+    public static void expandTouchArea(
+            final View parentView, final View childView, final int extraPadding) {
+        parentView.post(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        Rect rect = new Rect();
+                        childView.getHitRect(rect);
 
-                int pxPadding = dp2px(extraPadding);
-                rect.top -= pxPadding;
-                rect.left -= pxPadding;
-                rect.right += pxPadding;
-                rect.bottom += pxPadding;
-                parentView.setTouchDelegate(new TouchDelegate(rect, childView));
-            }
-        });
+                        int pxPadding = dp2px(extraPadding);
+                        rect.top -= pxPadding;
+                        rect.left -= pxPadding;
+                        rect.right += pxPadding;
+                        rect.bottom += pxPadding;
+                        parentView.setTouchDelegate(new TouchDelegate(rect, childView));
+                    }
+                });
     }
 
-    /**
-     * Converts DP into PX
-     * @param dp
-     * @return
-     */
+    /** Converts DP into PX */
     public static int dp2px(int dp) {
         DisplayMetrics metrics = Resources.getSystem().getDisplayMetrics();
         float px = dp * (metrics.densityDpi / DP_PER_INCH_MDPI);
@@ -570,32 +575,77 @@ public class BraveRewardsHelper implements LargeIconBridge.LargeIconCallback {
         Spanned textSpanned = spannedFromHtmlString(text);
         SpannableString textSpannableString = new SpannableString(textSpanned.toString());
 
-        NoUnderlineClickableSpan termsOfServiceClickableSpan =
-                new NoUnderlineClickableSpan(context, colorRes, (textView) -> {
-                    CustomTabActivity.showInfoPage(context, BraveActivity.BRAVE_TERMS_PAGE);
-                });
+        ChromeClickableSpan termsOfServiceClickableSpan =
+                new ChromeClickableSpan(
+                        context.getColor(colorRes),
+                        (textView) -> {
+                            CustomTabActivity.showInfoPage(context, BraveActivity.BRAVE_TERMS_PAGE);
+                        });
 
-        NoUnderlineClickableSpan privacyPolicyClickableSpan =
-                new NoUnderlineClickableSpan(context, colorRes, (textView) -> {
-                    CustomTabActivity.showInfoPage(context, BraveActivity.BRAVE_PRIVACY_POLICY);
-                });
+        ChromeClickableSpan privacyPolicyClickableSpan =
+                new ChromeClickableSpan(
+                        context.getColor(colorRes),
+                        (textView) -> {
+                            CustomTabActivity.showInfoPage(
+                                    context, BraveActivity.BRAVE_PRIVACY_POLICY);
+                        });
 
-        setSpan(context, text, textSpannableString, R.string.terms_of_service,
+        setSpan(
+                context,
+                text,
+                textSpannableString,
+                R.string.terms_of_service,
                 termsOfServiceClickableSpan); // terms of service
-        setSpan(context, text, textSpannableString, R.string.privacy_policy,
+        setSpan(
+                context,
+                text,
+                textSpannableString,
+                R.string.privacy_policy,
                 privacyPolicyClickableSpan); // privacy policy
         return textSpannableString;
     }
 
-    public static void setSpan(Context context, String text, SpannableString tosTextSS,
-            int stringId, ClickableSpan clickableSpan) {
+    public static SpannableString toSpannableString(
+            String text,
+            int colorRes,
+            int clickableSubstringResId,
+            Callback<Context> onSubstringClicked) {
+        Context context = ContextUtils.getApplicationContext();
+        Spanned textSpanned = spannedFromHtmlString(text);
+        SpannableString textSpannableString = new SpannableString(textSpanned.toString());
+
+        ChromeClickableSpan substringClickableSpan =
+                new ChromeClickableSpan(
+                        context.getColor(colorRes),
+                        (textView) -> {
+                            onSubstringClicked.onResult(context);
+                        });
+
+        setSpan(
+                context,
+                text,
+                textSpannableString,
+                clickableSubstringResId,
+                substringClickableSpan);
+        return textSpannableString;
+    }
+
+    public static void setSpan(
+            Context context,
+            String text,
+            SpannableString tosTextSS,
+            int stringId,
+            ClickableSpan clickableSpan) {
         String spanString = context.getResources().getString(stringId);
         int spanLength = spanString.length();
         int index = text.indexOf(spanString);
         tosTextSS.setSpan(
                 clickableSpan, index, index + spanLength, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         Typeface typeface = Typeface.create("sans-serif", Typeface.NORMAL);
-        tosTextSS.setSpan(new StyleSpan(typeface.getStyle()), index, index + spanLength,
+        tosTextSS.setSpan(
+                new StyleSpan(typeface.getStyle()),
+                index,
+                index + spanLength,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 }

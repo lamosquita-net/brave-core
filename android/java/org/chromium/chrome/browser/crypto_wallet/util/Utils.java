@@ -5,18 +5,12 @@
 
 package org.chromium.chrome.browser.crypto_wallet.util;
 
-import static android.content.ClipDescription.MIMETYPE_TEXT_PLAIN;
-
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
-import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
@@ -36,8 +30,6 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.DrawableRes;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AppCompatActivity;
@@ -49,37 +41,35 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import org.chromium.base.ApiCompatibilityUtils;
-import org.chromium.base.Callbacks;
-import org.chromium.base.CommandLine;
-import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
-import org.chromium.base.task.PostTask;
-import org.chromium.base.task.TaskTraits;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.brave_wallet.mojom.AccountId;
 import org.chromium.brave_wallet.mojom.AccountInfo;
+import org.chromium.brave_wallet.mojom.AssetPrice;
+import org.chromium.brave_wallet.mojom.AssetPriceRequest;
 import org.chromium.brave_wallet.mojom.AssetRatioService;
 import org.chromium.brave_wallet.mojom.BlockchainRegistry;
 import org.chromium.brave_wallet.mojom.BlockchainToken;
 import org.chromium.brave_wallet.mojom.BraveWalletConstants;
-import org.chromium.brave_wallet.mojom.BraveWalletP3a;
 import org.chromium.brave_wallet.mojom.BraveWalletService;
 import org.chromium.brave_wallet.mojom.CoinType;
 import org.chromium.brave_wallet.mojom.JsonRpcService;
 import org.chromium.brave_wallet.mojom.NetworkInfo;
 import org.chromium.brave_wallet.mojom.OriginInfo;
 import org.chromium.brave_wallet.mojom.ProviderError;
-import org.chromium.brave_wallet.mojom.TransactionInfo;
-import org.chromium.brave_wallet.mojom.TransactionStatus;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.crypto_wallet.activities.BraveWalletBaseActivity;
-import org.chromium.chrome.browser.crypto_wallet.model.AccountSelectorItemModel;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.util.TabUtils;
-import org.chromium.ui.text.NoUnderlineClickableSpan;
-import org.chromium.ui.widget.Toast;
+import org.chromium.ui.text.ChromeClickableSpan;
 
 import java.io.InputStream;
 import java.lang.ref.WeakReference;
@@ -93,13 +83,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+@NullMarked
 public class Utils {
     private static final String TAG = "Utils";
 
@@ -107,13 +97,12 @@ public class Utils {
     public static final int SOL_DEFAULT_DECIMALS = 9;
 
     private static final String PREF_CRYPTO_ONBOARDING = "crypto_onboarding";
-    public static final String BRAVE_SUPPORT_URL = "https://support.brave.com";
+    public static final String BRAVE_SUPPORT_URL = "https://support.brave.app";
     public static final String BRAVE_TERMS_OF_USE_URL = "https://brave.com/terms-of-use/";
     public static final String NAME = "name";
     public static final String COIN_TYPE = "coinType";
     public static final String SWAP_EXCHANGE_PROXY = "0xdef1c0ded9bec7f1a1670819833240f027b25eff";
     public static final String ASSET_SYMBOL = "assetSymbol";
-    public static final String ASSET_NAME = "assetName";
     public static final String ASSET_ID = "assetId";
     public static final String CHAIN_ID = "chainId";
 
@@ -122,13 +111,9 @@ public class Utils {
     public static final BigInteger MAX_UINT256 =
             BigInteger.ONE.shiftLeft(256).subtract(BigInteger.ONE);
 
-    public static int[] P3ACoinTypes = {CoinType.ETH, CoinType.SOL, CoinType.FIL};
-
-    private static final int CLEAR_CLIPBOARD_INTERVAL = 60000; // In milliseconds
-
-    public static List<String> getRecoveryPhraseAsList(String recoveryPhrase) {
-        String[] recoveryPhraseArray = recoveryPhrase.split(" ");
-        return new ArrayList<String>(Arrays.asList(recoveryPhraseArray));
+    public static List<String> getRecoveryPhraseAsList(final String recoveryPhrase) {
+        final String[] recoveryPhraseArray = recoveryPhrase.split(" ");
+        return new ArrayList<>(Arrays.asList(recoveryPhraseArray));
     }
 
     public static String getRecoveryPhraseFromList(List<String> recoveryPhrases) {
@@ -139,71 +124,14 @@ public class Utils {
         return recoveryPhrasesText.trim();
     }
 
-    /**
-     * Saves a given text to clipboard, shows a toast and clears it again after 60 seconds.
-     *
-     * @param context Context used to retrieve the clipboard service.
-     * @param textToCopy Text that will be copied to clipboard.
-     * @param textToShow String resource ID to display in the toast, or -1 to disable the toast.
-     * @param scheduleClear {@code true} to clear the clipboard after {@link
-     *     #CLEAR_CLIPBOARD_INTERVAL}.
-     */
-    public static void saveTextToClipboard(
-            @NonNull final Context context,
-            @NonNull final String textToCopy,
-            @StringRes final int textToShow,
-            final boolean scheduleClear) {
-        ClipboardManager clipboard =
-                (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
-        ClipData clip = ClipData.newPlainText("", textToCopy);
-        clipboard.setPrimaryClip(clip);
-        if (textToShow != -1) {
-            Toast.makeText(context, textToShow, Toast.LENGTH_SHORT).show();
-        }
-        if (!scheduleClear) {
-            return;
-        }
-
-        PostTask.postDelayedTask(
-                TaskTraits.UI_DEFAULT, () -> clearClipboard(textToCopy), CLEAR_CLIPBOARD_INTERVAL);
-    }
-
-    public static String getTextFromClipboard(Context context) {
-        ClipboardManager clipboard =
-                (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
-        ClipData clipData = clipboard.getPrimaryClip();
-        String pasteData = "";
-        if (clipData != null && clipData.getDescription().hasMimeType(MIMETYPE_TEXT_PLAIN)
-                && clipData.getItemCount() > 0) {
-            return clipData.getItemAt(0).getText().toString();
-        }
-
-        return "";
-    }
-
-    /**
-     * Clears the clipboard and replaces it with "***" if it matches a given text.
-     *
-     * @param textToCompare Text to compare that will trigger the clipboard clearing in case of a
-     *     match.
-     */
-    public static void clearClipboard(@NonNull final String textToCompare) {
-        String clipboardText = getTextFromClipboard(ContextUtils.getApplicationContext());
-        if (textToCompare.equals(clipboardText)) {
-            saveTextToClipboard(ContextUtils.getApplicationContext(), "***", -1, false);
-        }
-    }
-
     public static boolean shouldShowCryptoOnboarding() {
-        SharedPreferences mSharedPreferences = ContextUtils.getAppSharedPreferences();
-        return mSharedPreferences.getBoolean(PREF_CRYPTO_ONBOARDING, true);
+        SharedPreferencesManager preferencesManager = ChromeSharedPreferences.getInstance();
+        return preferencesManager.readBoolean(PREF_CRYPTO_ONBOARDING, true);
     }
 
     public static void setCryptoOnboarding(boolean enabled) {
-        SharedPreferences mSharedPreferences = ContextUtils.getAppSharedPreferences();
-        SharedPreferences.Editor sharedPreferencesEditor = mSharedPreferences.edit();
-        sharedPreferencesEditor.putBoolean(PREF_CRYPTO_ONBOARDING, enabled);
-        sharedPreferencesEditor.apply();
+        SharedPreferencesManager preferencesManager = ChromeSharedPreferences.getInstance();
+        preferencesManager.writeBoolean(PREF_CRYPTO_ONBOARDING, enabled);
     }
 
     /**
@@ -211,7 +139,7 @@ public class Utils {
      *
      * @param activity Activity used to retrieve input method service.
      */
-    public static void hideKeyboard(@NonNull final Activity activity) {
+    public static void hideKeyboard(final Activity activity) {
         hideKeyboard(activity, null);
     }
 
@@ -222,8 +150,7 @@ public class Utils {
      * @param activity Activity used to retrieve input method service.
      * @param windowToken Token of the window that is making the request.
      */
-    public static void hideKeyboard(
-            @NonNull final Activity activity, @Nullable final IBinder windowToken) {
+    public static void hideKeyboard(final Activity activity, @Nullable final IBinder windowToken) {
         InputMethodManager imm =
                 (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
         if (windowToken != null) {
@@ -323,19 +250,18 @@ public class Utils {
     }
 
     /**
-     * Converts a given string to a big integer and multiplies the value of the object by
-     * ten raised to the power of decimals.
+     * Converts a given string to a big integer and multiplies the value of the object by ten raised
+     * to the power of decimals.
      *
      * @param number Number to be multiplied, represented as a string.
      * @param decimals Number of decimals to multiply by.
      * @return The result of multiplying the number by ten raised to the power of decimals,
-     * expressed as a {@code BigInteger}.
+     *     expressed as a {@code BigInteger}.
      * @throws ParseException If the input string cannot be parsed as a {@code BigDecimal}.
-     *
-     * <b>Note:</b>: Supposedly, when converting to Wei the result shall always end up with an
-     * integer.
+     *     <p><b>Note:</b>: Supposedly, when converting to Wei the result shall always end up with
+     *     an integer.
      */
-    public static BigInteger multiplyByDecimals(@NonNull final String number, final int decimals)
+    public static BigInteger multiplyByDecimals(final String number, final int decimals)
             throws ParseException {
         NumberFormat nf = NumberFormat.getInstance(Locale.getDefault());
         ParsePosition parsePosition = new ParsePosition(0);
@@ -493,26 +419,6 @@ public class Utils {
         return res;
     }
 
-    public static String maybeHexStrToUpperCase(String value) {
-        if (value == null) {
-            return "";
-        }
-        String prefix = "0x";
-        boolean hasPrefix = false;
-        if (value.startsWith(prefix)) {
-            hasPrefix = true;
-            value = value.substring(2);
-        }
-
-        value = value.toUpperCase(Locale.getDefault());
-
-        if (hasPrefix) {
-            return prefix + value;
-        } else {
-            return value;
-        }
-    }
-
     public static String stripAccountAddress(String address) {
         return address;
         // TODO(serg): Let's leave it for now as it could be we still
@@ -544,18 +450,25 @@ public class Utils {
      * Set the image either on {@code ImageView} or {@code TextView} based on given values. Try to
      * set @{code iconId} icon first otherwise create icon from token directory. Draw icon with
      * caret if @{code iconPath} is invalid.
+     *
      * @param executor to run tasks in background
      * @param handler to run tasks on UI
      * @param context to access resources
      * @param iconPath to icon in token directory
      * @param iconId of a image in resources. Set icon if {@code iconPath} is null. Pass @{code
-     *         Integer.MIN_VALUE} to avoid setting any default icon.
+     *     Integer.MIN_VALUE} to avoid setting any default icon.
      * @param iconImg to set image if not null
      * @param textView to set image if not null
      * @param drawCaratDown true to draw a down caret before icon
      */
-    public static void setBitmapResource(ExecutorService executor, Handler handler, Context context,
-            String iconPath, int iconId, ImageView iconImg, TextView textView,
+    public static void setBitmapResource(
+            ExecutorService executor,
+            Handler handler,
+            Context context,
+            @Nullable String iconPath,
+            int iconId,
+            @Nullable ImageView iconImg,
+            @Nullable TextView textView,
             boolean drawCaratDown) {
         if (iconPath == null) {
             if (iconImg != null) {
@@ -567,119 +480,120 @@ public class Utils {
 
             return;
         }
-        executor.execute(() -> {
-            Uri logoFileUri = Uri.parse(iconPath);
-            int resizeFactorTemp = 110;
-            if (textView != null) {
-                resizeFactorTemp = 70;
-            }
-            final int resizeFactor = resizeFactorTemp;
-            try (InputStream inputStream =
+        executor.execute(
+                () -> {
+                    Uri logoFileUri = Uri.parse(iconPath);
+                    int resizeFactorTemp = 110;
+                    if (textView != null) {
+                        resizeFactorTemp = 70;
+                    }
+                    final int resizeFactor = resizeFactorTemp;
+                    try (InputStream inputStream =
                             context.getContentResolver().openInputStream(logoFileUri)) {
-                final Bitmap bitmap =
-                        Utils.resizeBitmap(BitmapFactory.decodeStream(inputStream), resizeFactor);
-                handler.post(() -> {
-                    if (iconImg != null) {
-                        iconImg.setImageBitmap(bitmap);
-                    } else if (textView != null) {
-                        textView.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                                new BitmapDrawable(context.getResources(), bitmap), null,
-                                drawCaratDown ? ApiCompatibilityUtils.getDrawable(
-                                        context.getResources(), R.drawable.ic_carat_down)
-                                              : null,
-                                null);
+                        final Bitmap bitmap =
+                                Utils.resizeBitmap(
+                                        BitmapFactory.decodeStream(inputStream), resizeFactor);
+                        handler.post(
+                                () -> {
+                                    if (iconImg != null) {
+                                        iconImg.setImageBitmap(bitmap);
+                                    } else if (textView != null) {
+                                        textView.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                                                new BitmapDrawable(context.getResources(), bitmap),
+                                                null,
+                                                drawCaratDown
+                                                        ? ApiCompatibilityUtils.getDrawable(
+                                                                context.getResources(),
+                                                                R.drawable.ic_carat_down)
+                                                        : null,
+                                                null);
+                                    }
+                                });
+                    } catch (Exception exc) {
+                        Log.e(TAG, "Error while setting Bitmap resource exc=" + exc.getMessage());
+                        if (textView != null) {
+                            Drawable iconDrawable = AppCompatResources.getDrawable(context, iconId);
+                            Bitmap bitmap =
+                                    Bitmap.createBitmap(
+                                            iconDrawable.getIntrinsicWidth(),
+                                            iconDrawable.getIntrinsicHeight(),
+                                            Bitmap.Config.ARGB_8888);
+                            Canvas canvas = new Canvas(bitmap);
+                            iconDrawable.setBounds(0, 0, canvas.getWidth(), canvas.getHeight());
+                            iconDrawable.draw(canvas);
+                            Bitmap icon = Utils.resizeBitmap(bitmap, resizeFactor);
+                            Drawable carat =
+                                    ApiCompatibilityUtils.getDrawable(
+                                            context.getResources(), R.drawable.ic_carat_down);
+                            handler.post(
+                                    () -> {
+                                        textView.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                                                new BitmapDrawable(context.getResources(), icon),
+                                                null,
+                                                drawCaratDown ? carat : null,
+                                                null);
+                                    });
+                        } else {
+                            handler.post(
+                                    () -> {
+                                        if (iconImg != null && iconId != Integer.MIN_VALUE) {
+                                            iconImg.setImageResource(iconId);
+                                        }
+                                    });
+                        }
                     }
                 });
-            } catch (Exception exc) {
-                org.chromium.base.Log.e("Utils", exc.getMessage());
-                if (textView != null) {
-                    Drawable iconDrawable = AppCompatResources.getDrawable(context, iconId);
-                    Bitmap bitmap = Bitmap.createBitmap(iconDrawable.getIntrinsicWidth(),
-                            iconDrawable.getIntrinsicHeight(), Bitmap.Config.ARGB_8888);
-                    Canvas canvas = new Canvas(bitmap);
-                    iconDrawable.setBounds(0, 0, canvas.getWidth(), canvas.getHeight());
-                    iconDrawable.draw(canvas);
-                    Bitmap icon = Utils.resizeBitmap(bitmap, resizeFactor);
-                    Drawable carat = ApiCompatibilityUtils.getDrawable(
-                            context.getResources(), R.drawable.ic_carat_down);
-                    handler.post(() -> {
-                        textView.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                                new BitmapDrawable(context.getResources(), icon), null,
-                                drawCaratDown ? carat : null, null);
-                    });
-                } else {
-                    handler.post(() -> {
-                        if (iconImg != null && iconId != Integer.MIN_VALUE) {
-                            iconImg.setImageResource(iconId);
-                        }
-                    });
-                }
-            }
-        });
-    }
-
-    public static void overlayBitmaps(
-            ExecutorService executor, Handler handler, String[] addresses, ImageView iconImg) {
-        if (addresses == null || addresses.length != 2) {
-            return;
-        }
-        executor.execute(() -> {
-            Bitmap bitmap1 = Blockies.createIcon(addresses[0], true, true);
-            Bitmap bitmap2 = scaleDown(Blockies.createIcon(addresses[1], true, true), (float) 0.6);
-            final Bitmap bitmap = overlayBitmapToCenter(bitmap1, bitmap2);
-            handler.post(() -> {
-                if (iconImg != null) {
-                    iconImg.setImageBitmap(bitmap);
-                }
-            });
-        });
     }
 
     public static Bitmap scaleDown(Bitmap realImage, float ratio) {
-        int width = Math.round((float) ratio * realImage.getWidth());
-        int height = Math.round((float) ratio * realImage.getHeight());
+        int width = Math.round(ratio * realImage.getWidth());
+        int height = Math.round(ratio * realImage.getHeight());
 
         return Bitmap.createScaledBitmap(realImage, width, height, true);
     }
 
-    public static Bitmap overlayBitmapToCenter(Bitmap bitmap1, Bitmap bitmap2) {
-        int bitmap1Width = bitmap1.getWidth();
-        int bitmap1Height = bitmap1.getHeight();
-
-        float marginLeft = (float) (bitmap1Width * 0.6);
-        float marginTop = (float) (bitmap1Height * 0.2);
-
-        int newWidth = Math.round((float) (bitmap1Width * 1.4));
-        Bitmap overlayBitmap = Bitmap.createBitmap(newWidth, bitmap1Height, bitmap1.getConfig());
-        Canvas canvas = new Canvas(overlayBitmap);
-        canvas.drawBitmap(bitmap1, new Matrix(), null);
-        canvas.drawBitmap(bitmap2, marginLeft, marginTop, null);
-
-        return overlayBitmap;
+    public static void setBlockiesBitmapCustomAsset(
+            ExecutorService executor,
+            Handler handler,
+            ImageView iconImg,
+            String source,
+            String symbol,
+            float scale,
+            TextView textView,
+            Context context,
+            boolean drawCaratDown,
+            float scaleDown,
+            boolean circular) {
+        executor.execute(
+                () -> {
+                    final Bitmap bitmap =
+                            drawTextToBitmap(
+                                    scaleDown(
+                                            Blockies.createIcon(source, true, circular), scaleDown),
+                                    symbol.isEmpty() ? "" : symbol.substring(0, 1),
+                                    scale,
+                                    scaleDown);
+                    handler.post(
+                            () -> {
+                                if (iconImg != null) {
+                                    iconImg.setImageBitmap(bitmap);
+                                } else if (textView != null) {
+                                    textView.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                                            new BitmapDrawable(context.getResources(), bitmap),
+                                            null,
+                                            drawCaratDown
+                                                    ? ApiCompatibilityUtils.getDrawable(
+                                                            context.getResources(),
+                                                            R.drawable.ic_carat_down)
+                                                    : null,
+                                            null);
+                                }
+                            });
+                });
     }
 
-    public static void setBlockiesBitmapCustomAsset(ExecutorService executor, Handler handler,
-            ImageView iconImg, String source, String symbol, float scale, TextView textView,
-            Context context, boolean drawCaratDown, float scaleDown, boolean circular) {
-        executor.execute(() -> {
-            final Bitmap bitmap = drawTextToBitmap(
-                    scaleDown(Blockies.createIcon(source, true, circular), scaleDown),
-                    symbol.isEmpty() ? "" : symbol.substring(0, 1), scale, scaleDown);
-            handler.post(() -> {
-                if (iconImg != null) {
-                    iconImg.setImageBitmap(bitmap);
-                } else if (textView != null) {
-                    textView.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                            new BitmapDrawable(context.getResources(), bitmap), null,
-                            drawCaratDown ? ApiCompatibilityUtils.getDrawable(
-                                    context.getResources(), R.drawable.ic_carat_down)
-                                          : null,
-                            null);
-                }
-            });
-        });
-    }
-
+    // Class Paint does not have setTextAppearance method
+    @SuppressWarnings("checkstyle:SetTextColorAndSetTextSizeCheck")
     public static Bitmap drawTextToBitmap(
             Bitmap bitmap, String text, float scale, float scaleDown) {
         Canvas canvas = new Canvas(bitmap);
@@ -696,27 +610,42 @@ public class Utils {
         return bitmap;
     }
 
-    public static void setTextGeneratedBlockies(ExecutorService executor, Handler handler,
-            ImageView iconImg, String blockieSourceText, boolean makeLowerCase,
+    public static void setTextGeneratedBlockies(
+            ExecutorService executor,
+            Handler handler,
+            ImageView iconImg,
+            String blockieSourceText,
+            boolean makeLowerCase,
             boolean isCircular) {
-        executor.execute(() -> {
-            final Bitmap bitmap = Blockies.createIcon(blockieSourceText, makeLowerCase, isCircular);
-            handler.post(() -> {
-                if (iconImg != null) {
-                    iconImg.setImageBitmap(bitmap);
-                }
-            });
-        });
+        executor.execute(
+                () -> {
+                    final Bitmap bitmap =
+                            Blockies.createIcon(blockieSourceText, makeLowerCase, isCircular);
+                    handler.post(
+                            () -> {
+                                if (iconImg != null) {
+                                    iconImg.setImageBitmap(bitmap);
+                                }
+                            });
+                });
     }
 
-    public static void setTextGeneratedBlockies(ExecutorService executor, Handler handler,
-            ImageView iconImg, String blockieSourceText, boolean makeLowerCase) {
+    public static void setTextGeneratedBlockies(
+            ExecutorService executor,
+            Handler handler,
+            ImageView iconImg,
+            String blockieSourceText,
+            boolean makeLowerCase) {
         setTextGeneratedBlockies(
                 executor, handler, iconImg, blockieSourceText, makeLowerCase, true);
     }
 
-    public static void setBlockiesBitmapResourceFromAccount(ExecutorService executor,
-            Handler handler, ImageView iconImg, AccountInfo accountInfo, boolean makeLowerCase,
+    public static void setBlockiesBitmapResourceFromAccount(
+            ExecutorService executor,
+            Handler handler,
+            ImageView iconImg,
+            AccountInfo accountInfo,
+            boolean makeLowerCase,
             boolean isCircular) {
         // TODO(apaymyshev): need to hash uniqueKey string for bitcoin accounts(same as for desktop)
         String source =
@@ -724,23 +653,33 @@ public class Utils {
         setTextGeneratedBlockies(executor, handler, iconImg, source, makeLowerCase, isCircular);
     }
 
-    public static void setBlockiesBitmapResourceFromAccount(ExecutorService executor,
-            Handler handler, ImageView iconImg, AccountInfo accountInfo, boolean makeLowerCase) {
+    public static void setBlockiesBitmapResourceFromAccount(
+            ExecutorService executor,
+            Handler handler,
+            ImageView iconImg,
+            AccountInfo accountInfo,
+            boolean makeLowerCase) {
         // TODO(apaymyshev): need to hash uniqueKey string for bitcoin accounts(same as for desktop)
         setBlockiesBitmapResourceFromAccount(
                 executor, handler, iconImg, accountInfo, makeLowerCase, true);
     }
 
-    public static void setBlockiesBackground(ExecutorService executor, Handler handler, View view,
-            String source, boolean makeLowerCase) {
-        executor.execute(() -> {
-            final Drawable background = Blockies.createBackground(source, makeLowerCase);
-            handler.post(() -> {
-                if (view != null) {
-                    view.setBackground(background);
-                }
-            });
-        });
+    public static void setBlockiesBackground(
+            ExecutorService executor,
+            Handler handler,
+            View view,
+            String source,
+            boolean makeLowerCase) {
+        executor.execute(
+                () -> {
+                    final Drawable background = Blockies.createBackground(source, makeLowerCase);
+                    handler.post(
+                            () -> {
+                                if (view != null) {
+                                    view.setBackground(background);
+                                }
+                            });
+                });
     }
 
     public static Bitmap resizeBitmap(Bitmap source, int maxLength) {
@@ -814,7 +753,7 @@ public class Utils {
 
     @DrawableRes
     public static int getNetworkIconDrawable(
-            @NonNull final String chainId, @CoinType.EnumType final int coin) {
+            final String chainId, @CoinType.EnumType final int coin) {
         @DrawableRes int logo;
         switch (chainId) {
             case BraveWalletConstants.MAINNET_CHAIN_ID:
@@ -863,30 +802,19 @@ public class Utils {
             case BraveWalletConstants.NEON_EVM_MAINNET_CHAIN_ID:
                 logo = R.drawable.ic_neon_color;
                 break;
+            case BraveWalletConstants.Z_CASH_MAINNET:
+            case BraveWalletConstants.Z_CASH_TESTNET:
+                logo = R.drawable.ic_zec_color;
+                break;
             default:
                 logo = -1;
-        }
-        // Local host chain is not unique per network
-        if (logo == -1 && chainId.equals(BraveWalletConstants.LOCALHOST_CHAIN_ID)) {
-            switch (coin) {
-                case CoinType.SOL:
-                    logo = R.drawable.ic_sol_color;
-                    break;
-                case CoinType.ETH:
-                    logo = R.drawable.ic_eth_color;
-                    break;
-                case CoinType.FIL:
-                    logo = R.drawable.ic_filecoin_color;
-                    break;
-                default: // Do nothing
-            }
         }
         return logo;
     }
 
-    @NonNull
-    public static String getNetworkIconName(
-            @NonNull final String chainId, @CoinType.EnumType final int coin) {
+    public static String getNetworkIconName(final NetworkInfo network) {
+        final String chainId = network.chainId;
+
         String logo;
         switch (chainId) {
             case BraveWalletConstants.MAINNET_CHAIN_ID:
@@ -935,53 +863,39 @@ public class Utils {
             case BraveWalletConstants.NEON_EVM_MAINNET_CHAIN_ID:
                 logo = "neon.png";
                 break;
+            case BraveWalletConstants.Z_CASH_MAINNET:
+            case BraveWalletConstants.Z_CASH_TESTNET:
+                logo = "zec.png";
+                break;
             default:
                 logo = "";
-        }
-        // Local host chain is not unique per network
-        if (logo.isEmpty() && chainId.equals(BraveWalletConstants.LOCALHOST_CHAIN_ID)) {
-            switch (coin) {
-                case CoinType.SOL:
-                    logo = "sol.png";
-                    break;
-                case CoinType.ETH:
-                    logo = "eth.png";
-                    break;
-                case CoinType.FIL:
-                    logo = "fil.png";
-                    break;
-                default: // Do nothing
-            }
         }
         return logo;
     }
 
-    @NonNull
-    public static String getNetworkIconName(NetworkInfo network) {
-        return Utils.getNetworkIconName(network.chainId, network.coin);
-    }
-
+    @Nullable
     public static AccountInfo findAccountByAddress(AccountInfo[] accounts, String address) {
         for (AccountInfo acc : accounts) {
-            if (acc.address.toLowerCase(Locale.getDefault())
-                            .equals(address.toLowerCase(Locale.getDefault()))) {
+            if (acc.address
+                    .toLowerCase(Locale.getDefault())
+                    .equals(address.toLowerCase(Locale.getDefault()))) {
                 return acc;
             }
         }
-
         return null;
     }
 
+    @Nullable
     public static AccountInfo findAccount(AccountInfo[] accounts, AccountId accountId) {
         for (AccountInfo acc : accounts) {
             if (WalletUtils.accountIdsEqual(acc.accountId, accountId)) {
                 return acc;
             }
         }
-
         return null;
     }
 
+    @SuppressWarnings("NoStreams")
     public static List<AccountInfo> filterAccountsByCoin(
             AccountInfo[] accounts, @CoinType.EnumType int coinType) {
         return Arrays.stream(accounts)
@@ -1000,60 +914,15 @@ public class Utils {
         } else if (coinType == CoinType.SOL) {
             int iPos = blockExplorerUrl.indexOf("?cluster=");
             if (iPos != -1) {
-                blockExplorerUrl = blockExplorerUrl.substring(0, iPos - 1) + toAppend
-                        + blockExplorerUrl.substring(iPos);
+                blockExplorerUrl =
+                        blockExplorerUrl.substring(0, iPos - 1)
+                                + toAppend
+                                + blockExplorerUrl.substring(iPos);
             } else {
                 blockExplorerUrl += toAppend;
             }
         }
         TabUtils.openUrlInCustomTab(activity, blockExplorerUrl);
-    }
-
-    public static void updateWalletCoinTransactionItem(
-            AccountSelectorItemModel item, TransactionInfo txInfo, Context context) {
-        item.setTransactionInfo(txInfo);
-        updateWalletCoinTransactionStatus(item, context, txInfo);
-    }
-
-    public static void updateWalletCoinTransactionStatus(
-            AccountSelectorItemModel itemModel, Context context, TransactionInfo txInfo) {
-        String txStatus = context.getResources().getString(R.string.wallet_tx_status_unapproved);
-        Bitmap txStatusBitmap = Bitmap.createBitmap(30, 30, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(txStatusBitmap);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        switch (txInfo.txStatus) {
-            case TransactionStatus.UNAPPROVED:
-                p.setColor(0xFF5E6175);
-                txStatus = context.getResources().getString(R.string.wallet_tx_status_unapproved);
-                break;
-            case TransactionStatus.APPROVED:
-                p.setColor(0xFF2AC194);
-                txStatus = context.getResources().getString(R.string.wallet_tx_status_approved);
-                break;
-            case TransactionStatus.REJECTED:
-                p.setColor(0xFFEE6374);
-                txStatus = context.getResources().getString(R.string.wallet_tx_status_rejected);
-                break;
-            case TransactionStatus.SUBMITTED:
-                p.setColor(0xFFFFD43B);
-                txStatus = context.getResources().getString(R.string.wallet_tx_status_submitted);
-                break;
-            case TransactionStatus.CONFIRMED:
-                p.setColor(0xFF2AC194);
-                txStatus = context.getResources().getString(R.string.wallet_tx_status_confirmed);
-                break;
-            case TransactionStatus.SIGNED:
-                p.setColor(0xFFFFD43B);
-                txStatus = context.getResources().getString(R.string.wallet_tx_status_signed);
-                break;
-            case TransactionStatus.ERROR:
-            default:
-                p.setColor(0xFFEE6374);
-                txStatus = context.getResources().getString(R.string.wallet_tx_status_error);
-        }
-        itemModel.setTxStatus(txStatus);
-        c.drawCircle(15, 15, 15, p);
-        itemModel.setTxStatusBitmap(txStatusBitmap);
     }
 
     /**
@@ -1064,19 +933,17 @@ public class Utils {
      * @param stringRes The id of resource string
      * @param onClickListener The callback when clickable substring is clicked.
      */
-    @NonNull
     public static SpannableString createSpanForSurroundedPhrase(
-            @NonNull Context context,
-            @StringRes int stringRes,
-            @NonNull View.OnClickListener onClickListener) {
-        String htmlString =
-                String.format(context.getResources().getString(stringRes), "<a href=\"\">", "</a>");
+            final Context context,
+            @StringRes final int stringRes,
+            final View.OnClickListener onClickListener) {
+        String htmlString = String.format(context.getString(stringRes), "<a href=\"\">", "</a>");
         SpannableString spannable = new SpannableString(AndroidUtils.formatHTML(htmlString));
         URLSpan[] spans = spannable.getSpans(0, spannable.length(), URLSpan.class);
         for (URLSpan urlSpan : spans) {
-            NoUnderlineClickableSpan linkSpan =
-                    new NoUnderlineClickableSpan(
-                            context, R.color.brave_link, onClickListener::onClick);
+            ChromeClickableSpan linkSpan =
+                    new ChromeClickableSpan(
+                            context.getColor(R.color.brave_link), onClickListener::onClick);
             int spanStart = spannable.getSpanStart(urlSpan);
             int spanEnd = spannable.getSpanEnd(urlSpan);
             spannable.setSpan(linkSpan, spanStart, spanEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -1093,9 +960,9 @@ public class Utils {
     }
 
     @SuppressLint("MissingPermission")
-    public static boolean isBiometricSupported(@Nullable Context context) {
+    public static boolean isBiometricSupported(@Nullable final Context context) {
         // Only Android versions 9 and above are supported.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || context == null) {
+        if (context == null) {
             return false;
         }
 
@@ -1137,7 +1004,7 @@ public class Utils {
         return AndroidUtils.formatHTML(geteTldHtmlString(originInfo));
     }
 
-    @NonNull
+    @Nullable
     public static Profile getProfile(boolean isIncognito) {
         ChromeActivity chromeActivity = null;
         try {
@@ -1149,10 +1016,30 @@ public class Utils {
             chromeActivity = BraveActivity.getChromeTabbedActivity();
         }
         if (chromeActivity == null) {
-            return ProfileManager.getLastUsedRegularProfile(); // Last resort
+            return getLastUsedProfile(isIncognito); // Last resort
         }
 
-        return chromeActivity.getTabModelSelector().getModel(isIncognito).getProfile();
+        MonotonicObservableSupplier<TabModelSelector> supplier =
+                chromeActivity.getTabModelSelectorSupplier();
+        TabModelSelector selector = supplier.get();
+        if (selector == null) {
+            return getLastUsedProfile(isIncognito);
+        }
+
+        Profile profile = selector.getModel(isIncognito).getProfile();
+        if (profile == null) {
+            return getLastUsedProfile(isIncognito);
+        }
+        return profile;
+    }
+
+    @Nullable
+    private static Profile getLastUsedProfile(boolean isIncognito) {
+        if (!isIncognito) {
+            return ProfileManager.getLastUsedRegularProfile();
+        } else {
+            return ProfileManager.getLastUsedRegularProfile().getPrimaryOtrProfile(true);
+        }
     }
 
     public static String formatErc721TokenTitle(String title, String id) {
@@ -1163,10 +1050,8 @@ public class Utils {
         return title + " #" + id;
     }
 
-    /**
-     * Make a unique token title string in lower case.
-     */
-    public static String tokenToString(BlockchainToken token) {
+    /** Make a unique token title string in lower case. */
+    public static String tokenToString(@Nullable BlockchainToken token) {
         if (token == null) return "";
 
         final String symbolLowerCase = token.symbol.toLowerCase(Locale.ENGLISH);
@@ -1176,32 +1061,36 @@ public class Utils {
     }
 
     /**
-     * Gets tokens, prices and balances, all at the same time for a given token type.
-     * See {@link TokenUtils.TokenType}.
+     * Gets tokens, prices and balances, all at the same time for a given token type. See {@link
+     * TokenUtils.TokenType}.
      *
      * @param activityRef Weak reference to Brave Wallet base activity.
      * @param tokenType Token type used for filtering (e.g. {@code TokenType.NON_NFTS}).
-     * @param allNetworks List of all networks, used to log P3A records.
      * @param selectedNetwork Currently selected network.
      * @param accountInfos Array of account info.
-     * @param filterByTokens Tokens used for fetching prices and balances.
-     *                       It may be {@code null} for fetching all tokens of a given token type.
-     *                       When {@code userAssetsOnly} is {@code true}, it should be set as
-     *                       {@code null}.
+     * @param filterByTokens Tokens used for fetching prices and balances. It may be {@code null}
+     *     for fetching all tokens of a given token type. When {@code userAssetsOnly} is {@code
+     *     true}, it should be set as {@code null}.
      * @param userAssetsOnly {@code true} for fetching only user assets. It should be used with
-     *         {@code filterByTokens} set as {@code null}.
+     *     {@code filterByTokens} set as {@code null}.
      * @param callback Callback containing four parameters: asset prices, token list, assets
-     *         balances, blockchain token balances.
-     *
-     * <b>Note:</b>: Use this method wisely, and only if tokens, prices and balances are needed
-     * at the same time.
+     *     balances, blockchain token balances.
+     *     <p><b>Note:</b>: Use this method wisely, and only if tokens, prices and balances are
+     *     needed at the same time.
      */
-    public static void getTxExtraInfo(WeakReference<BraveWalletBaseActivity> activityRef,
-            TokenUtils.TokenType tokenType, List<NetworkInfo> allNetworks,
-            NetworkInfo selectedNetwork, AccountInfo[] accountInfos,
-            BlockchainToken[] filterByTokens, boolean userAssetsOnly,
-            Callbacks.Callback4<HashMap<String, Double>, BlockchainToken[], HashMap<String, Double>,
-                    HashMap<String, HashMap<String, Double>>> callback) {
+    public static void getTxExtraInfo(
+            WeakReference<BraveWalletBaseActivity> activityRef,
+            TokenUtils.TokenType tokenType,
+            NetworkInfo selectedNetwork,
+            AccountInfo[] accountInfos,
+            BlockchainToken[] filterByTokens,
+            boolean userAssetsOnly,
+            AsyncUtils.Callback4<
+                            List<AssetPrice>,
+                            BlockchainToken[],
+                            HashMap<String, Double>,
+                            HashMap<String, HashMap<String, Double>>>
+                    callback) {
         BraveWalletBaseActivity activity = activityRef.get();
         if (activity == null || activity.isFinishing()) {
             return;
@@ -1210,81 +1099,89 @@ public class Utils {
         BlockchainRegistry blockchainRegistry = activity.getBlockchainRegistry();
         AssetRatioService assetRatioService = activity.getAssetRatioService();
         JsonRpcService jsonRpcService = activity.getJsonRpcService();
-        assert braveWalletService != null && blockchainRegistry != null && assetRatioService != null
-                && jsonRpcService != null : "Invalid service initialization";
+        assert braveWalletService != null
+                        && blockchainRegistry != null
+                        && assetRatioService != null
+                        && jsonRpcService != null
+                : "Invalid service initialization";
 
         if (JavaUtils.anyNull(
-                    braveWalletService, blockchainRegistry, assetRatioService, jsonRpcService)) {
+                braveWalletService, blockchainRegistry, assetRatioService, jsonRpcService)) {
             return;
         }
 
         AsyncUtils.MultiResponseHandler multiResponse = new AsyncUtils.MultiResponseHandler(3);
 
-        TokenUtils.getUserOrAllTokensFiltered(braveWalletService, blockchainRegistry,
-                selectedNetwork, selectedNetwork.coin, tokenType, userAssetsOnly, tokens -> {
+        TokenUtils.getUserOrAllTokensFiltered(
+                braveWalletService,
+                blockchainRegistry,
+                selectedNetwork,
+                selectedNetwork.coin,
+                tokenType,
+                userAssetsOnly,
+                tokens -> {
                     final BlockchainToken[] fullTokenList = tokens;
                     if (filterByTokens != null) {
                         if (userAssetsOnly) {
-                            Log.w("Utils",
+                            Log.w(
+                                    "Utils",
                                     "userAssetsOnly usually shouldn't be used with filterByTokens");
                         }
                         tokens = filterByTokens;
                     }
 
-                    AsyncUtils.FetchPricesResponseContext fetchPricesContext =
-                            new AsyncUtils.FetchPricesResponseContext(
-                                    multiResponse.singleResponseComplete);
-                    AssetsPricesHelper.fetchPrices(assetRatioService, tokens, fetchPricesContext);
+                    List<AssetPriceRequest> priceRequests = new ArrayList<>();
+                    for (BlockchainToken token : tokens) {
+                        if (token == null) continue;
+                        AssetPriceRequest request = new AssetPriceRequest();
+                        request.coin = token.coin;
+                        request.chainId = token.chainId;
+                        request.address =
+                                token.contractAddress.isEmpty() ? null : token.contractAddress;
+                        priceRequests.add(request);
+                    }
 
-                    AsyncUtils
-                            .GetNativeAssetsBalancesResponseContext getNativeAssetsBalancesContext =
-                            new AsyncUtils.GetNativeAssetsBalancesResponseContext(
+                    AsyncUtils.GetPriceResponseContext priceContext =
+                            new AsyncUtils.GetPriceResponseContext(
                                     multiResponse.singleResponseComplete);
-                    BalanceHelper.getNativeAssetsBalances(jsonRpcService, selectedNetwork,
-                            accountInfos, getNativeAssetsBalancesContext);
+                    assetRatioService.getPrice(
+                            priceRequests.toArray(new AssetPriceRequest[0]), "usd", priceContext);
+
+                    AsyncUtils.GetNativeAssetsBalancesResponseContext
+                            getNativeAssetsBalancesContext =
+                                    new AsyncUtils.GetNativeAssetsBalancesResponseContext(
+                                            multiResponse.singleResponseComplete);
+                    BalanceHelper.getNativeAssetsBalances(
+                            jsonRpcService,
+                            selectedNetwork,
+                            accountInfos,
+                            getNativeAssetsBalancesContext);
 
                     AsyncUtils.GetBlockchainTokensBalancesResponseContext
                             getBlockchainTokensBalancesContext =
-                            new AsyncUtils.GetBlockchainTokensBalancesResponseContext(
-                                    multiResponse.singleResponseComplete);
-                    BalanceHelper.getBlockchainTokensBalances(jsonRpcService, selectedNetwork,
-                            accountInfos, tokens, getBlockchainTokensBalancesContext);
+                                    new AsyncUtils.GetBlockchainTokensBalancesResponseContext(
+                                            multiResponse.singleResponseComplete);
+                    BalanceHelper.getBlockchainTokensBalances(
+                            jsonRpcService,
+                            selectedNetwork,
+                            accountInfos,
+                            tokens,
+                            getBlockchainTokensBalancesContext);
 
-                    multiResponse.setWhenAllCompletedAction(() -> {
-                        callback.call(fetchPricesContext.assetPrices, fullTokenList,
-                                getNativeAssetsBalancesContext.nativeAssetsBalances,
-                                getBlockchainTokensBalancesContext.blockchainTokensBalances);
-                        logP3ARecords(JavaUtils.asArray(getNativeAssetsBalancesContext),
-                                JavaUtils.asArray(getBlockchainTokensBalancesContext), activityRef,
-                                allNetworks, selectedNetwork);
-                    });
+                    multiResponse.setWhenAllCompletedAction(
+                            () -> {
+                                List<AssetPrice> assetPrices =
+                                        priceContext.success && priceContext.prices != null
+                                                ? Arrays.asList(priceContext.prices)
+                                                : new ArrayList<>();
+                                callback.call(
+                                        assetPrices,
+                                        fullTokenList,
+                                        getNativeAssetsBalancesContext.nativeAssetsBalances,
+                                        getBlockchainTokensBalancesContext
+                                                .blockchainTokensBalances);
+                            });
                 });
-    }
-
-    /**
-     * Gets P3A networks (i.e. networks with chain Id contained in {@link
-     * WalletConstants.KNOWN_TEST_CHAIN_IDS)} excluding testnet chains by default. Testnet chain
-     * counting can be enabled using the switch
-     * `--p3a-count-wallet-test-networks`.
-     * @param allNetworks Given network list that will be filtered.
-     * @param callback Callback containing a filtered list of P3A networks.
-     */
-    public static void getP3ANetworks(
-            List<NetworkInfo> allNetworks, Callbacks.Callback1<List<NetworkInfo>> callback) {
-        ArrayList<NetworkInfo> relevantNetworks = new ArrayList<NetworkInfo>();
-        boolean countTestNetworks = CommandLine.getInstance().hasSwitch(
-                BraveWalletConstants.P3A_COUNT_TEST_NETWORKS_SWITCH);
-        for (NetworkInfo network : allNetworks) {
-            // Exclude testnet chain data by default.
-            // Testnet chain counting can be enabled via the
-            // --p3a-count-wallet-test-networks switch
-            if (countTestNetworks
-                    || !WalletConstants.KNOWN_TEST_CHAIN_IDS.contains(network.chainId)) {
-                relevantNetworks.add(network);
-            }
-        }
-
-        callback.call(relevantNetworks);
     }
 
     public static boolean isNativeToken(NetworkInfo selectedNetwork, BlockchainToken token) {
@@ -1292,17 +1189,15 @@ public class Utils {
     }
 
     public static int getCoinIcon(int coinType) {
-        int drawableId = R.drawable.ic_eth;
+        int drawableId;
         switch (coinType) {
-            case CoinType.ETH:
-                drawableId = R.drawable.ic_eth;
-                break;
             case CoinType.SOL:
                 drawableId = R.drawable.ic_sol_asset_icon;
                 break;
             case CoinType.FIL:
                 drawableId = R.drawable.ic_fil_asset_icon;
                 break;
+            case CoinType.ETH:
             default:
                 drawableId = R.drawable.ic_eth;
                 break;
@@ -1314,15 +1209,13 @@ public class Utils {
     // TODO(sergz): Move getCoinIcon, getKeyringForEthOrSolOnly, getBalanceForCoinType
     // to some kind of a separate Utils file that is related to diff networks only
     public static double getBalanceForCoinType(int coinType, int decimals, String balance) {
-        double result = 0.0d;
+        double result;
         switch (coinType) {
-            case CoinType.ETH:
-                result = Utils.fromHexWei(balance, decimals);
-                break;
             case CoinType.SOL:
             case CoinType.FIL:
                 result = Utils.fromWei(balance, decimals);
                 break;
+            case CoinType.ETH:
             default:
                 result = Utils.fromHexWei(balance, decimals);
                 break;
@@ -1347,51 +1240,13 @@ public class Utils {
         return num.doubleValue();
     }
 
-    private static void logP3ARecords(
-            AsyncUtils.GetNativeAssetsBalancesResponseContext[] nativeAssetsBalancesResponses,
-            AsyncUtils
-                    .GetBlockchainTokensBalancesResponseContext[] blockchainTokensBalancesResponses,
-            WeakReference<BraveWalletBaseActivity> activityRef, List<NetworkInfo> allNetworks,
-            NetworkInfo selectedNetwork) {
-        BraveWalletBaseActivity activity = activityRef.get();
-        if (activity == null || activity.isFinishing()
-                || JavaUtils.anyNull(activity.getBraveWalletP3A())) {
-            return;
-        }
-        BraveWalletP3a braveWalletP3A = activity.getBraveWalletP3A();
-
-        AsyncUtils.MultiResponseHandler multiResponse = new AsyncUtils.MultiResponseHandler(1);
-
-        AsyncUtils.GetP3ABalancesContext getP3ABalancesContext =
-                new AsyncUtils.GetP3ABalancesContext(multiResponse.singleResponseComplete);
-        BalanceHelper.getP3ABalances(
-                activityRef, allNetworks, selectedNetwork, getP3ABalancesContext);
-
-        multiResponse.setWhenAllCompletedAction(
-                () -> {
-                    HashMap<Integer, HashSet<String>> activeAddresses =
-                            getP3ABalancesContext.activeAddresses;
-                    // P3A active accounts
-                    BalanceHelper.updateActiveAddresses(
-                            nativeAssetsBalancesResponses,
-                            blockchainTokensBalancesResponses,
-                            activeAddresses);
-                    for (int coinType : P3ACoinTypes) {
-                        braveWalletP3A.recordActiveWalletCount(
-                                activeAddresses.get(coinType).size(), coinType);
-                    }
-                });
-    }
-
     /**
      * Gets truncated address from a valid full contract address.
      *
      * @param address full contract address
      * @return truncated address
      */
-    @NonNull
-    public static String getTruncatedAddress(@NonNull final String address) {
-
+    public static String getTruncatedAddress(final String address) {
         if (address.isEmpty()) {
             Log.w(TAG, "Empty contract address.");
             assert false;
@@ -1409,5 +1264,63 @@ public class Utils {
         return (address.substring(0, prefixLength)
                 + "***"
                 + address.substring(address.length() - 4));
+    }
+
+    /**
+     * Finds the price for a specific asset by matching coin type, chain ID, and contract address
+     * against the provided list of asset prices.
+     *
+     * @param assetPrices the list of {@link AssetPrice} entries to search through, may be {@code
+     *     null}.
+     * @param coin the coin type identifier (e.g. {@link org.chromium.brave_wallet.mojom.CoinType}).
+     * @param chainId the chain ID of the network the asset belongs to.
+     * @param address the contract address of the asset.
+     * @return the parsed price as a {@code double}, or {@code 0.0} if no matching price is found,
+     *     the list is {@code null}, or the list is empty.
+     */
+    public static double getPrice(
+            @Nullable List<AssetPrice> assetPrices, int coin, String chainId, String address) {
+        if (assetPrices == null || assetPrices.isEmpty()) {
+            return 0.0d;
+        }
+
+        for (AssetPrice assetPrice : assetPrices) {
+            if (assetPrice.coin == coin
+                    && assetPrice.chainId.equals(chainId)
+                    && assetPrice.address.equals(address)) {
+                return parseAssetPrice(assetPrice);
+            }
+        }
+
+        return 0.0d;
+    }
+
+    /**
+     * Finds the price for a specific {@link BlockchainToken} by delegating to {@link #getPrice}
+     * using the token's coin type, chain ID, and contract address.
+     *
+     * @param assetPrices the list of {@link AssetPrice} entries to search through.
+     * @param asset the {@link BlockchainToken} to look up, may be {@code null}.
+     * @return the parsed price as a {@code double}, or {@code 0.0} if the asset is {@code null} or
+     *     no matching price is found.
+     */
+    public static double getPriceForAsset(
+            List<AssetPrice> assetPrices, @Nullable BlockchainToken asset) {
+        if (asset == null) {
+            return 0.0d;
+        }
+
+        return getPrice(assetPrices, asset.coin, asset.chainId, asset.contractAddress);
+    }
+
+    private static double parseAssetPrice(AssetPrice assetPrice) {
+        if (!assetPrice.price.isEmpty()) {
+            try {
+                return Double.parseDouble(assetPrice.price);
+            } catch (NumberFormatException ex) {
+                Log.e(TAG, "Cannot parse price: " + assetPrice.price, ex);
+            }
+        }
+        return 0.0d;
     }
 }

@@ -22,15 +22,17 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.brave_shields.mojom.FilterListAndroidHandler;
 import org.chromium.brave_shields.mojom.SubscriptionInfo;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.settings.BottomInsetViewProvider;
 import org.chromium.chrome.browser.settings.BravePreferenceFragment;
 import org.chromium.chrome.browser.settings.BraveSettingsActivity;
-import org.chromium.components.browser_ui.settings.FragmentSettingsLauncher;
-import org.chromium.components.browser_ui.settings.SettingsLauncher;
-import org.chromium.mojo.bindings.ConnectionErrorHandler;
-import org.chromium.mojo.system.MojoException;
+import org.chromium.components.browser_ui.settings.FragmentSettingsNavigation;
+import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.mojo_base.mojom.Value;
 import org.chromium.ui.widget.Toast;
 
@@ -38,7 +40,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 
 public class ContentFilteringFragment extends BravePreferenceFragment
-        implements FragmentSettingsLauncher, BraveContentFilteringListener, ConnectionErrorHandler {
+        implements FragmentSettingsNavigation,
+                BraveContentFilteringListener,
+                BottomInsetViewProvider {
     private RecyclerView mRecyclerView;
 
     private ContentFilteringAdapter mAdapter;
@@ -51,9 +55,11 @@ public class ContentFilteringFragment extends BravePreferenceFragment
     private boolean mIsMenuLoaded;
     private boolean mIsGetSubscriptionsLoaded;
 
-    // SettingsLauncher injected from main Settings Activity.
-    private SettingsLauncher mSettingsLauncher;
+    // SettingsNavigation injected from main Settings Activity.
+    private SettingsNavigation mSettingsLauncher;
     private ActivityResultLauncher<Intent> mAddCustomFilterResultLauncher;
+    private final SettableMonotonicObservableSupplier<String> mPageTitle =
+            ObservableSuppliers.createMonotonic();
 
     @Override
     public View onCreateView(
@@ -62,12 +68,20 @@ public class ContentFilteringFragment extends BravePreferenceFragment
     }
 
     @Override
+    public View getBottomInsetView(View fragmentView) {
+        return fragmentView;
+    }
+
+    @Override
     public void onActivityCreated(Bundle savedInstanceState) {
-        if (getActivity() != null) {
-            getActivity().setTitle(R.string.content_filters_title);
-        }
+        mPageTitle.set(getString(R.string.content_filters_title));
         super.onActivityCreated(savedInstanceState);
         setData();
+    }
+
+    @Override
+    public MonotonicObservableSupplier<String> getPageTitle() {
+        return mPageTitle;
     }
 
     @Override
@@ -101,7 +115,7 @@ public class ContentFilteringFragment extends BravePreferenceFragment
         if (mFilterListAndroidHandler != null) {
             mFilterListAndroidHandler.getSubscriptions(
                     subscriptions -> {
-                        mSubscriptionFilterLists = new ArrayList(Arrays.asList(subscriptions));
+                        mSubscriptionFilterLists = new ArrayList<>(Arrays.asList(subscriptions));
                         mAdapter.setSubscriptionFilterLists(mSubscriptionFilterLists);
                         mIsGetSubscriptionsLoaded = true;
                         if (mIsMenuLoaded) {
@@ -135,8 +149,11 @@ public class ContentFilteringFragment extends BravePreferenceFragment
             isEditSelected(false);
         }
         Intent intent =
-                mSettingsLauncher.createSettingsActivityIntent(
-                        getActivity(), AddCustomFilterListsFragment.class, null);
+                mSettingsLauncher.createSettingsIntent(
+                        getActivity(),
+                        AddCustomFilterListsFragment.class,
+                        /* fragmentArgs= */ null,
+                        /* addToBackStack= */ true);
         mAddCustomFilterResultLauncher.launch(intent);
     }
 
@@ -158,8 +175,11 @@ public class ContentFilteringFragment extends BravePreferenceFragment
             isEditSelected(false);
         }
         Intent intent =
-                mSettingsLauncher.createSettingsActivityIntent(
-                        getActivity(), CreateCustomFiltersFragment.class, null);
+                mSettingsLauncher.createSettingsIntent(
+                        getActivity(),
+                        CreateCustomFiltersFragment.class,
+                        /* fragmentArgs= */ null,
+                        /* addToBackStack= */ true);
         getActivity().startActivity(intent);
     }
 
@@ -180,14 +200,8 @@ public class ContentFilteringFragment extends BravePreferenceFragment
     }
 
     @Override
-    public void setSettingsLauncher(SettingsLauncher settingsLauncher) {
+    public void setSettingsNavigation(SettingsNavigation settingsLauncher) {
         mSettingsLauncher = settingsLauncher;
-    }
-
-    @Override
-    public void onConnectionError(MojoException e) {
-        mFilterListAndroidHandler = null;
-        initFilterListAndroidHandler();
     }
 
     private void initFilterListAndroidHandler() {
@@ -196,7 +210,8 @@ public class ContentFilteringFragment extends BravePreferenceFragment
         }
 
         mFilterListAndroidHandler =
-                FilterListServiceFactory.getInstance().getFilterListAndroidHandler(this);
+                FilterListServiceFactory.getInstance()
+                        .getFilterListAndroidHandler(getProfile(), null);
     }
 
     @Override
@@ -254,6 +269,7 @@ public class ContentFilteringFragment extends BravePreferenceFragment
     public void onDestroy() {
         if (mFilterListAndroidHandler != null) {
             mFilterListAndroidHandler.close();
+            mFilterListAndroidHandler = null;
         }
         super.onDestroy();
     }

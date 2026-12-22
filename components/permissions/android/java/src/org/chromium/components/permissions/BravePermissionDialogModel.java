@@ -26,22 +26,23 @@ import android.widget.TextView;
 
 import androidx.browser.customtabs.CustomTabsIntent;
 
-import org.chromium.base.ApiCompatibilityUtils;
 import org.chromium.base.IntentUtils;
+import org.chromium.build.annotations.NullMarked;
 import org.chromium.ui.LayoutInflaterUtils;
 import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.modaldialog.ModalDialogProperties;
 import org.chromium.ui.modelutil.PropertyModel;
-import org.chromium.ui.text.NoUnderlineClickableSpan;
+import org.chromium.ui.text.ChromeClickableSpan;
 import org.chromium.ui.text.SpanApplier;
 import org.chromium.ui.util.ColorUtils;
 
 /* Adds additional items to Permission Dialog. */
+@NullMarked
 class BravePermissionDialogModel {
     // Link for Widevine
     private static final String URL_WIDEVINE_LEARN_MORE =
-            "https://support.brave.com/hc/en-us/articles/17428756610061";
+            "https://support.brave.app/hc/en-us/articles/17428756610061";
 
     public static PropertyModel getModel(
             ModalDialogProperties.Controller controller,
@@ -76,15 +77,21 @@ class BravePermissionDialogModel {
 
         String messageText = delegate.getMessageText();
         // Override Allow button text
-        String primaryButtonText = context.getResources().getString(
-                R.string.widevine_permission_request_primary_button_text);
+        String primaryButtonText =
+                context.getResources()
+                        .getString(R.string.widevine_permission_request_primary_button_text);
         assert !TextUtils.isEmpty(messageText) && !TextUtils.isEmpty(primaryButtonText);
-        SpannableString learnMoreLink = SpanApplier.applySpans(
-                context.getResources().getString(R.string.widevine_permission_request_link),
-                new SpanApplier.SpanInfo("<LINK>", "</LINK>",
-                        new NoUnderlineClickableSpan(context, R.color.brave_link, result -> {
-                            openUrlInCustomTab(context, URL_WIDEVINE_LEARN_MORE);
-                        })));
+        SpannableString learnMoreLink =
+                SpanApplier.applySpans(
+                        context.getResources().getString(R.string.widevine_permission_request_link),
+                        new SpanApplier.SpanInfo(
+                                "<LINK>",
+                                "</LINK>",
+                                new ChromeClickableSpan(
+                                        context.getColor(R.color.brave_link),
+                                        result -> {
+                                            openUrlInCustomTab(context, URL_WIDEVINE_LEARN_MORE);
+                                        })));
 
         TextView messageTextView = customView.findViewById(R.id.message);
         messageTextView.setText(messageText);
@@ -124,8 +131,18 @@ class BravePermissionDialogModel {
     /* Adds a permission lifetime options to a dialog view if lifetime options are available. */
     private static void addLifetimeOptions(View customView, PermissionDialogDelegate delegate) {
         Context context = delegate.getWindow().getContext().get();
+
+        if (context == null) {
+            throw new NullPointerException("Unexpected null context");
+        }
+
         BravePermissionDialogDelegate braveDelegate =
                 (BravePermissionDialogDelegate) (Object) delegate;
+
+        // Add geolocation accuracy selector if this is a GEOLOCATION_WITH_OPTIONS request.
+        if (braveDelegate.getIsGeolocationWithOptions()) {
+            addGeolocationAccuracyOptions((LinearLayout) customView, context, braveDelegate);
+        }
 
         String[] lifetimeOptions = braveDelegate.getLifetimeOptions();
         if (lifetimeOptions == null) {
@@ -137,12 +154,12 @@ class BravePermissionDialogModel {
         // Create a text label before the lifetime selector.
         TextView lifetimeOptionsText = new TextView(context);
         lifetimeOptionsText.setText(braveDelegate.getLifetimeOptionsText());
-        ApiCompatibilityUtils.setTextAppearance(
-                lifetimeOptionsText, R.style.TextAppearance_TextMedium_Primary);
+        lifetimeOptionsText.setTextAppearance(R.style.TextAppearance_TextMedium_Primary);
 
         LinearLayout.LayoutParams lifetimeOptionsTextLayoutParams =
                 new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        lifetimeOptionsTextLayoutParams.setMargins(0, 0, 0, ViewUtils.dpToPx(context, 8));
+        lifetimeOptionsTextLayoutParams.setMargins(
+                0, ViewUtils.dpToPx(context, 16), 0, ViewUtils.dpToPx(context, 8));
         lifetimeOptionsText.setLayoutParams(lifetimeOptionsTextLayoutParams);
         layout.addView(lifetimeOptionsText);
 
@@ -163,6 +180,40 @@ class BravePermissionDialogModel {
             }
         });
         radioGroup.check(0);
+        layout.addView(radioGroup);
+    }
+
+    /* Adds a geolocation accuracy (Precise / Approximate) radio group to the dialog. */
+    private static void addGeolocationAccuracyOptions(
+            LinearLayout layout, Context context, BravePermissionDialogDelegate braveDelegate) {
+        TextView label = new TextView(context);
+        label.setText(context.getString(R.string.permissions_geolocation_accuracy_label));
+        label.setTextAppearance(R.style.TextAppearance_TextMedium_Primary);
+
+        LinearLayout.LayoutParams labelParams =
+                new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        labelParams.setMargins(0, ViewUtils.dpToPx(context, 16), 0, ViewUtils.dpToPx(context, 8));
+        label.setLayoutParams(labelParams);
+        layout.addView(label);
+
+        RadioGroup radioGroup = new RadioGroup(context);
+        String[] options = {
+            context.getString(R.string.permissions_geolocation_precise),
+            context.getString(R.string.permissions_geolocation_approximate)
+        };
+        for (int i = 0; i < options.length; i++) {
+            RadioButton button = new RadioButton(context);
+            button.setText(options[i]);
+            button.setId(i);
+            radioGroup.addView(button);
+        }
+        radioGroup.setOnCheckedChangeListener(
+                (group, checkedId) -> braveDelegate.setSelectedGeolocationAccuracy(checkedId));
+        radioGroup.check(0); // default: Precise
+        LinearLayout.LayoutParams radioParams =
+                new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        radioParams.setMargins(0, 0, 0, ViewUtils.dpToPx(context, 16));
+        radioGroup.setLayoutParams(radioParams);
         layout.addView(radioGroup);
     }
 

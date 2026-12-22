@@ -1,14 +1,9 @@
-/**
- * Copyright (c) 2019 The Brave Authors. All rights reserved.
+/* Copyright (c) 2019 The Brave Authors. All rights reserved.
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
- * You can obtain one at https://mozilla.org/MPL/2.0/.
- */
-
+ * You can obtain one at https://mozilla.org/MPL/2.0/. */
 package org.chromium.chrome.browser.onboarding;
 
-import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
 
 import org.chromium.base.ContextUtils;
@@ -23,8 +18,6 @@ import org.chromium.misc_metrics.mojom.MiscAndroidMetrics;
 
 import java.util.Calendar;
 import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
 
 /**
  * Provides information regarding onboarding.
@@ -34,55 +27,31 @@ public class OnboardingPrefManager {
 
     private static final String PREF_ONBOARDING = "onboarding";
     private static final String PREF_P3A_ONBOARDING = "p3a_onboarding";
-    private static final String PREF_CROSS_PROMO_MODAL = "cross_promo_modal";
     private static final String PREF_ONBOARDING_V2 = "onboarding_v2";
-    private static final String PREF_NEXT_ONBOARDING_DATE = "next_onboarding_date";
-    private static final String PREF_NEXT_CROSS_PROMO_MODAL_DATE = "next_cross_promo_modal_date";
-    private static final String PREF_SEARCH_ENGINE_ONBOARDING = "search_engine_onboarding";
-    private static final String PREF_SHOW_DEFAULT_BROWSER_MODAL_AFTER_P3A =
-            "show_default_browser_modal_after_p3a";
     public static final String PREF_BRAVE_STATS = "brave_stats";
     public static final String PREF_BRAVE_STATS_NOTIFICATION = "brave_stats_notification";
     public static final String FROM_NOTIFICATION = "from_notification";
     public static final String FROM_STATS = "from_stats";
     public static final String ONE_TIME_NOTIFICATION = "one_time_notification";
     public static final String DORMANT_USERS_NOTIFICATION = "dormant_users_notification";
-    public static final String SHOW_BADGE_ANIMATION = "show_badge_animation";
     public static final String PREF_DORMANT_USERS_ENGAGEMENT = "dormant_users_engagement";
-    private static final String PREF_SHOW_SEARCHBOX_TOOLTIP = "show_searchbox_tooltip";
     private static final String PREF_P3A_CRASH_REPORTING_MESSAGE_SHOWN =
             "p3a_crash_reporting_message_shown";
-    private static final String PREF_URL_FOCUS_COUNT = "url_focus_count";
-    private static final String PREF_NOTIFICATION_PERMISSION_ENABLING_DIALOG =
-            "notification_permission_enabling_dialog";
 
     private static final String PREF_NOTIFICATION_PERMISSION_ENABLING_DIALOG_FROM_SETTING =
             "notification_permission_enabling_dialog_from_setting";
 
-    private static final String PREF_APP_LAUNCH_COUNT = "APP_LAUNCH_COUNT";
+    public static final String SHOULD_SHOW_SEARCH_WIDGET_PROMO = "should_show_search_widget_promo";
 
     private static OnboardingPrefManager sInstance;
 
     private final SharedPreferences mSharedPreferences;
 
-    public static final int NEW_USER_ONBOARDING = 0;
-    public static final int EXISTING_USER_REWARDS_OFF_ONBOARDING = 1;
-    public static final int EXISTING_USER_REWARDS_ON_ONBOARDING = 2;
-
     private static boolean sIsOnboardingNotificationShown;
 
-    public static boolean isNotification;
-
-    private static final String GOOGLE = "Google";
     public static final String BRAVE = "Brave";
-    public static final String DUCKDUCKGO = "DuckDuckGo";
-    private static final String QWANT = "Qwant";
-    private static final String BING = "Bing";
-    private static final String STARTPAGE = "Startpage";
     public static final String YANDEX = "Yandex";
-    public static final String ECOSIA = "Ecosia";
-    public static final String DAUM = "Daum";
-    public static final String NAVER = "\ub124\uc774\ubc84";
+    public static final String YAHOO_JP = "Yahoo! JAPAN";
 
     private OnboardingPrefManager() {
         mSharedPreferences = ContextUtils.getAppSharedPreferences();
@@ -114,16 +83,6 @@ public class OnboardingPrefManager {
         sharedPreferencesEditor.apply();
     }
 
-    public boolean isOnboardingSearchBoxTooltip() {
-        return mSharedPreferences.getBoolean(PREF_SHOW_SEARCHBOX_TOOLTIP, false);
-    }
-
-    public void setOnboardingSearchBoxTooltip(boolean shouldTooltipShow) {
-        SharedPreferences.Editor sharedPreferencesEditor = mSharedPreferences.edit();
-        sharedPreferencesEditor.putBoolean(PREF_SHOW_SEARCHBOX_TOOLTIP, shouldTooltipShow);
-        sharedPreferencesEditor.apply();
-    }
-
     public boolean isP3aCrashReportingMessageShown() {
         return mSharedPreferences.getBoolean(PREF_P3A_CRASH_REPORTING_MESSAGE_SHOWN, false);
     }
@@ -134,32 +93,14 @@ public class OnboardingPrefManager {
         sharedPreferencesEditor.apply();
     }
 
-    /**
-     * Returns the user preference for whether the onboarding is shown.
-     */
-    public boolean isP3aOnboardingShown() {
-        return mSharedPreferences.getBoolean(PREF_P3A_ONBOARDING, false);
-    }
-
-    /**
-     * Sets the user preference for whether the onboarding is shown.
-     */
+    /** Sets the user preference for whether the onboarding is shown. */
     public void setP3aOnboardingShown(boolean isShown) {
         SharedPreferences.Editor sharedPreferencesEditor = mSharedPreferences.edit();
         sharedPreferencesEditor.putBoolean(PREF_P3A_ONBOARDING, isShown);
         sharedPreferencesEditor.apply();
     }
 
-    /**
-     * Returns the user preference for whether the onboarding is shown.
-     */
-    public boolean isNewOnboardingShown() {
-        return mSharedPreferences.getBoolean(PREF_ONBOARDING_V2, false);
-    }
-
-    /**
-     * Sets the user preference for whether the onboarding is shown.
-     */
+    /** Sets the user preference for whether the onboarding is shown. */
     public void setNewOnboardingShown(boolean isShown) {
         SharedPreferences.Editor sharedPreferencesEditor = mSharedPreferences.edit();
         sharedPreferencesEditor.putBoolean(PREF_ONBOARDING_V2, isShown);
@@ -195,35 +136,9 @@ public class OnboardingPrefManager {
         sharedPreferencesEditor.apply();
     }
 
-    public boolean hasSearchEngineOnboardingShown() {
-        return mSharedPreferences.getBoolean(PREF_SEARCH_ENGINE_ONBOARDING, false);
-    }
-
-    public void setSearchEngineOnboardingShown(boolean isShown) {
-        SharedPreferences.Editor sharedPreferencesEditor = mSharedPreferences.edit();
-        sharedPreferencesEditor.putBoolean(PREF_SEARCH_ENGINE_ONBOARDING, isShown);
-        sharedPreferencesEditor.apply();
-    }
-
-    public int getUrlFocusCount() {
-        return mSharedPreferences.getInt(PREF_URL_FOCUS_COUNT, 0);
-    }
-
-    public void updateUrlFocusCount() {
-        SharedPreferences.Editor sharedPreferencesEditor = mSharedPreferences.edit();
-        sharedPreferencesEditor.putInt(PREF_URL_FOCUS_COUNT, 1);
-        sharedPreferencesEditor.apply();
-    }
-
     public boolean isAdsAvailable() {
         return BraveAdsNativeHelper.nativeIsSupportedRegion(
                 ProfileManager.getLastUsedRegularProfile());
-    }
-
-    public void showOnboarding(Context context) {
-        Intent intent = new Intent(context, OnboardingActivity.class);
-        intent.setAction(Intent.ACTION_VIEW);
-        context.startActivity(intent);
     }
 
     public boolean isOnboardingNotificationShown() {
@@ -240,49 +155,6 @@ public class OnboardingPrefManager {
             setOnboardingNotificationShown(true);
         }
     }
-
-    private long getNextCrossPromoModalDate() {
-        return mSharedPreferences.getLong(PREF_NEXT_CROSS_PROMO_MODAL_DATE, 0);
-    }
-
-    public void setNextCrossPromoModalDate(long nextDate) {
-        SharedPreferences.Editor sharedPreferencesEditor = mSharedPreferences.edit();
-        sharedPreferencesEditor.putLong(PREF_NEXT_CROSS_PROMO_MODAL_DATE, nextDate);
-        sharedPreferencesEditor.apply();
-    }
-
-    public void setCrossPromoModalShown(boolean isShown) {
-        SharedPreferences.Editor sharedPreferencesEditor = mSharedPreferences.edit();
-        sharedPreferencesEditor.putBoolean(PREF_CROSS_PROMO_MODAL, isShown);
-        sharedPreferencesEditor.apply();
-    }
-
-    private boolean hasCrossPromoModalShown() {
-        return mSharedPreferences.getBoolean(PREF_CROSS_PROMO_MODAL, false);
-    }
-
-    public boolean showCrossPromoModal() {
-        boolean shouldShow = !hasCrossPromoModalShown()
-                             && (getNextCrossPromoModalDate() > 0
-                                 && System.currentTimeMillis() > getNextCrossPromoModalDate());
-        return shouldShow;
-    }
-
-    public static Map<String, SearchEngineEnum> searchEngineMap =
-    new HashMap<String, SearchEngineEnum>() {
-        {
-            put(GOOGLE, SearchEngineEnum.GOOGLE);
-            put(BRAVE, SearchEngineEnum.BRAVE);
-            put(DUCKDUCKGO, SearchEngineEnum.DUCKDUCKGO);
-            put(QWANT, SearchEngineEnum.QWANT);
-            put(BING, SearchEngineEnum.BING);
-            put(STARTPAGE, SearchEngineEnum.STARTPAGE);
-            put(YANDEX, SearchEngineEnum.YANDEX);
-            put(ECOSIA, SearchEngineEnum.ECOSIA);
-            put(DAUM, SearchEngineEnum.DAUM);
-            put(NAVER, SearchEngineEnum.NAVER);
-        }
-    };
 
     public boolean isFromNotification() {
         return mSharedPreferences.getBoolean(FROM_NOTIFICATION, false);
@@ -329,16 +201,6 @@ public class OnboardingPrefManager {
         sharedPreferencesEditor.apply();
     }
 
-    public boolean shouldShowBadgeAnimation() {
-        return mSharedPreferences.getBoolean(SHOW_BADGE_ANIMATION, true);
-    }
-
-    public void setShowBadgeAnimation(boolean shouldShowBadgeAnimation) {
-        SharedPreferences.Editor sharedPreferencesEditor = mSharedPreferences.edit();
-        sharedPreferencesEditor.putBoolean(SHOW_BADGE_ANIMATION, shouldShowBadgeAnimation);
-        sharedPreferencesEditor.apply();
-    }
-
     public void setDormantUsersPrefs() {
         setDormantUsersNotificationTime(
                 RetentionNotificationUtil.DORMANT_USERS_DAY_14, setTimeInMillis(14 * 24 * 60));
@@ -358,22 +220,6 @@ public class OnboardingPrefManager {
     }
 
     /**
-     * Returns the user preference for whether the Notification Permission Enabling dialog is shown.
-     */
-    public boolean isNotificationPermissionEnablingDialogShown() {
-        return mSharedPreferences.getBoolean(PREF_NOTIFICATION_PERMISSION_ENABLING_DIALOG, false);
-    }
-
-    /**
-     * Sets the user preference for whether the Notification Permission Enabling dialog is shown.
-     */
-    public void setNotificationPermissionEnablingDialogShown(boolean isShown) {
-        SharedPreferences.Editor sharedPreferencesEditor = mSharedPreferences.edit();
-        sharedPreferencesEditor.putBoolean(PREF_NOTIFICATION_PERMISSION_ENABLING_DIALOG, isShown);
-        sharedPreferencesEditor.apply();
-    }
-
-    /**
      * Returns the user preference for whether the Notification Permission Enabling dialog is shown
      * From setting.
      */
@@ -390,22 +236,6 @@ public class OnboardingPrefManager {
         SharedPreferences.Editor sharedPreferencesEditor = mSharedPreferences.edit();
         sharedPreferencesEditor.putBoolean(
                 PREF_NOTIFICATION_PERMISSION_ENABLING_DIALOG_FROM_SETTING, isShown);
-        sharedPreferencesEditor.apply();
-    }
-
-    /**
-     * Returns the user preference for application launch count
-     */
-    public int launchCount() {
-        return mSharedPreferences.getInt(PREF_APP_LAUNCH_COUNT, 0);
-    }
-
-    /**
-     * Sets the user preference for application launch count
-     */
-    public void updateLaunchCount() {
-        SharedPreferences.Editor sharedPreferencesEditor = mSharedPreferences.edit();
-        sharedPreferencesEditor.putInt(PREF_APP_LAUNCH_COUNT, launchCount() + 1);
         sharedPreferencesEditor.apply();
     }
 }

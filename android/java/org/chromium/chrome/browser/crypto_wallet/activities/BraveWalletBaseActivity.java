@@ -10,7 +10,6 @@ import android.view.MenuItem;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.brave_wallet.mojom.AssetRatioService;
 import org.chromium.brave_wallet.mojom.BlockchainRegistry;
-import org.chromium.brave_wallet.mojom.BraveWalletP3a;
 import org.chromium.brave_wallet.mojom.BraveWalletService;
 import org.chromium.brave_wallet.mojom.EthTxManagerProxy;
 import org.chromium.brave_wallet.mojom.JsonRpcService;
@@ -18,7 +17,6 @@ import org.chromium.brave_wallet.mojom.KeyringService;
 import org.chromium.brave_wallet.mojom.SolanaTxManagerProxy;
 import org.chromium.brave_wallet.mojom.TransactionInfo;
 import org.chromium.brave_wallet.mojom.TxService;
-import org.chromium.chrome.browser.crypto_wallet.AssetRatioServiceFactory;
 import org.chromium.chrome.browser.crypto_wallet.BlockchainRegistryFactory;
 import org.chromium.chrome.browser.crypto_wallet.BraveWalletServiceFactory;
 import org.chromium.chrome.browser.crypto_wallet.observers.KeyringServiceObserverImpl;
@@ -32,8 +30,9 @@ import org.chromium.mojo.bindings.ConnectionErrorHandler;
 import org.chromium.mojo.system.MojoException;
 
 public abstract class BraveWalletBaseActivity extends AsyncInitializationActivity
-        implements ConnectionErrorHandler, KeyringServiceObserverImplDelegate,
-                   TxServiceObserverImplDelegate {
+        implements ConnectionErrorHandler,
+                KeyringServiceObserverImplDelegate,
+                TxServiceObserverImplDelegate {
     protected KeyringService mKeyringService;
     protected BlockchainRegistry mBlockchainRegistry;
     protected JsonRpcService mJsonRpcService;
@@ -41,7 +40,6 @@ public abstract class BraveWalletBaseActivity extends AsyncInitializationActivit
     protected EthTxManagerProxy mEthTxManagerProxy;
     protected SolanaTxManagerProxy mSolanaTxManagerProxy;
     protected AssetRatioService mAssetRatioService;
-    protected BraveWalletP3a mBraveWalletP3A;
     protected BraveWalletService mBraveWalletService;
     private KeyringServiceObserverImpl mKeyringServiceObserver;
     private TxServiceObserverImpl mTxServiceObserver;
@@ -72,7 +70,6 @@ public abstract class BraveWalletBaseActivity extends AsyncInitializationActivit
         if (mTxService != null) mTxService.close();
         if (mEthTxManagerProxy != null) mEthTxManagerProxy.close();
         if (mSolanaTxManagerProxy != null) mSolanaTxManagerProxy.close();
-        if (mBraveWalletP3A != null) mBraveWalletP3A.close();
         if (mBraveWalletService != null) mBraveWalletService.close();
 
         mKeyringService = null;
@@ -82,20 +79,18 @@ public abstract class BraveWalletBaseActivity extends AsyncInitializationActivit
         mEthTxManagerProxy = null;
         mSolanaTxManagerProxy = null;
         mAssetRatioService = null;
-        mBraveWalletP3A = null;
         mBraveWalletService = null;
-        InitKeyringService();
-        InitBlockchainRegistry();
-        InitJsonRpcService();
-        InitTxService();
-        InitEthTxManagerProxy();
-        InitSolanaTxManagerProxy();
-        InitAssetRatioService();
-        InitBraveWalletP3A();
-        InitBraveWalletService();
+        initKeyringService();
+        initBlockchainRegistry();
+        initJsonRpcService();
+        initTxService();
+        initEthTxManagerProxy();
+        initSolanaTxManagerProxy();
+        initAssetRatioService();
+        initBraveWalletService();
     }
 
-    protected void InitTxService() {
+    protected void initTxService() {
         if (mTxService != null) {
             return;
         }
@@ -105,7 +100,7 @@ public abstract class BraveWalletBaseActivity extends AsyncInitializationActivit
         mTxService.addObserver(mTxServiceObserver);
     }
 
-    protected void InitEthTxManagerProxy() {
+    protected void initEthTxManagerProxy() {
         if (mEthTxManagerProxy != null) {
             return;
         }
@@ -113,7 +108,7 @@ public abstract class BraveWalletBaseActivity extends AsyncInitializationActivit
         mEthTxManagerProxy = BraveWalletServiceFactory.getInstance().getEthTxManagerProxy(this);
     }
 
-    protected void InitSolanaTxManagerProxy() {
+    protected void initSolanaTxManagerProxy() {
         if (mSolanaTxManagerProxy != null) {
             return;
         }
@@ -122,7 +117,7 @@ public abstract class BraveWalletBaseActivity extends AsyncInitializationActivit
                 BraveWalletServiceFactory.getInstance().getSolanaTxManagerProxy(this);
     }
 
-    protected void InitKeyringService() {
+    protected void initKeyringService() {
         if (mKeyringService != null) {
             return;
         }
@@ -132,7 +127,7 @@ public abstract class BraveWalletBaseActivity extends AsyncInitializationActivit
         mKeyringService.addObserver(mKeyringServiceObserver);
     }
 
-    protected void InitBlockchainRegistry() {
+    protected void initBlockchainRegistry() {
         if (mBlockchainRegistry != null) {
             return;
         }
@@ -140,7 +135,7 @@ public abstract class BraveWalletBaseActivity extends AsyncInitializationActivit
         mBlockchainRegistry = BlockchainRegistryFactory.getInstance().getBlockchainRegistry(this);
     }
 
-    protected void InitJsonRpcService() {
+    protected void initJsonRpcService() {
         if (mJsonRpcService != null) {
             return;
         }
@@ -148,23 +143,15 @@ public abstract class BraveWalletBaseActivity extends AsyncInitializationActivit
         mJsonRpcService = BraveWalletServiceFactory.getInstance().getJsonRpcService(this);
     }
 
-    protected void InitAssetRatioService() {
+    protected void initAssetRatioService() {
         if (mAssetRatioService != null) {
             return;
         }
 
-        mAssetRatioService = AssetRatioServiceFactory.getInstance().getAssetRatioService(this);
+        mAssetRatioService = BraveWalletServiceFactory.getInstance().getAssetRatioService(this);
     }
 
-    protected void InitBraveWalletP3A() {
-        if (mBraveWalletP3A != null) {
-            return;
-        }
-
-        mBraveWalletP3A = BraveWalletServiceFactory.getInstance().getBraveWalletP3A(this);
-    }
-
-    protected void InitBraveWalletService() {
+    protected void initBraveWalletService() {
         if (mBraveWalletService != null) {
             return;
         }
@@ -204,10 +191,6 @@ public abstract class BraveWalletBaseActivity extends AsyncInitializationActivit
         return mBraveWalletService;
     }
 
-    public BraveWalletP3a getBraveWalletP3A() {
-        return mBraveWalletP3A;
-    }
-
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         switch (item.getItemId()) {
@@ -221,15 +204,14 @@ public abstract class BraveWalletBaseActivity extends AsyncInitializationActivit
     @Override
     public void finishNativeInitialization() {
         super.finishNativeInitialization();
-        InitKeyringService();
-        InitBlockchainRegistry();
-        InitJsonRpcService();
-        InitTxService();
-        InitEthTxManagerProxy();
-        InitSolanaTxManagerProxy();
-        InitAssetRatioService();
-        InitBraveWalletP3A();
-        InitBraveWalletService();
+        initKeyringService();
+        initBlockchainRegistry();
+        initJsonRpcService();
+        initTxService();
+        initEthTxManagerProxy();
+        initSolanaTxManagerProxy();
+        initAssetRatioService();
+        initBraveWalletService();
     }
 
     @Override
@@ -248,7 +230,6 @@ public abstract class BraveWalletBaseActivity extends AsyncInitializationActivit
         if (mTxService != null) mTxService.close();
         if (mEthTxManagerProxy != null) mEthTxManagerProxy.close();
         if (mSolanaTxManagerProxy != null) mSolanaTxManagerProxy.close();
-        if (mBraveWalletP3A != null) mBraveWalletP3A.close();
         if (mBraveWalletService != null) mBraveWalletService.close();
         super.onDestroy();
     }

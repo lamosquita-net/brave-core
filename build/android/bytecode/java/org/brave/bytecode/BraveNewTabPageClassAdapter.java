@@ -22,6 +22,9 @@ public class BraveNewTabPageClassAdapter extends BraveClassVisitor {
         deleteField(sBraveNewTabPageClassName, "mNewTabPageLayout");
         makeProtectedField(sNewTabPageClassName, "mNewTabPageLayout");
 
+        deleteField(sBraveNewTabPageClassName, "mNewTabPageCoordinator");
+        makeProtectedField(sNewTabPageClassName, "mNewTabPageCoordinator");
+
         deleteField(sBraveNewTabPageClassName, "mFeedSurfaceProvider");
         makeProtectedField(sNewTabPageClassName, "mFeedSurfaceProvider");
 
@@ -34,8 +37,8 @@ public class BraveNewTabPageClassAdapter extends BraveClassVisitor {
         deleteField(sBraveNewTabPageClassName, "mTabStripHeightSupplier");
         makeProtectedField(sNewTabPageClassName, "mTabStripHeightSupplier");
 
-        makePublicMethod(sNewTabPageClassName, "updateSearchProviderHasLogo");
+        makePublicMethod(sNewTabPageClassName, "updateSearchProvider");
         addMethodAnnotation(
-                sBraveNewTabPageClassName, "updateSearchProviderHasLogo", "Ljava/lang/Override;");
+                sBraveNewTabPageClassName, "updateSearchProvider", "Ljava/lang/Override;");
     }
 }

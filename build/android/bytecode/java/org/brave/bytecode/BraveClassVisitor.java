@@ -28,9 +28,9 @@ import java.util.Map;
 
 class BraveClassVisitor extends ClassVisitor {
 
-    private ClassVisitor mTarget;
+    private final ClassVisitor mTarget;
 
-    class Method {
+    static class Method {
         public int access;
         public String name;
         public String desc;
@@ -59,7 +59,7 @@ class BraveClassVisitor extends ClassVisitor {
 
     class BraveMethodVisitor extends MethodVisitor {
 
-        private Method mMethod;
+        private final Method mMethod;
 
         public BraveMethodVisitor(Method method, MethodVisitor mv) {
             super(ASM7, mv);
@@ -106,29 +106,29 @@ class BraveClassVisitor extends ClassVisitor {
     protected String mName = "";
     protected String mSuperName = "";
 
-    private Map<String, String> mSuperNames = new HashMap<String, String>();
-    private Map<String, ArrayList<String>> mDeleteMethods =
+    private final Map<String, String> mSuperNames = new HashMap<String, String>();
+    private final Map<String, ArrayList<String>> mDeleteMethods =
             new HashMap<String, ArrayList<String>>();
-    private Map<String, ArrayList<String>> mDeleteFields =
+    private final Map<String, ArrayList<String>> mDeleteFields =
             new HashMap<String, ArrayList<String>>();
-    private Map<String, ArrayList<String>> mDeleteInnerClasses =
+    private final Map<String, ArrayList<String>> mDeleteInnerClasses =
             new HashMap<String, ArrayList<String>>();
-    private Map<String, ArrayList<String>> mMakePublicMethods =
+    private final Map<String, ArrayList<String>> mMakePublicMethods =
             new HashMap<String, ArrayList<String>>();
-    private Map<String, ArrayList<String>> mMakePrivateMethods =
+    private final Map<String, ArrayList<String>> mMakePrivateMethods =
             new HashMap<String, ArrayList<String>>();
-    private Map<String, ArrayList<String>> mMakePublicInnerClasses =
+    private final Map<String, ArrayList<String>> mMakePublicInnerClasses =
             new HashMap<String, ArrayList<String>>();
-    private Map<String, Map<String, String>> mChangeOwnerMethods =
+    private final Map<String, Map<String, String>> mChangeOwnerMethods =
             new HashMap<String, Map<String, String>>();
-    private Map<String, ArrayList<String>> mMakeProtectedFields =
+    private final Map<String, ArrayList<String>> mMakeProtectedFields =
             new HashMap<String, ArrayList<String>>();
-    private Map<String, Map<String, ArrayList<String>>> mAddAnnotations =
+    private final Map<String, Map<String, ArrayList<String>>> mAddAnnotations =
             new HashMap<String, Map<String, ArrayList<String>>>();
-    private Map<String, String> mRedirectConstructors = new HashMap<String, String>();
-    private Map<String, Map<String, Map<String, String>>> mRedirectMethodType =
+    private final Map<String, String> mRedirectConstructors = new HashMap<String, String>();
+    private final Map<String, Map<String, Map<String, String>>> mRedirectMethodType =
             new HashMap<String, Map<String, Map<String, String>>>();
-    private ArrayList<String> mMakeNonFinalClasses = new ArrayList<String>();
+    private final ArrayList<String> mMakeNonFinalClasses = new ArrayList<String>();
 
     public BraveClassVisitor(ClassVisitor visitor) {
         super(ASM7, null);
@@ -152,7 +152,7 @@ class BraveClassVisitor extends ClassVisitor {
     }
 
     protected void deleteMethod(String className, String methodName) {
-        ArrayList methods = mDeleteMethods.get(className);
+        ArrayList<String> methods = mDeleteMethods.get(className);
         if (methods == null) {
             methods = new ArrayList<String>();
             mDeleteMethods.put(className, methods);
@@ -176,7 +176,7 @@ class BraveClassVisitor extends ClassVisitor {
     }
 
     protected void makePublicMethod(String className, String methodName) {
-        ArrayList methods = mMakePublicMethods.get(className);
+        ArrayList<String> methods = mMakePublicMethods.get(className);
         if (methods == null) {
             methods = new ArrayList<String>();
             mMakePublicMethods.put(className, methods);
@@ -199,7 +199,7 @@ class BraveClassVisitor extends ClassVisitor {
     }
 
     protected void makePrivateMethod(String className, String methodName) {
-        ArrayList methods = mMakePrivateMethods.get(className);
+        ArrayList<String> methods = mMakePrivateMethods.get(className);
         if (methods == null) {
             methods = new ArrayList<String>();
             mMakePrivateMethods.put(className, methods);
@@ -232,7 +232,7 @@ class BraveClassVisitor extends ClassVisitor {
     }
 
     protected void changeMethodOwner(String currentOwner, String methodName, String newOwner) {
-        Map methods = mChangeOwnerMethods.get(currentOwner);
+        Map<String, String> methods = mChangeOwnerMethods.get(currentOwner);
         if (methods == null) {
             methods = new HashMap<String, String>();
             mChangeOwnerMethods.put(currentOwner, methods);
@@ -253,7 +253,7 @@ class BraveClassVisitor extends ClassVisitor {
     }
 
     protected void deleteField(String className, String fieldName) {
-        ArrayList fields = mDeleteFields.get(className);
+        ArrayList<String> fields = mDeleteFields.get(className);
         if (fields == null) {
             fields = new ArrayList<String>();
             mDeleteFields.put(className, fields);
@@ -272,7 +272,7 @@ class BraveClassVisitor extends ClassVisitor {
     }
 
     protected void deleteInnerClass(String outerName, String innerName) {
-        ArrayList innerNames = mDeleteInnerClasses.get(outerName);
+        ArrayList<String> innerNames = mDeleteInnerClasses.get(outerName);
         if (innerNames == null) {
             innerNames = new ArrayList<String>();
             mDeleteInnerClasses.put(outerName, innerNames);
@@ -299,7 +299,7 @@ class BraveClassVisitor extends ClassVisitor {
     }
 
     protected void makePublicInnerClass(String outerName, String innerName) {
-        ArrayList innerNames = mMakePublicInnerClasses.get(outerName);
+        ArrayList<String> innerNames = mMakePublicInnerClasses.get(outerName);
         if (innerNames == null) {
             innerNames = new ArrayList<String>();
             mMakePublicInnerClasses.put(outerName, innerNames);
@@ -324,7 +324,7 @@ class BraveClassVisitor extends ClassVisitor {
     }
 
     protected void makeProtectedField(String className, String fieldName) {
-        ArrayList fields = mMakeProtectedFields.get(className);
+        ArrayList<String> fields = mMakeProtectedFields.get(className);
         if (fields == null) {
             fields = new ArrayList<String>();
             mMakeProtectedFields.put(className, fields);
@@ -361,8 +361,9 @@ class BraveClassVisitor extends ClassVisitor {
             for (Map.Entry<String, Map<String, String>> entryMethod : methodNames.entrySet()) {
                 String entryMethodName = entryMethod.getKey();
                 Map<String, String> typeNames = entryMethod.getValue();
-                if (className.equals(entryClassName) && entryMethodName.equals(methodName))
+                if (className.equals(entryClassName) && entryMethodName.equals(methodName)) {
                     return typeNames;
+                }
             }
         }
 
@@ -498,8 +499,9 @@ class BraveClassVisitor extends ClassVisitor {
     protected ClassNode process(ClassNode source) {
         Map<String, ArrayList<String>> annotationsForClass = mAddAnnotations.get(source.name);
 
-        if (annotationsForClass == null)
+        if (annotationsForClass == null) {
             return source;
+        }
 
         List<MethodNode> methods = source.methods;
         for (MethodNode method : methods) {
@@ -510,7 +512,13 @@ class BraveClassVisitor extends ClassVisitor {
                 }
                 for (String annotation : annotations) {
                     method.visibleAnnotations.add(new AnnotationNode(annotation));
-                    System.out.println("add " + annotation + " annotation to " + method.name + " in " + source.name);
+                    System.out.println(
+                            "add "
+                                    + annotation
+                                    + " annotation to "
+                                    + method.name
+                                    + " in "
+                                    + source.name);
                 }
             }
         }

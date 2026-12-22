@@ -12,10 +12,11 @@ import android.view.MotionEvent;
 import android.view.View;
 
 import org.chromium.base.CallbackController;
-import org.chromium.base.supplier.Supplier;
 import org.chromium.chrome.R;
 import org.chromium.components.browser_ui.widget.gesture.SwipeGestureListener;
 import org.chromium.components.browser_ui.widget.gesture.SwipeGestureListener.SwipeHandler;
+
+import java.util.function.Supplier;
 
 public class BraveScrollingBottomViewResourceFrameLayout
         extends ScrollingBottomViewResourceFrameLayout implements View.OnLayoutChangeListener {
@@ -59,7 +60,8 @@ public class BraveScrollingBottomViewResourceFrameLayout
 
         mBottomContainerSlot = findViewById(R.id.bottom_container_slot);
         assert mBottomContainerSlot != null : "Something has changed in upstream!";
-        if (mBottomContainerSlot != null && BottomToolbarConfiguration.isBottomToolbarEnabled()) {
+        if (mBottomContainerSlot != null
+                && BottomToolbarConfiguration.isBraveBottomControlsEnabled()) {
             mBottomContainerSlot.setVisibility(View.GONE);
         }
     }
@@ -101,26 +103,34 @@ public class BraveScrollingBottomViewResourceFrameLayout
             return;
         }
         mBottomControlsCoordinatorSupplier = bottomControlsCoordinatorSupplier;
-        braveBottomControlsCoordinator().getBottomToolbarVisibleSupplier().addObserver(
-                mCallbackController.makeCancelable((visible) -> {
-                    // Only make changes if visibility changed.
-                    if (mBottomToolbar != null
-                            && (mBottomToolbar.getVisibility()
-                                    != (visible ? View.VISIBLE : View.GONE))) {
-                        mBottomToolbar.setVisibility(visible ? View.VISIBLE : View.GONE);
-                        triggerBitmapCapture(!visible);
-                    }
-                }));
-        braveBottomControlsCoordinator().getTabGroupUiVisibleSupplier().addObserver(
-                mCallbackController.makeCancelable((visible) -> {
-                    // Only make changes if visibility changed.
-                    if (mBottomContainerSlot != null
-                            && (mBottomContainerSlot.getVisibility()
-                                    != (visible ? View.VISIBLE : View.GONE))) {
-                        mBottomContainerSlot.setVisibility(visible ? View.VISIBLE : View.GONE);
-                        triggerBitmapCapture(!visible);
-                    }
-                }));
+        braveBottomControlsCoordinator()
+                .getBottomToolbarVisibleSupplier()
+                .addSyncObserverAndPostIfNonNull(
+                        mCallbackController.makeCancelable(
+                                (visible) -> {
+                                    // Only make changes if visibility changed.
+                                    if (mBottomToolbar != null
+                                            && (mBottomToolbar.getVisibility()
+                                                    != (visible ? View.VISIBLE : View.GONE))) {
+                                        mBottomToolbar.setVisibility(
+                                                visible ? View.VISIBLE : View.GONE);
+                                        triggerBitmapCapture(!visible);
+                                    }
+                                }));
+        braveBottomControlsCoordinator()
+                .getTabGroupUiVisibleSupplier()
+                .addSyncObserverAndPostIfNonNull(
+                        mCallbackController.makeCancelable(
+                                (visible) -> {
+                                    // Only make changes if visibility changed.
+                                    if (mBottomContainerSlot != null
+                                            && (mBottomContainerSlot.getVisibility()
+                                                    != (visible ? View.VISIBLE : View.GONE))) {
+                                        mBottomContainerSlot.setVisibility(
+                                                visible ? View.VISIBLE : View.GONE);
+                                        triggerBitmapCapture(!visible);
+                                    }
+                                }));
     }
 
     private BraveBottomControlsCoordinator braveBottomControlsCoordinator() {
@@ -154,6 +164,8 @@ public class BraveScrollingBottomViewResourceFrameLayout
 
     @SuppressLint("VisibleForTests")
     public void triggerBitmapCapture(boolean dropCachedBitmap) {
+        if (isInTabSwitcherMode()) return;
+
         synchronized (mCallbackController) {
             if (dropCachedBitmap) {
                 getResourceAdapter().dropCachedBitmap();
@@ -162,5 +174,11 @@ public class BraveScrollingBottomViewResourceFrameLayout
                 getResourceAdapter().triggerBitmapCapture();
             }
         }
+    }
+
+    private boolean isInTabSwitcherMode() {
+        BraveBottomControlsCoordinator bottomControlsCoordinator = braveBottomControlsCoordinator();
+        if (bottomControlsCoordinator == null) return false;
+        return bottomControlsCoordinator.isInTabSwitcherMode();
     }
 }

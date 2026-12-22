@@ -11,9 +11,9 @@ import android.app.Activity;
 import android.app.ProgressDialog;
 import android.content.Context;
 import android.content.Intent;
-import android.text.TextUtils;
 import android.util.Pair;
 
+import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentActivity;
 
 import com.wireguard.config.Config;
@@ -24,12 +24,14 @@ import org.json.JSONObject;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
-import org.chromium.chrome.browser.BraveRewardsNativeWorker;
+import org.chromium.brave_vpn.mojom.BraveVpnConstants;
+import org.chromium.brave_vpn.mojom.Region;
 import org.chromium.chrome.browser.vpn.BraveVpnNativeWorker;
-import org.chromium.chrome.browser.vpn.activities.BraveVpnPlansActivity;
 import org.chromium.chrome.browser.vpn.activities.BraveVpnProfileActivity;
 import org.chromium.chrome.browser.vpn.activities.BraveVpnSupportActivity;
 import org.chromium.chrome.browser.vpn.activities.VpnAlwaysOnActivity;
+import org.chromium.chrome.browser.vpn.activities.VpnPaywallActivity;
+import org.chromium.chrome.browser.vpn.activities.VpnServerActivity;
 import org.chromium.chrome.browser.vpn.activities.VpnServerSelectionActivity;
 import org.chromium.chrome.browser.vpn.fragments.BraveVpnAlwaysOnErrorDialogFragment;
 import org.chromium.chrome.browser.vpn.fragments.BraveVpnConfirmDialogFragment;
@@ -41,7 +43,7 @@ import org.chromium.gms.ChromiumPlayServicesAvailability;
 import org.chromium.ui.widget.Toast;
 
 import java.util.ArrayList;
-import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 
 public class BraveVpnUtils {
@@ -53,18 +55,21 @@ public class BraveVpnUtils {
 
     public static boolean mUpdateProfileAfterSplitTunnel;
     public static BraveVpnServerRegion selectedServerRegion;
+    public static Region selectedRegion;
+    public static Region selectedCity;
     private static ProgressDialog sProgressDialog;
 
     public static String IS_KILL_SWITCH = "is_kill_switch";
+    public static String REGION = "region";
 
-    public static void openBraveVpnPlansActivity(Activity activity) {
-        if (activity == null) {
+    public static void openBraveVpnPlansActivity(@Nullable Context context) {
+        if (context == null) {
             return;
         }
-        Intent braveVpnPlanIntent = new Intent(activity, BraveVpnPlansActivity.class);
+        Intent braveVpnPlanIntent = new Intent(context, VpnPaywallActivity.class);
         braveVpnPlanIntent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
         braveVpnPlanIntent.setAction(Intent.ACTION_VIEW);
-        activity.startActivity(braveVpnPlanIntent);
+        context.startActivity(braveVpnPlanIntent);
     }
 
     public static void openBraveVpnProfileActivity(Activity activity) {
@@ -96,12 +101,12 @@ public class BraveVpnUtils {
         activity.startActivity(braveVpnSupportIntent);
     }
 
-    public static void openAlwaysOnActivity(Activity activity) {
+    public static void openAutoReconnectVpnActivity(Activity activity) {
         if (activity == null) {
             return;
         }
-        Intent vpnAlwaysOnActivityIntent = new Intent(activity, VpnAlwaysOnActivity.class);
-        activity.startActivity(vpnAlwaysOnActivityIntent);
+        Intent autoReconnectVpnActivityIntent = new Intent(activity, VpnAlwaysOnActivity.class);
+        activity.startActivity(autoReconnectVpnActivityIntent);
     }
 
     public static void openVpnSettings(Activity activity) {
@@ -113,12 +118,20 @@ public class BraveVpnUtils {
         activity.startActivity(vpnSettingsIntent);
     }
 
-    public static void openVpnServerSelectionActivity(Activity activity) {
+    public static void openVpnServerSelectionActivity(@Nullable Context context) {
+        if (context == null) {
+            return;
+        }
+        Intent vpnServerSelectionIntent = new Intent(context, VpnServerSelectionActivity.class);
+        context.startActivity(vpnServerSelectionIntent);
+    }
+
+    public static void openVpnServerActivity(Activity activity, Region region) {
         if (activity == null) {
             return;
         }
-        Intent vpnServerSelectionIntent = new Intent(activity, VpnServerSelectionActivity.class);
-        activity.startActivity(vpnServerSelectionIntent);
+        Intent vpnServerIntent = new Intent(activity, VpnServerActivity.class);
+        activity.startActivity(vpnServerIntent);
     }
 
     public static void showProgressDialog(Activity activity, String message) {
@@ -128,6 +141,7 @@ public class BraveVpnUtils {
     public static void dismissProgressDialog() {
         if (sProgressDialog != null && sProgressDialog.isShowing()) {
             sProgressDialog.dismiss();
+            sProgressDialog = null;
         }
     }
 
@@ -143,11 +157,17 @@ public class BraveVpnUtils {
                 JSONArray timezones = region.getJSONArray("timezones");
                 for (int j = 0; j < timezones.length(); j++) {
                     if (timezones.getString(j).equals(currentTimezone)) {
+                        String isoCode = region.getString("country-iso-code");
+                        String country = new Locale("", isoCode).getDisplayCountry();
                         BraveVpnServerRegion braveVpnServerRegion =
                                 new BraveVpnServerRegion(
+                                        true,
+                                        country,
                                         region.getString("continent"),
-                                                region.getString("country-iso-code"),
-                                        region.getString("name"), region.getString("name-pretty"));
+                                        isoCode,
+                                        region.getString("name"),
+                                        region.getString("name-pretty"),
+                                        BraveVpnConstants.REGION_PRECISION_COUNTRY);
                         return braveVpnServerRegion;
                     }
                 }
@@ -230,29 +250,6 @@ public class BraveVpnUtils {
         return 0;
     }
 
-    public static List<BraveVpnServerRegion> getServerLocations(String jsonServerLocations) {
-        List<BraveVpnServerRegion> vpnServerRegions = new ArrayList<>();
-        if (TextUtils.isEmpty(jsonServerLocations)) {
-            return vpnServerRegions;
-        }
-        jsonServerLocations = "{\"servers\":" + jsonServerLocations + "}";
-        try {
-            JSONObject result = new JSONObject(jsonServerLocations);
-            JSONArray servers = result.getJSONArray("servers");
-            for (int i = 0; i < servers.length(); i++) {
-                JSONObject server = servers.getJSONObject(i);
-                BraveVpnServerRegion vpnServerRegion =
-                        new BraveVpnServerRegion(
-                                server.getString("continent"), server.getString("country-iso-code"),
-                                server.getString("name"), server.getString("name-pretty"));
-                vpnServerRegions.add(vpnServerRegion);
-            }
-        } catch (JSONException e) {
-            Log.e(TAG, "BraveVpnUtils -> getServerLocations JSONException error " + e);
-        }
-        return vpnServerRegions;
-    }
-
     public static void resetProfileConfiguration(Activity activity) {
         if (BraveVpnProfileUtils.getInstance().isBraveVPNConnected(activity)) {
             BraveVpnProfileUtils.getInstance().stopVpn(activity);
@@ -312,8 +309,8 @@ public class BraveVpnUtils {
     }
 
     private static boolean isRegionSupported() {
-        BraveRewardsNativeWorker braveRewardsNativeWorker = BraveRewardsNativeWorker.getInstance();
-        return (braveRewardsNativeWorker != null && braveRewardsNativeWorker.isSupported());
+        BraveVpnNativeWorker braveVpnNativeWorker = BraveVpnNativeWorker.getInstance();
+        return braveVpnNativeWorker != null && braveVpnNativeWorker.isSupportedRegion();
     }
 
     public static boolean isVpnFeatureSupported(Context context) {

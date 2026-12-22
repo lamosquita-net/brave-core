@@ -12,7 +12,6 @@ import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.net.Uri;
-import android.os.Bundle;
 import android.telephony.TelephonyManager;
 import android.view.MenuItem;
 import android.view.View;
@@ -22,14 +21,16 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.widget.AppCompatRadioButton;
-import androidx.appcompat.widget.SwitchCompat;
 import androidx.appcompat.widget.Toolbar;
 
+import com.google.android.material.materialswitch.MaterialSwitch;
+
 import org.chromium.base.supplier.OneshotSupplier;
+import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.BraveLandscapeHelper;
 import org.chromium.chrome.browser.about_settings.AboutChromeSettings;
 import org.chromium.chrome.browser.about_settings.AboutSettingsBridge;
-import org.chromium.chrome.browser.firstrun.BraveFirstRunFlowSequencer;
 import org.chromium.chrome.browser.init.ActivityProfileProvider;
 import org.chromium.chrome.browser.init.AsyncInitializationActivity;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
@@ -37,14 +38,8 @@ import org.chromium.chrome.browser.vpn.utils.BraveVpnPrefUtils;
 
 import java.util.TimeZone;
 
+@NullMarked
 public class BraveVpnSupportActivity extends AsyncInitializationActivity {
-    private BraveFirstRunFlowSequencer mFirstRunFlowSequencer;
-    private final OneshotSupplier<ProfileProvider> mProfileSupplier;
-
-    public BraveVpnSupportActivity() {
-        mProfileSupplier = createProfileProvider();
-    }
-
     private void initializeViews() {
         setContentView(R.layout.activity_brave_vpn_support);
 
@@ -55,13 +50,13 @@ public class BraveVpnSupportActivity extends AsyncInitializationActivity {
         actionBar.setDisplayHomeAsUpEnabled(true);
         actionBar.setTitle(getResources().getString(R.string.contact_technical_support));
 
-        SwitchCompat vpnHostnameSwitch = findViewById(R.id.vpn_hostname_switch);
-        SwitchCompat subscriptionTypeSwitch = findViewById(R.id.subscription_type_switch);
-        SwitchCompat appReceiptSwitch = findViewById(R.id.app_receipt_switch);
-        SwitchCompat appVersionSwitch = findViewById(R.id.app_version_switch);
-        SwitchCompat timezoneSwitch = findViewById(R.id.timezone_switch);
-        SwitchCompat networkTypeSwitch = findViewById(R.id.network_type_switch);
-        SwitchCompat cellularCarrierSwitch = findViewById(R.id.cellular_carrier_switch);
+        MaterialSwitch vpnHostnameSwitch = findViewById(R.id.vpn_hostname_switch);
+        MaterialSwitch subscriptionTypeSwitch = findViewById(R.id.subscription_type_switch);
+        MaterialSwitch appReceiptSwitch = findViewById(R.id.app_receipt_switch);
+        MaterialSwitch appVersionSwitch = findViewById(R.id.app_version_switch);
+        MaterialSwitch timezoneSwitch = findViewById(R.id.timezone_switch);
+        MaterialSwitch networkTypeSwitch = findViewById(R.id.network_type_switch);
+        MaterialSwitch cellularCarrierSwitch = findViewById(R.id.cellular_carrier_switch);
 
         RadioGroup otherIssuesRadioGroup = findViewById(R.id.other_issues_radiogroup);
 
@@ -145,14 +140,7 @@ public class BraveVpnSupportActivity extends AsyncInitializationActivity {
 
     @Override
     protected void triggerLayoutInflation() {
-        mFirstRunFlowSequencer =
-                new BraveFirstRunFlowSequencer(mProfileSupplier) {
-                    @Override
-                    public void onFlowIsKnown(Bundle freProperties) {
-                        initializeViews();
-                    }
-                };
-        mFirstRunFlowSequencer.start();
+        initializeViews();
         onInitialLayoutInflationComplete();
     }
 
@@ -200,6 +188,12 @@ public class BraveVpnSupportActivity extends AsyncInitializationActivity {
         TelephonyManager telephonyManager =
                 ((TelephonyManager) getSystemService(Context.TELEPHONY_SERVICE));
         return telephonyManager.getNetworkOperatorName();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) BraveLandscapeHelper.applyLandscapeWindowSizing(this);
     }
 
     @Override

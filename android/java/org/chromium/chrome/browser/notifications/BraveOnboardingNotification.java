@@ -18,7 +18,6 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.BraveActivity;
-import org.chromium.chrome.browser.dialogs.BraveAdsNotificationDialog;
 import org.chromium.chrome.browser.notifications.retention.RetentionNotificationPublisher;
 import org.chromium.chrome.browser.notifications.retention.RetentionNotificationUtil;
 import org.chromium.components.browser_ui.notifications.NotificationManagerProxyImpl;
@@ -30,54 +29,39 @@ import java.util.Locale;
 
 public class BraveOnboardingNotification extends BroadcastReceiver {
     public Context mContext;
-    private Intent mIntent;
     private static final String TAG = "OnboardingNoti";
 
     private static final int BRAVE_ONBOARDING_NOTIFICATION_ID = -2;
     public static String BRAVE_ONBOARDING_NOTIFICATION_TAG = "brave_onboarding_notification_tag";
-    private static String BRAVE_ONBOARDING_ORIGIN_EN = "https://brave.com/my-first-ad/";
-    private static String BRAVE_ONBOARDING_ORIGIN_DE = "https://brave.com/de/my-first-ad/";
-    private static String BRAVE_ONBOARDING_ORIGIN_FR = "https://brave.com/fr/my-first-ad/";
+    private static final String BRAVE_ONBOARDING_ORIGIN_EN = "https://brave.com/my-first-ad/";
+    private static final String BRAVE_ONBOARDING_ORIGIN_DE = "https://brave.com/de/my-first-ad/";
+    private static final String BRAVE_ONBOARDING_ORIGIN_FR = "https://brave.com/fr/my-first-ad/";
     public static final String DEEP_LINK = "deep_link";
-    public static final String USE_CUSTOM_NOTIFICATION = "use_custom_notification";
 
     private static final String COUNTRY_CODE_DE = "de_DE";
     private static final String COUNTRY_CODE_FR = "fr_FR";
 
-    public static void showOnboardingDialog() {
-        try {
-            BraveActivity braveActivity = BraveActivity.getBraveActivity();
-            BraveAdsNotificationDialog.showNotificationAd(braveActivity,
-                    BRAVE_ONBOARDING_NOTIFICATION_TAG, getNotificationUrl(),
-                    braveActivity.getString(R.string.brave_ui_brave_rewards),
-                    braveActivity.getString(R.string.this_is_your_first_ad));
-        } catch (BraveActivity.BraveActivityNotFoundException e) {
-            Log.e(TAG, "showOnboardingDialog " + e);
-        }
-    }
-
     public static void showOnboardingNotification() {
         Context context = ContextUtils.getApplicationContext();
         if (context == null) return;
-        NotificationManagerProxyImpl notificationManager =
-            new NotificationManagerProxyImpl(context);
+        NotificationManagerProxyImpl notificationManager = new NotificationManagerProxyImpl();
 
         NotificationBuilderBase notificationBuilder =
                 new BraveNotificationBuilder(context)
                         .setTitle(context.getString(R.string.brave_ui_brave_rewards))
                         .setBody(context.getString(R.string.this_is_your_first_ad))
                         .setSmallIconId(R.drawable.ic_chrome)
-                        .setPriority(Notification.PRIORITY_HIGH)
                         .setDefaults(Notification.DEFAULT_ALL)
                         .setContentIntent(getDeepLinkIntent(context))
                         .setOrigin(getNotificationUrl());
 
-        NotificationWrapper notification = notificationBuilder.build(new NotificationMetadata(
-                                              NotificationUmaTracker.SystemNotificationType
-                                              .UNKNOWN /* Underlying code doesn't track UNKNOWN */,
-                                              BRAVE_ONBOARDING_NOTIFICATION_TAG /* notificationTag */,
-                                              BRAVE_ONBOARDING_NOTIFICATION_ID /* notificationId */
-                                          ));
+        NotificationWrapper notification =
+                notificationBuilder.build(
+                        new NotificationMetadata(
+                                NotificationUmaTracker.SystemNotificationType
+                                        .UNKNOWN /* Underlying code doesn't track UNKNOWN */,
+                                BRAVE_ONBOARDING_NOTIFICATION_TAG /* notificationTag */,
+                                BRAVE_ONBOARDING_NOTIFICATION_ID /* notificationId */));
         notificationManager.notify(notification);
     }
 
@@ -85,7 +69,7 @@ public class BraveOnboardingNotification extends BroadcastReceiver {
         Intent intent = new Intent(context, BraveOnboardingNotification.class);
         intent.setAction(DEEP_LINK);
         return PendingIntentProvider.getBroadcast(
-                context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT, true);
+                context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT, false);
     }
 
     @Override
@@ -100,11 +84,7 @@ public class BraveOnboardingNotification extends BroadcastReceiver {
                 launchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 context.startActivity(launchIntent);
             } else {
-                if (intent.getBooleanExtra(USE_CUSTOM_NOTIFICATION, false)) {
-                    showOnboardingDialog();
-                } else {
-                    showOnboardingNotification();
-                }
+                showOnboardingNotification();
                 braveActivity.hideRewardsOnboardingIcon();
             }
         } catch (BraveActivity.BraveActivityNotFoundException e) {
@@ -130,10 +110,9 @@ public class BraveOnboardingNotification extends BroadcastReceiver {
         }
     }
 
-    public static void cancelOnboardingNotification(Context context) {
-        NotificationManagerProxyImpl notificationManager =
-            new NotificationManagerProxyImpl(context);
+    public static void cancelOnboardingNotification() {
+        NotificationManagerProxyImpl notificationManager = new NotificationManagerProxyImpl();
         notificationManager.cancel(
-            BRAVE_ONBOARDING_NOTIFICATION_TAG, BRAVE_ONBOARDING_NOTIFICATION_ID);
+                BRAVE_ONBOARDING_NOTIFICATION_TAG, BRAVE_ONBOARDING_NOTIFICATION_ID);
     }
 }

@@ -29,8 +29,8 @@ import org.chromium.content_public.browser.WebContents;
 public class BraveLeoUtils {
     private static final String TAG = "BraveLeoUtils";
 
-    public static void verifySubscription(Callback callback) {
-        MutableLiveData<PurchaseModel> _activePurchases = new MutableLiveData();
+    public static void verifySubscription(Callback<Object> callback) {
+        MutableLiveData<PurchaseModel> _activePurchases = new MutableLiveData<>();
         LiveData<PurchaseModel> activePurchases = _activePurchases;
         InAppPurchaseWrapper.getInstance()
                 .queryPurchases(_activePurchases, InAppPurchaseWrapper.SubscriptionProduct.LEO);
@@ -54,16 +54,15 @@ public class BraveLeoUtils {
     }
 
     public static void openLeoQuery(
-            WebContents webContents, String query, boolean openLeoChatWindow) {
-        try {
-            BraveLeoUtilsJni.get().openLeoQuery(webContents, query);
-            if (openLeoChatWindow) {
-                BraveActivity activity = BraveActivity.getBraveActivity();
-                activity.openBraveLeo();
-            }
-        } catch (BraveActivity.BraveActivityNotFoundException e) {
-            Log.e(TAG, "get BraveActivity exception", e);
-        }
+            WebContents webContents,
+            String conversationUuid,
+            String query,
+            boolean openLeoChatWindow) {
+        BraveLeoUtilsJni.get().openLeoQuery(webContents, conversationUuid, query);
+    }
+
+    public static void openLeoUrlForTab(WebContents webContents) {
+        BraveLeoUtilsJni.get().openLeoUrlForTab(webContents);
     }
 
     public static String getDefaultModelName(ModelWithSubtitle[] models, String defaultModelKey) {
@@ -106,6 +105,8 @@ public class BraveLeoUtils {
 
     @NativeMethods
     public interface Natives {
-        void openLeoQuery(WebContents webContents, String query);
+        void openLeoQuery(WebContents webContents, String conversationUuid, String query);
+
+        void openLeoUrlForTab(WebContents webContents);
     }
 }

@@ -1,9 +1,7 @@
-/**
- * Copyright (c) 2021 The Brave Authors. All rights reserved.
+/* Copyright (c) 2021 The Brave Authors. All rights reserved.
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
- * You can obtain one at https://mozilla.org/MPL/2.0/.
- */
+ * You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 package org.chromium.chrome.browser.crypto_wallet.modal;
 
@@ -11,10 +9,12 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.DisplayMetrics;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.MotionEvent;
@@ -36,6 +36,7 @@ import org.chromium.base.Log;
 import org.chromium.base.SysUtils;
 import org.chromium.brave_wallet.mojom.AccountInfo;
 import org.chromium.brave_wallet.mojom.AllAccountsInfo;
+import org.chromium.brave_wallet.mojom.AssetPriceRequest;
 import org.chromium.brave_wallet.mojom.AssetRatioService;
 import org.chromium.brave_wallet.mojom.BlockchainToken;
 import org.chromium.brave_wallet.mojom.BraveWalletService;
@@ -52,16 +53,17 @@ import org.chromium.chrome.browser.crypto_wallet.activities.AccountSelectorActiv
 import org.chromium.chrome.browser.crypto_wallet.activities.BraveWalletDAppsActivity;
 import org.chromium.chrome.browser.crypto_wallet.activities.NetworkSelectorActivity;
 import org.chromium.chrome.browser.crypto_wallet.util.AccountsPermissionsHelper;
-import org.chromium.chrome.browser.crypto_wallet.util.AssetsPricesHelper;
 import org.chromium.chrome.browser.crypto_wallet.util.BalanceHelper;
 import org.chromium.chrome.browser.crypto_wallet.util.Utils;
 import org.chromium.chrome.browser.crypto_wallet.util.WalletUtils;
+import org.chromium.chrome.browser.custom_layout.popup_window_tooltip.PopupWindowTooltip.OnDismissListener;
+import org.chromium.chrome.browser.toolbar.bottom.BottomToolbarConfiguration;
 import org.chromium.chrome.browser.util.ConfigurationUtils;
-import org.chromium.components.embedder_support.util.BraveUrlConstants;
 import org.chromium.components.embedder_support.util.UrlConstants;
-import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.url.GURL;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Locale;
@@ -134,21 +136,26 @@ public class BraveWalletPanel implements DialogInterface {
                     if (assetRatioService == null || jsonRpcService == null) {
                         return;
                     }
-                    AssetsPricesHelper.fetchPrices(
-                            assetRatioService,
-                            new BlockchainToken[] {asset},
-                            assetPrices ->
+                    AssetPriceRequest request = new AssetPriceRequest();
+                    request.coin = asset.coin;
+                    request.chainId = asset.chainId;
+                    request.address =
+                            asset.contractAddress.isEmpty() ? null : asset.contractAddress;
+                    assetRatioService.getPrice(
+                            new AssetPriceRequest[] {request},
+                            "usd",
+                            (success, assetPrices) ->
                                     BalanceHelper.getNativeAssetsBalances(
                                             jsonRpcService,
                                             mSelectedNetwork,
                                             new AccountInfo[] {mSelectedAccount},
                                             (coinType, nativeAssetsBalances) -> {
                                                 double price =
-                                                        Utils.getOrDefault(
-                                                                assetPrices,
-                                                                asset.symbol.toLowerCase(
-                                                                        Locale.getDefault()),
-                                                                0.0d);
+                                                        Utils.getPriceForAsset(
+                                                                success
+                                                                        ? Arrays.asList(assetPrices)
+                                                                        : new ArrayList<>(),
+                                                                asset);
                                                 double balance =
                                                         Utils.getOrDefault(
                                                                 nativeAssetsBalances,
@@ -259,8 +266,10 @@ public class BraveWalletPanel implements DialogInterface {
             try {
                 BraveActivity activity = BraveActivity.getBraveActivity();
                 // TODO(apaymyshev): address might be null for bitcoin?
-                activity.viewOnBlockExplorer(mSelectedAccount.address,
-                        mSelectedAccount.accountId.coin, mSelectedNetwork);
+                activity.viewOnBlockExplorer(
+                        mSelectedAccount.address,
+                        mSelectedAccount.accountId.coin,
+                        mSelectedNetwork);
                 dismiss();
             } catch (BraveActivity.BraveActivityNotFoundException e) {
                 Log.e(TAG, "handleMenuItemClick action_view_on_block_explorer " + e);
@@ -271,18 +280,28 @@ public class BraveWalletPanel implements DialogInterface {
         return true;
     }
 
-    public void showLikePopDownMenu() {
+    public void showLikeMenu() {
         mPopupWindow.setTouchable(true);
         mPopupWindow.setFocusable(true);
         mPopupWindow.setOutsideTouchable(true);
 
-        mPopupWindow.setAnimationStyle(R.style.EndIconMenuAnim);
+        mPopupWindow.setAnimationStyle(
+                BottomToolbarConfiguration.isToolbarTopAnchored()
+                        ? R.style.EndIconMenuAnim
+                        : R.style.EndIconMenuAnimBottom);
 
         if (SysUtils.isLowEndDevice()) {
             mPopupWindow.setAnimationStyle(0);
         }
 
-        mPopupWindow.showAsDropDown(mAnchorViewHost, 0, 0);
+        int yOffset = 0;
+        if (BottomToolbarConfiguration.isToolbarBottomAnchored()) {
+            mPopupView.measure(
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            yOffset = (mPopupView.getMeasuredHeight() + mAnchorViewHost.getHeight()) * -1;
+        }
+        mPopupWindow.showAsDropDown(mAnchorViewHost, 0, yOffset);
     }
 
     @Override
@@ -350,9 +369,11 @@ public class BraveWalletPanel implements DialogInterface {
                     break;
                 }
             }
-            updateConnectedState(isConnected,
-                    isConnected ? R.string.dapp_wallet_panel_connectivity_status_connected
-                                : R.string.dapp_wallet_panel_connectivity_status,
+            updateConnectedState(
+                    isConnected,
+                    isConnected
+                            ? R.string.dapp_wallet_panel_connectivity_status_connected
+                            : R.string.dapp_wallet_panel_connectivity_status,
                     false);
         }
     }
@@ -361,9 +382,12 @@ public class BraveWalletPanel implements DialogInterface {
         try {
             BraveActivity activity = BraveActivity.getBraveActivity();
             if (activity.getActivityTab() != null) {
-                BraveWalletProviderDelegateImplHelper.IsSolanaConnected(
-                        activity.getActivityTab().getWebContents(), selectedAccount.address,
-                        isConnected -> { onIsSolanaConnected(isConnected); });
+                BraveWalletProviderDelegateImplHelper.isSolanaConnected(
+                        activity.getActivityTab().getWebContents(),
+                        selectedAccount.address,
+                        isConnected -> {
+                            onIsSolanaConnected(isConnected);
+                        });
             }
         } catch (BraveActivity.BraveActivityNotFoundException e) {
             Log.e(TAG, "updateSolanaConnected " + e);
@@ -371,10 +395,8 @@ public class BraveWalletPanel implements DialogInterface {
     }
 
     private void onIsSolanaConnected(Boolean isConnected) {
-        @StringRes
-        int connected = R.string.dapp_wallet_panel_connectivity_status_connected;
-        @StringRes
-        int disconnected = R.string.dapp_wallet_panel_disconnect_status;
+        @StringRes int connected = R.string.dapp_wallet_panel_connectivity_status_connected;
+        @StringRes int disconnected = R.string.dapp_wallet_panel_disconnect_status;
         updateConnectedState(isConnected, isConnected ? connected : disconnected, true);
     }
 
@@ -383,7 +405,8 @@ public class BraveWalletPanel implements DialogInterface {
         mBtnConnectedStatus.setVisibility(View.VISIBLE);
         mBtnConnectedStatus.setText(mPopupView.getResources().getString(connectedText));
         if (showSolStatus) {
-            mCvSolConnectionStatus.setBackgroundResource(isConnected
+            mCvSolConnectionStatus.setBackgroundResource(
+                    isConnected
                             ? R.drawable.rounded_dot_success_status
                             : R.drawable.rounded_dot_error_status);
             mCvSolConnectionStatus.setVisibility(View.VISIBLE);
@@ -396,10 +419,10 @@ public class BraveWalletPanel implements DialogInterface {
                 if (activity.getActivityTab() != null) {
                     GURL lastCommittedUrl =
                             activity.getActivityTab().getWebContents().getLastCommittedUrl();
-                    if (!lastCommittedUrl.getScheme().equals(BraveUrlConstants.BRAVE_SCHEME)
-                            && !lastCommittedUrl.getScheme().equals(UrlConstants.CHROME_SCHEME)
-                            && !lastCommittedUrl.getScheme().equals(
-                                    UrlConstants.CHROME_NATIVE_SCHEME)) {
+                    if (!lastCommittedUrl.getScheme().equals(UrlConstants.CHROME_SCHEME)
+                            && !lastCommittedUrl
+                                    .getScheme()
+                                    .equals(UrlConstants.CHROME_NATIVE_SCHEME)) {
                         mBtnConnectedStatus.setVisibility(View.VISIBLE);
                         mBtnConnectedStatus.setCompoundDrawablesRelativeWithIntrinsicBounds(
                                 isConnected ? R.drawable.ic_check_white : 0, 0, 0, 0);
@@ -414,11 +437,23 @@ public class BraveWalletPanel implements DialogInterface {
     private void setUpViews() {
         LayoutInflater inflater = LayoutInflater.from(mContext);
         mPopupView = (ViewGroup) inflater.inflate(R.layout.brave_wallet_panel_layout, null);
+        if (BottomToolbarConfiguration.isToolbarBottomAnchored()) {
+            // Remove bottom padding if present
+            mPopupView.setPadding(
+                    mPopupView.getPaddingLeft(),
+                    mPopupView.getPaddingTop(),
+                    mPopupView.getPaddingRight(),
+                    0);
+        }
 
-        int deviceWidth = ConfigurationUtils.getDisplayMetrics(mActivity).get("width");
-        boolean isTablet = DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity);
+        final Configuration configuration = mActivity.getResources().getConfiguration();
+        final boolean landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE;
+        final DisplayMetrics displayMetrics = mActivity.getResources().getDisplayMetrics();
+        final int deviceWidth = Math.round(configuration.screenWidthDp * displayMetrics.density);
+        final boolean isTablet = ConfigurationUtils.isTablet(mActivity);
 
-        mPopupWindow.setWidth((int) (isTablet ? (deviceWidth * 0.6) : (deviceWidth * 0.95)));
+        mPopupWindow.setWidth(
+                (int) (isTablet || landscape ? (deviceWidth * 0.6) : (deviceWidth * 0.95)));
 
         mExpandWalletImage = mPopupView.findViewById(R.id.iv_dapp_panel_expand);
         if (mShowExpandButton) {
@@ -438,11 +473,11 @@ public class BraveWalletPanel implements DialogInterface {
         mOptionsImage.setOnClickListener(v -> showPopupMenu());
 
         mBtnSelectedNetwork = mPopupView.findViewById(R.id.btn_dapps_panel_networks);
-        mBtnSelectedNetwork.setOnClickListener(v -> {
-            Intent intent = new Intent(mActivity, NetworkSelectorActivity.class);
-            intent.setAction(Intent.ACTION_VIEW);
-            mActivity.startActivity(intent);
-        });
+        mBtnSelectedNetwork.setOnClickListener(
+                v -> {
+                    final Intent intent = NetworkSelectorActivity.createIntent(mActivity);
+                    mActivity.startActivity(intent);
+                });
         mCvSolConnectionStatus = mPopupView.findViewById(R.id.v_dapps_panel_sol_connection_status);
         mBtnConnectedStatus = mPopupView.findViewById(R.id.sp_dapps_panel_state);
         mBtnConnectedStatus.setOnClickListener(mOnConnectedAccountClick);
@@ -455,35 +490,38 @@ public class BraveWalletPanel implements DialogInterface {
         mAmountAsset = mPopupView.findViewById(R.id.tv_dapps_panel_amount_asset);
         mAmountFiat = mPopupView.findViewById(R.id.tv_dapps_panel_amount_fiat);
         mAccountChangeAnchor = mPopupView.findViewById(R.id.iv_dapps_panel_down_arrow_anchor);
-        mAccountChangeAnchor.setOnClickListener(v -> {
-            try {
-                BraveActivity activity = BraveActivity.getBraveActivity();
-                Intent intent = new Intent(activity, AccountSelectorActivity.class);
-                intent.setAction(Intent.ACTION_VIEW);
-                activity.startActivity(intent);
-            } catch (BraveActivity.BraveActivityNotFoundException e) {
-                Log.e(TAG, "setUpViews AccountChangeAnchor click " + e);
-            }
-        });
-        mBtnSelectedNetwork.setOnLongClickListener(v -> {
-            NetworkInfo networkInfo = getNetworkModel().mDefaultNetwork.getValue();
-            if (networkInfo != null) {
-                Toast.makeText(mActivity, networkInfo.chainName, Toast.LENGTH_SHORT).show();
-            }
-            return true;
-        });
+        mAccountChangeAnchor.setOnClickListener(
+                v -> {
+                    try {
+                        BraveActivity activity = BraveActivity.getBraveActivity();
+                        Intent intent = new Intent(activity, AccountSelectorActivity.class);
+                        intent.setAction(Intent.ACTION_VIEW);
+                        activity.startActivity(intent);
+                    } catch (BraveActivity.BraveActivityNotFoundException e) {
+                        Log.e(TAG, "setUpViews AccountChangeAnchor click " + e);
+                    }
+                });
+        mBtnSelectedNetwork.setOnLongClickListener(
+                v -> {
+                    NetworkInfo networkInfo = getNetworkModel().mDefaultNetwork.getValue();
+                    if (networkInfo != null) {
+                        Toast.makeText(mActivity, networkInfo.chainName, Toast.LENGTH_SHORT).show();
+                    }
+                    return true;
+                });
         setUpObservers();
     }
 
-    private final View.OnClickListener mOnConnectedAccountClick = v -> {
-        try {
-            BraveActivity activity = BraveActivity.getBraveActivity();
-            activity.openBraveWalletDAppsActivity(
-                    BraveWalletDAppsActivity.ActivityType.CONNECT_ACCOUNT);
-        } catch (BraveActivity.BraveActivityNotFoundException e) {
-            Log.e(TAG, "ConnectedAccountClick click " + e);
-        }
-    };
+    private final View.OnClickListener mOnConnectedAccountClick =
+            v -> {
+                try {
+                    BraveActivity activity = BraveActivity.getBraveActivity();
+                    activity.openBraveWalletDAppsActivity(
+                            BraveWalletDAppsActivity.ActivityType.CONNECT_ACCOUNT);
+                } catch (BraveActivity.BraveActivityNotFoundException e) {
+                    Log.e(TAG, "ConnectedAccountClick click " + e);
+                }
+            };
 
     private NetworkModel getNetworkModel() {
         return mWalletModel.getCryptoModel().getNetworkModel();

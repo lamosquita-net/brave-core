@@ -8,6 +8,7 @@
 package org.chromium.chrome.browser.vpn.activities;
 
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.os.Handler;
 import android.util.Pair;
 
@@ -20,14 +21,17 @@ import com.wireguard.android.backend.GoBackend;
 import com.wireguard.crypto.KeyPair;
 
 import org.chromium.base.Log;
+import org.chromium.base.ThreadUtils;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.BraveLandscapeHelper;
 import org.chromium.chrome.browser.billing.InAppPurchaseWrapper;
 import org.chromium.chrome.browser.billing.PurchaseModel;
 import org.chromium.chrome.browser.init.ActivityProfileProvider;
 import org.chromium.chrome.browser.init.AsyncInitializationActivity;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.util.LiveDataUtil;
+import org.chromium.chrome.browser.util.TabUtils;
 import org.chromium.chrome.browser.vpn.BraveVpnNativeWorker;
 import org.chromium.chrome.browser.vpn.BraveVpnObserver;
 import org.chromium.chrome.browser.vpn.models.BraveVpnPrefModel;
@@ -38,8 +42,10 @@ import org.chromium.chrome.browser.vpn.utils.BraveVpnProfileUtils;
 import org.chromium.chrome.browser.vpn.utils.BraveVpnUtils;
 import org.chromium.chrome.browser.vpn.wireguard.WireguardConfigUtils;
 
-public abstract class BraveVpnParentActivity
-        extends AsyncInitializationActivity implements BraveVpnObserver {
+import java.util.concurrent.CompletableFuture;
+
+public abstract class BraveVpnParentActivity extends AsyncInitializationActivity
+        implements BraveVpnObserver {
     private static final String TAG = "BraveVPN";
     public boolean mIsVerification;
     protected BraveVpnPrefModel mBraveVpnPrefModel;
@@ -52,27 +58,65 @@ public abstract class BraveVpnParentActivity
 
     // Pass @{code ActivityResultRegistry} reference explicitly to avoid crash
     // https://github.com/brave/brave-browser/issues/31882
-    ActivityResultLauncher<Intent> mIntentActivityResultLauncher = registerForActivityResult(
-            new ActivityResultContracts.StartActivityForResult(), getActivityResultRegistry(),
-            result -> {
-                BraveVpnUtils.dismissProgressDialog();
-                if (result.getResultCode() == RESULT_OK) {
-                    BraveVpnProfileUtils.getInstance().startVpn(BraveVpnParentActivity.this);
-                    BraveVpnUtils.showVpnConfirmDialog(this);
-                } else if (result.getResultCode() == RESULT_CANCELED) {
-                    if (BraveVpnProfileUtils.getInstance().isVPNRunning(this)) {
-                        BraveVpnUtils.showVpnAlwaysOnErrorDialog(this);
-                    } else {
-                        updateProfileView();
-                    }
-                    BraveVpnUtils.showToast(
-                            getResources().getString(R.string.permission_was_cancelled));
-                }
-            });
+    ActivityResultLauncher<Intent> mIntentActivityResultLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.StartActivityForResult(),
+                    getActivityResultRegistry(),
+                    result -> {
+                        BraveVpnUtils.dismissProgressDialog();
+                        if (result.getResultCode() == RESULT_OK) {
+                            BraveVpnProfileUtils.getInstance()
+                                    .startVpn(BraveVpnParentActivity.this);
+                            BraveVpnUtils.showVpnConfirmDialog(this);
+                        } else if (result.getResultCode() == RESULT_CANCELED) {
+                            if (BraveVpnProfileUtils.getInstance().isVPNRunning(this)) {
+                                BraveVpnUtils.showVpnAlwaysOnErrorDialog(this);
+                            } else {
+                                updateProfileView();
+                            }
+                            BraveVpnUtils.showToast(
+                                    getResources().getString(R.string.permission_was_cancelled));
+                        }
+                    });
 
     @Override
-    public void finishNativeInitialization() {
-        super.finishNativeInitialization();
+    public void onResumeWithNative() {
+        super.onResumeWithNative();
+        BraveVpnNativeWorker.getInstance().addObserver(this);
+    }
+
+    @Override
+    public void onPauseWithNative() {
+        BraveVpnNativeWorker.getInstance().removeObserver(this);
+        super.onPauseWithNative();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && shouldApplyLandscapeWindowSizing()) {
+            BraveLandscapeHelper.applyLandscapeWindowSizing(this);
+        }
+    }
+
+    @Override
+    public void performOnConfigurationChanged(Configuration newConfig) {
+        super.performOnConfigurationChanged(newConfig);
+        // Activities such as VpnServerSelectionActivity and VpnServerActivity declare
+        // configChanges in the manifest, so an orientation change does not recreate them and does
+        // not trigger onWindowFocusChanged. Without this, the landscape side padding applied by
+        // BraveLandscapeHelper persists after rotating landscape->portrait, squeezing the content
+        // into a narrow column. Re-apply the sizing for the new orientation; the display metrics
+        // are already updated for it by the time performOnConfigurationChanged runs.
+        if (shouldApplyLandscapeWindowSizing()) {
+            BraveLandscapeHelper.applyLandscapeWindowSizing(this);
+        }
+    }
+
+    // Subclasses that ship a dedicated `layout-land` resource should return
+    // false so the landscape layout can use the full window width.
+    protected boolean shouldApplyLandscapeWindowSizing() {
+        return true;
     }
 
     @Override
@@ -83,7 +127,7 @@ public abstract class BraveVpnParentActivity
 
     protected void verifySubscription() {
         mBraveVpnPrefModel = new BraveVpnPrefModel();
-        MutableLiveData<PurchaseModel> _activePurchases = new MutableLiveData();
+        MutableLiveData<PurchaseModel> _activePurchases = new MutableLiveData<>();
         LiveData<PurchaseModel> activePurchases = _activePurchases;
         InAppPurchaseWrapper.getInstance()
                 .queryPurchases(_activePurchases, InAppPurchaseWrapper.SubscriptionProduct.VPN);
@@ -125,10 +169,13 @@ public abstract class BraveVpnParentActivity
                 BraveVpnPrefUtils.setSubscriptionPurchase(true);
                 BraveVpnPrefUtils.setPaymentState(paymentState);
                 if (!mIsVerification || BraveVpnPrefUtils.isResetConfiguration()) {
-                    BraveVpnNativeWorker.getInstance().getSubscriberCredential(
-                            BraveVpnUtils.SUBSCRIPTION_PARAM_TEXT,
-                            mBraveVpnPrefModel.getProductId(), BraveVpnUtils.IAP_ANDROID_PARAM_TEXT,
-                            mBraveVpnPrefModel.getPurchaseToken(), getPackageName());
+                    BraveVpnNativeWorker.getInstance()
+                            .getSubscriberCredential(
+                                    BraveVpnUtils.SUBSCRIPTION_PARAM_TEXT,
+                                    mBraveVpnPrefModel.getProductId(),
+                                    BraveVpnUtils.IAP_ANDROID_PARAM_TEXT,
+                                    mBraveVpnPrefModel.getPurchaseToken(),
+                                    getPackageName());
                 } else {
                     mIsVerification = false;
                     showRestoreMenu(true);
@@ -210,6 +257,23 @@ public abstract class BraveVpnParentActivity
         }
     }
 
+    public void changeServerRegion() {
+        mIsServerLocationChanged = true;
+        BraveVpnUtils.showProgressDialog(
+                BraveVpnParentActivity.this, getResources().getString(R.string.vpn_connect_text));
+        if (BraveVpnNativeWorker.getInstance().isPurchasedUser()) {
+            mBraveVpnPrefModel = new BraveVpnPrefModel();
+            BraveVpnNativeWorker.getInstance().getSubscriberCredentialV12();
+        } else {
+            verifySubscription();
+        }
+    }
+
+    boolean shouldBringChromeToTop() {
+        return !(this instanceof VpnServerSelectionActivity)
+                && !(this instanceof VpnServerActivity);
+    }
+
     private void checkForVpn(
             BraveVpnWireguardProfileCredentials braveVpnWireguardProfileCredentials) {
         new Thread() {
@@ -234,8 +298,16 @@ public abstract class BraveVpnParentActivity
                             braveVpnWireguardProfileCredentials.getClientId());
                     mBraveVpnPrefModel.setApiAuthToken(
                             braveVpnWireguardProfileCredentials.getApiAuthToken());
-                    BraveVpnPrefUtils.setPrefModel(mBraveVpnPrefModel);
-
+                    CompletableFuture<Void> awaitPrefDone = new CompletableFuture<Void>();
+                    ThreadUtils.postOnUiThread(
+                            () -> {
+                                try {
+                                    BraveVpnPrefUtils.setPrefModel(mBraveVpnPrefModel);
+                                } finally {
+                                    awaitPrefDone.complete(null);
+                                }
+                            });
+                    awaitPrefDone.get();
                     BraveVpnUtils.dismissProgressDialog();
                     Intent intent = GoBackend.VpnService.prepare(BraveVpnParentActivity.this);
                     if (intent != null) {
@@ -243,7 +315,11 @@ public abstract class BraveVpnParentActivity
                         return;
                     }
                     BraveVpnProfileUtils.getInstance().startVpn(BraveVpnParentActivity.this);
-                    finish();
+                    // Only bring Chrome to the top when not in the server selection dialogs
+                    // This is needed when user is registering/reactivating their account
+                    if (shouldBringChromeToTop()) {
+                        TabUtils.bringChromeTabbedActivityToTheTop(BraveVpnParentActivity.this);
+                    }
                 } catch (Exception e) {
                     BraveVpnUtils.dismissProgressDialog();
                     Log.e(TAG, e.getMessage());

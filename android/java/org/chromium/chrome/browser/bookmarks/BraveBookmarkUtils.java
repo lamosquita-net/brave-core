@@ -6,46 +6,48 @@
 package org.chromium.chrome.browser.bookmarks;
 
 import android.app.Activity;
-import android.content.Intent;
-import android.net.Uri;
 
-import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
 import org.chromium.base.Callback;
-import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
-import org.chromium.chrome.browser.IntentHandler;
-import org.chromium.chrome.browser.app.bookmarks.BraveBookmarkActivity;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkItem;
 import org.chromium.components.bookmarks.BookmarkType;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 
-/**
- * A class holding static util functions for bookmark.
- */
+import java.util.Collections;
+import java.util.List;
+
+/** A class holding static util functions for bookmark. */
+@NullMarked
 public class BraveBookmarkUtils extends BookmarkUtils {
     private static final String TAG = "BraveBookmarkUtils";
 
-    public static void addOrEditBookmark(
+    public static void addOrEditSingleBookmark(
             @Nullable BookmarkItem existingBookmarkItem,
             BookmarkModel bookmarkModel,
             Tab tab,
             BottomSheetController bottomSheetController,
             Activity activity,
             @BookmarkType int bookmarkType,
-            Callback<BookmarkId> callback,
-            boolean fromExplicitTrackUi) {
+            Callback<List<@Nullable BookmarkId>> callback,
+            boolean fromExplicitTrackUi,
+            BookmarkManagerOpener bookmarkManagerOpener,
+            PriceDropNotificationManager priceDropNotificationManager,
+            boolean isBookmarkBarVisible) {
         assert bookmarkModel.isBookmarkModelLoaded();
         if (existingBookmarkItem != null) {
             bookmarkModel.deleteBookmark(existingBookmarkItem.getId());
-            callback.onResult(existingBookmarkItem.getId());
+            callback.onResult(Collections.singletonList(existingBookmarkItem.getId()));
             return;
         }
 
-        BookmarkUtils.addOrEditBookmark(
+        BraveBookmarkUtilsDummySuper.addOrEditSingleBookmark(
                 existingBookmarkItem,
                 bookmarkModel,
                 tab,
@@ -53,29 +55,17 @@ public class BraveBookmarkUtils extends BookmarkUtils {
                 activity,
                 bookmarkType,
                 callback,
-                fromExplicitTrackUi);
+                fromExplicitTrackUi,
+                bookmarkManagerOpener,
+                priceDropNotificationManager,
+                isBookmarkBarVisible);
     }
 
-    public static void showBookmarkManagerOnPhone(
-            Activity activity, String url, boolean isIncognito) {
-        Intent intent =
-                new Intent(activity == null ? ContextUtils.getApplicationContext() : activity,
-                        BraveBookmarkActivity.class);
-        intent.putExtra(IntentHandler.EXTRA_INCOGNITO_MODE, isIncognito);
-        intent.setData(Uri.parse(url));
-        if (activity != null) {
-            // Start from an existing activity.
-            intent.putExtra(IntentHandler.EXTRA_PARENT_COMPONENT, activity.getComponentName());
-            activity.startActivity(intent);
-        } else {
-            // Start a new task.
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            IntentHandler.startActivityForTrustedIntent(intent);
-        }
-    }
-
-    public static void showBookmarkImportExportDialog(AppCompatActivity appCompatActivity,
-            boolean isImport, boolean isSuccess, String exportFilePath) {
+    public static void showBookmarkImportExportDialog(
+            AppCompatActivity appCompatActivity,
+            boolean isImport,
+            boolean isSuccess,
+            String exportFilePath) {
         try {
             BraveBookmarkImportExportDialogFragment dialogFragment =
                     BraveBookmarkImportExportDialogFragment.newInstance(

@@ -1,112 +1,118 @@
-/**
- * Copyright (c) 2022 The Brave Authors. All rights reserved.
+/* Copyright (c) 2022 The Brave Authors. All rights reserved.
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
- * You can obtain one at https://mozilla.org/MPL/2.0/.
- */
-
+ * You can obtain one at https://mozilla.org/MPL/2.0/. */
 package org.chromium.chrome.browser.firstrun;
 
-import static org.chromium.ui.base.ViewUtils.dpToPx;
+import static org.chromium.build.NullUtil.assumeNonNull;
+import static org.chromium.chrome.browser.set_default_browser.BraveSetDefaultBrowserUtils.isBraveSetAsDefaultBrowser;
+import static org.chromium.chrome.browser.set_default_browser.BraveSetDefaultBrowserUtils.setDefaultBrowser;
 
-import android.Manifest;
-import android.animation.LayoutTransition;
-import android.content.Intent;
-import android.os.Build;
+import android.animation.Animator;
+import android.animation.AnimatorInflater;
+import android.app.Activity;
+import android.graphics.drawable.Animatable2;
+import android.graphics.drawable.AnimatedVectorDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.RemoteException;
+import android.text.SpannableString;
 import android.view.View;
-import android.view.ViewGroup;
-import android.view.animation.Animation;
-import android.view.animation.Transformation;
-import android.widget.Button;
-import android.widget.CheckBox;
-import android.widget.CompoundButton;
+import android.view.ViewTreeObserver;
+import android.view.animation.OvershootInterpolator;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.constraintlayout.widget.ConstraintLayout;
+import androidx.constraintlayout.widget.Guideline;
+import androidx.viewpager2.widget.ViewPager2;
 
 import com.android.installreferrer.api.InstallReferrerClient;
 import com.android.installreferrer.api.InstallReferrerClient.InstallReferrerResponse;
 import com.android.installreferrer.api.InstallReferrerStateListener;
 import com.android.installreferrer.api.ReferrerDetails;
 
+import org.chromium.base.ActivityState;
+import org.chromium.base.ApplicationStatus;
+import org.chromium.base.ApplicationStatus.ActivityStateListener;
 import org.chromium.base.BravePreferenceKeys;
 import org.chromium.base.Log;
-import org.chromium.base.ThreadUtils;
+import org.chromium.brave.browser.customize_menu.CustomizeBraveMenu;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.BraveConfig;
+import org.chromium.chrome.browser.BraveConstants;
 import org.chromium.chrome.browser.BraveLocalState;
-import org.chromium.chrome.browser.back_press.SecondaryActivityBackPressUma.SecondaryActivity;
+import org.chromium.chrome.browser.brave_origin.BraveOriginDeepLinkHandler;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.metrics.ChangeMetricsReportingStateCalledFrom;
 import org.chromium.chrome.browser.metrics.UmaSessionStats;
 import org.chromium.chrome.browser.onboarding.OnboardingPrefManager;
 import org.chromium.chrome.browser.preferences.BravePref;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
-import org.chromium.chrome.browser.set_default_browser.BraveSetDefaultBrowserUtils;
-import org.chromium.chrome.browser.util.BraveConstants;
-import org.chromium.chrome.browser.util.BraveTouchUtils;
 import org.chromium.chrome.browser.util.PackageUtils;
-import org.chromium.ui.base.DeviceFormFactor;
-
-import java.util.Locale;
+import org.chromium.components.user_prefs.UserPrefs;
+import org.chromium.components.web_discovery.WebDiscoveryPrefs;
+import org.chromium.ui.text.ChromeClickableSpan;
+import org.chromium.ui.text.SpanApplier;
+import org.chromium.ui.text.SpanApplier.SpanInfo;
 
 /**
- * This is on boarding activity
- * */
-public class WelcomeOnboardingActivity extends FirstRunActivityBase {
-    // mInitializeViewsDone and mInvokePostWorkAtInitializeViews are accessed
-    // from the same thread, so no need to use extra locks
-    private static final String P3A_URL =
-            "https://support.brave.com/hc/en-us/articles/9140465918093-What-is-P3A-in-Brave";
+ * Activity responsible for handling the first-run onboarding experience for new Brave browser
+ * installations.
+ *
+ * <p>This activity extends {@link FirstRunActivityBase} and guides users through a series of
+ * onboarding steps:
+ *
+ * <ul>
+ *   <li>Setting Brave as the default browser
+ *   <li>Configuring privacy and analytics preferences (P3A and crash reporting)
+ *   <li>Accepting the Terms of Service
+ * </ul>
+ *
+ * <p>The onboarding flow uses animations and clear UI elements to introduce Brave’s key features
+ * and privacy-focused approach.
+ */
+@NullMarked
+public class WelcomeOnboardingActivity extends FirstRunActivityBase
+        implements OnboardingStepAdapter.OnboardingNavigationListener {
+    private static final String WDP_LINK =
+            "https://www.brave.com/browser/privacy/#web-discovery-project";
 
     private static final String TAG = "WelcomeOnboarding";
 
-    private boolean mInitializeViewsDone;
-    private boolean mInvokePostWorkAtInitializeViews;
-    private boolean mIsP3aEnabled;
-    private boolean mIsTablet;
-    private BraveFirstRunFlowSequencer mFirstRunFlowSequencer;
-    private int mCurrentStep = -1;
+    private static final String KEY_SPLASH_ANIMATION_FINISHED =
+            "WelcomeOnboardingActivity.SplashAnimationFinished";
+    private static final String KEY_PAGE_INDEX = "WelcomeOnboardingActivity.PageIndex";
+    private static final String KEY_CRASH_REPORTING_CHECKED =
+            "WelcomeOnboardingActivity.CrashReportingChecked";
+    private static final String KEY_P3A_CHECKED = "WelcomeOnboardingActivity.P3aChecked";
 
-    private View mVLeafAlignTop;
-    private View mVLeafAlignBottom;
-    private ImageView mIvBackground;
-    private ImageView mIvLeafTop;
-    private ImageView mIvLeafBottom;
-    private ImageView mIvBrave;
-    private ImageView mIvArrowDown;
-    private LinearLayout mLayoutCard;
-    private TextView mTvWelcome;
-    private TextView mTvCard;
-    private TextView mTvDefault;
-    private Button mBtnPositive;
-    private Button mBtnNegative;
-    private CheckBox mCheckboxCrash;
-    private CheckBox mCheckboxP3a;
+    private static final float REDUCED_TENSION_OVERSHOOT_INTERPOLATOR = 1f;
+    private static final float BRAVE_SPLASH_SCALE_ANIMATION = 0.4f;
+    // Bottom 16.8% of the drawable is transparent.
+    private static final float BRAVE_SPLASH_BOTTOM_TRANSPARENT_RATIO = 0.168f;
+    private static final int BRAVE_SPLASH_ANIMATION_DURATION_MS = 600;
 
-    private void initializeViews() {
-        assert !mInitializeViewsDone;
-        setContentView(R.layout.activity_welcome_onboarding);
+    private boolean mSplashAnimationFinished;
+    private int mRestoredPageIndex;
 
-        mIsTablet = DeviceFormFactor.isNonMultiDisplayContextOnTablet(this);
+    private ImageView mBraveSplash;
+    @Nullable private FrameLayout mBraveSplashContainer;
 
-        initViews();
-        onClickViews();
+    private Guideline mSplashGuideline;
+    private ViewPager2 mOnboardingPager;
 
-        mInitializeViewsDone = true;
-        if (mInvokePostWorkAtInitializeViews) {
-            finishNativeInitializationPostWork();
-        }
+    private OnboardingStepAdapter mStepAdapter;
+    private PageBounceAnimator mPageBounceAnimator;
 
-        checkReferral();
-    }
+    private boolean mIsP3aManaged;
+    private boolean mIsCrashReportingManaged;
+    private boolean mHasRestoredState;
+    private boolean mCrashReportingChecked;
+    private boolean mP3aChecked;
 
     private void checkReferral() {
         InstallReferrerClient referrerClient = InstallReferrerClient.newBuilder(this).build();
@@ -135,9 +141,18 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase {
                                                         BravePreferenceKeys
                                                                 .BRAVE_DEFERRED_DEEPLINK_VPN,
                                                         true);
+                                    } else if (referrerUrl.equals(
+                                            BraveOriginDeepLinkHandler.PATH_TOKEN)) {
+                                        ChromeSharedPreferences.getInstance()
+                                                .writeBoolean(
+                                                        BravePreferenceKeys
+                                                                .BRAVE_DEFERRED_DEEPLINK_ORIGIN_PROMO, // presubmit: ignore-long-line
+                                                        true);
                                     }
-                                } catch (RemoteException e) {
-                                    Log.e(TAG, "Could not get referral: " + e.getMessage());
+                                } catch (Exception e) {
+                                    // Play Store may return a null bundle alongside an OK
+                                    // response code, which makes ReferrerDetails throw.
+                                    Log.e(TAG, "Could not get referral", e);
                                 }
                                 // Connection established.
                                 break;
@@ -157,328 +172,390 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase {
                 });
     }
 
-    private void initViews() {
-        mIvBackground = findViewById(R.id.iv_background);
-        mIvLeafTop = findViewById(R.id.iv_leaf_top);
-        mIvLeafBottom = findViewById(R.id.iv_leaf_bottom);
-        mVLeafAlignTop = findViewById(R.id.view_leaf_top_align);
-        mVLeafAlignBottom = findViewById(R.id.view_leaf_bottom_align);
-        mIvBrave = findViewById(R.id.iv_brave);
-        mIvArrowDown = findViewById(R.id.iv_arrow_down);
-        mLayoutCard = findViewById(R.id.layout_card);
-        mTvWelcome = findViewById(R.id.tv_welcome);
-        mTvCard = findViewById(R.id.tv_card);
-        mTvDefault = findViewById(R.id.tv_default);
-        mCheckboxCrash = findViewById(R.id.checkbox_crash);
-        mCheckboxP3a = findViewById(R.id.checkbox_p3a);
-        mBtnPositive = findViewById(R.id.btn_positive);
-        mBtnNegative = findViewById(R.id.btn_negative);
-        LinearLayout layoutData = findViewById(R.id.layout_data);
-        LayoutTransition layoutTransition = new LayoutTransition();
-        layoutTransition.setDuration(1000);
-        if (layoutData != null) {
-            layoutData.setLayoutTransition(layoutTransition);
-        }
-
-        int margin = mIsTablet ? 200 : 50;
-
-        if (mVLeafAlignTop != null) {
-            ViewGroup.MarginLayoutParams topLeafParams =
-                    (ViewGroup.MarginLayoutParams) mVLeafAlignTop.getLayoutParams();
-            topLeafParams.bottomMargin = margin;
-            mVLeafAlignTop.setLayoutParams(topLeafParams);
-        }
-
-        if (mVLeafAlignBottom != null) {
-            ViewGroup.MarginLayoutParams bottomLeafParams =
-                    (ViewGroup.MarginLayoutParams) mVLeafAlignBottom.getLayoutParams();
-            bottomLeafParams.topMargin = margin;
-            mVLeafAlignBottom.setLayoutParams(bottomLeafParams);
-        }
-
-        if (mBtnPositive != null) {
-            BraveTouchUtils.ensureMinTouchTarget(mBtnPositive);
-        }
-        if (mCheckboxCrash != null) {
-            BraveTouchUtils.ensureMinTouchTarget(mCheckboxCrash);
-        }
-        if (mCheckboxP3a != null) {
-            BraveTouchUtils.ensureMinTouchTarget(mCheckboxP3a);
-        }
+    private void enableWebDiscoverPreference() {
+        UserPrefs.get(assumeNonNull(getProfileProviderSupplier().get()).getOriginalProfile())
+                .setBoolean(BravePref.WEB_DISCOVERY_ENABLED, true);
     }
 
-    private void onClickViews() {
-        if (mBtnPositive != null) {
-            mBtnPositive.setOnClickListener(view -> {
-                if (mCurrentStep == 1
-                        && !BraveSetDefaultBrowserUtils.isBraveSetAsDefaultBrowser(this)) {
-                    BraveSetDefaultBrowserUtils.setDefaultBrowser(this);
-                    if (!BraveSetDefaultBrowserUtils.supportsDefaultRoleManager()) {
-                        nextOnboardingStep();
-                    }
-                } else {
-                    nextOnboardingStep();
-                }
-            });
-        }
+    private void finalStep() {
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(OnboardingPrefManager.SHOULD_SHOW_SEARCH_WIDGET_PROMO, true);
+        CustomizeBraveMenu.initDefaultInvisibleItems(getResources());
+        OnboardingPrefManager.getInstance().setP3aOnboardingShown(true);
 
-        if (mBtnNegative != null) {
-            mBtnNegative.setOnClickListener(view -> {
-                if (mCurrentStep == 2) {
-                    CustomTabActivity.showInfoPage(this, P3A_URL);
-                } else {
-                    nextOnboardingStep();
-                }
-            });
-        }
+        FirstRunStatus.setFirstRunFlowComplete(true);
+
+        FirstRunUtils.setEulaAccepted();
+
+        launchPendingIntentAndFinish();
     }
 
-    private void startTimer(int delayMillis) {
-        new Handler().postDelayed(this::nextOnboardingStep, delayMillis);
-    }
-
-    ActivityResultLauncher<String> mRequestPermissionLauncher = registerForActivityResult(
-            new ActivityResultContracts.RequestPermission(), isGranted -> { startTimer(3000); });
-
-    private void nextOnboardingStep() {
-        if (isActivityFinishingOrDestroyed()) return;
-
-        mCurrentStep++;
-        if (mCurrentStep == 0) {
-            int margin = mIsTablet ? 100 : 0;
-            setLeafAnimation(mVLeafAlignTop, mIvLeafTop, 1f, margin, true);
-            setLeafAnimation(mVLeafAlignBottom, mIvLeafBottom, 1f, margin, false);
-            if (mTvWelcome != null) {
-                mTvWelcome.animate().alpha(1f).setDuration(200).withEndAction(
-                        () -> mTvWelcome.setVisibility(View.VISIBLE));
-            }
-            if (mIvBrave != null) {
-                mIvBrave.animate().scaleX(0.8f).scaleY(0.8f).setDuration(1000);
-            }
-            new Handler().postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    if (mTvWelcome != null) {
-                        mTvWelcome.animate()
-                                .translationYBy(-dpToPx(WelcomeOnboardingActivity.this, 20))
-                                .setDuration(3000)
-                                .start();
-                    }
-                }
-            }, 200);
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                mRequestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
-            } else {
-                startTimer(3000);
-            }
-        } else if (mCurrentStep == 1) {
-            int margin = mIsTablet ? 200 : 30;
-            setLeafAnimation(mVLeafAlignTop, mIvLeafTop, 1.3f, margin, true);
-            setLeafAnimation(mVLeafAlignBottom, mIvLeafBottom, 1.3f, margin, false);
-
-            if (BraveSetDefaultBrowserUtils.isBraveSetAsDefaultBrowser(this)) {
-                if (mBtnPositive != null) {
-                    mBtnPositive.setText(getResources().getString(R.string.continue_text));
-                }
-                if (mBtnNegative != null) {
-                    mBtnNegative.setVisibility(View.GONE);
-                }
-            }
-            if (mTvWelcome != null) {
-                mTvWelcome.setVisibility(View.GONE);
-            }
-            if (mLayoutCard != null) {
-                mLayoutCard.setVisibility(View.VISIBLE);
-            }
-            if (mIvArrowDown != null) {
-                mIvArrowDown.setVisibility(View.VISIBLE);
-            }
-            String countryCode = Locale.getDefault().getCountry();
-            if (countryCode.equals(BraveConstants.INDIA_COUNTRY_CODE)) {
-                if (mTvCard != null) {
-                    mTvCard.setText(getResources().getString(R.string.privacy_onboarding_india));
-                }
-                if (mTvDefault != null) {
-                    mTvDefault.setText(
-                            getResources().getString(R.string.onboarding_set_default_india));
-                }
-            }
-
-        } else if (mCurrentStep == 2) {
-            int margin = mIsTablet ? 250 : 60;
-            setLeafAnimation(mVLeafAlignTop, mIvLeafTop, 1.5f, margin, true);
-            setLeafAnimation(mVLeafAlignBottom, mIvLeafBottom, 1.5f, margin, false);
-
-            if (mLayoutCard != null) {
-                mLayoutCard.setVisibility(View.GONE);
-            }
-            if (mTvDefault != null) {
-                mTvDefault.setVisibility(View.GONE);
-            }
-            if (mIvArrowDown != null) {
-                mIvArrowDown.setVisibility(View.GONE);
-            }
-
-            if (mTvCard != null) {
-                mTvCard.setText(getResources().getString(R.string.p3a_title));
-            }
-            if (mBtnPositive != null) {
-                mBtnPositive.setText(getResources().getString(R.string.continue_text));
-            }
-            if (mBtnNegative != null) {
-                mBtnNegative.setText(getResources().getString(R.string.learn_more_onboarding));
-                mBtnNegative.setVisibility(View.VISIBLE);
-            }
-
-            if (PackageUtils.isFirstInstall(this)
-                    && !OnboardingPrefManager.getInstance().isP3aCrashReportingMessageShown()) {
-                if (mCheckboxCrash != null) {
-                    mCheckboxCrash.setChecked(true);
-                }
-                UmaSessionStats.changeMetricsReportingConsent(
-                        true, ChangeMetricsReportingStateCalledFrom.UI_FIRST_RUN);
-                OnboardingPrefManager.getInstance().setP3aCrashReportingMessageShown(true);
-            } else {
-                boolean isCrashReporting = false;
-                try {
-                    isCrashReporting = PrivacyPreferencesManagerImpl.getInstance()
-                                               .isUsageAndCrashReportingPermittedByUser();
-
-                } catch (Exception e) {
-                    Log.e(TAG, "isCrashReportingOnboarding: " + e.getMessage());
-                }
-                if (mCheckboxCrash != null) {
-                    mCheckboxCrash.setChecked(isCrashReporting);
-                }
-            }
-
-            if (mCheckboxCrash != null) {
-                mCheckboxCrash.setOnCheckedChangeListener(
-                        new CompoundButton.OnCheckedChangeListener() {
-                            @Override
-                            public void onCheckedChanged(
-                                    CompoundButton buttonView, boolean isChecked) {
-                                try {
-                                    UmaSessionStats.changeMetricsReportingConsent(isChecked,
-                                            ChangeMetricsReportingStateCalledFrom.UI_FIRST_RUN);
-                                } catch (Exception e) {
-                                    Log.e(TAG, "CrashReportingOnboarding: " + e.getMessage());
-                                }
-                            }
-                        });
-            }
-
-            boolean isP3aEnabled = true;
-
-            try {
-                isP3aEnabled = BraveLocalState.get().getBoolean(BravePref.P3A_ENABLED);
-            } catch (Exception e) {
-                Log.e(TAG, "P3aOnboarding: " + e.getMessage());
-            }
-
-            if (mCheckboxP3a != null) {
-                mCheckboxP3a.setChecked(isP3aEnabled);
-                mCheckboxP3a.setOnCheckedChangeListener(
-                        new CompoundButton.OnCheckedChangeListener() {
-                            @Override
-                            public void onCheckedChanged(
-                                    CompoundButton buttonView, boolean isChecked) {
-                                try {
-                                    BraveLocalState.get().setBoolean(
-                                            BravePref.P3A_ENABLED, isChecked);
-                                    BraveLocalState.get().setBoolean(
-                                            BravePref.P3A_NOTICE_ACKNOWLEDGED, true);
-                                    BraveLocalState.commitPendingWrite();
-                                } catch (Exception e) {
-                                    Log.e(TAG, "P3aOnboarding: " + e.getMessage());
-                                }
-                            }
-                        });
-            }
-
-            if (mTvCard != null) {
-                mTvCard.setVisibility(View.VISIBLE);
-            }
-            if (mCheckboxCrash != null) {
-                mCheckboxCrash.setVisibility(View.VISIBLE);
-            }
-            if (mCheckboxP3a != null) {
-                mCheckboxP3a.setVisibility(View.VISIBLE);
-            }
-            if (mLayoutCard != null) {
-                mLayoutCard.setVisibility(View.VISIBLE);
-            }
-            if (mIvArrowDown != null) {
-                mIvArrowDown.setVisibility(View.VISIBLE);
-            }
-        } else {
-            OnboardingPrefManager.getInstance().setP3aOnboardingShown(true);
-            OnboardingPrefManager.getInstance().setOnboardingSearchBoxTooltip(true);
-            FirstRunStatus.setFirstRunFlowComplete(true);
-            ChromeSharedPreferences.getInstance()
-                    .writeBoolean(ChromePreferenceKeys.FIRST_RUN_CACHED_TOS_ACCEPTED, true);
-            FirstRunUtils.setEulaAccepted();
+    /**
+     * Sends the post-FRE intent first and delays finishing this activity until either another
+     * activity is resumed or this activity is already stopped/destroyed.
+     *
+     * <p>This avoids handoff races where finishing too early can cause a brief re-show/flash of the
+     * onboarding activity during task/window transitions (for example around fold/unfold state
+     * changes).
+     *
+     * <p>This mirrors the upstream robust pattern used in FirstRunActivity and is specifically
+     * meant to avoid transition glitches (for example on foldable state changes).
+     */
+    private void launchPendingIntentAndFinish() {
+        if (!sendFirstRunCompleteIntent()) {
             finish();
-            sendFirstRunCompletePendingIntent();
+        } else {
+            ApplicationStatus.registerStateListenerForAllActivities(
+                    new ActivityStateListener() {
+                        @Override
+                        public void onActivityStateChange(Activity activity, int newState) {
+                            boolean shouldFinish;
+                            if (activity == WelcomeOnboardingActivity.this) {
+                                shouldFinish =
+                                        (newState == ActivityState.STOPPED
+                                                || newState == ActivityState.DESTROYED);
+                            } else {
+                                shouldFinish = newState == ActivityState.RESUMED;
+                            }
+                            if (shouldFinish) {
+                                finish();
+                                ApplicationStatus.unregisterActivityStateListener(this);
+                            }
+                        }
+                    });
         }
     }
 
-    private void setLeafAnimation(View leafAlignView, ImageView leafView, float scale,
-            float leafMargin, boolean isTopLeaf) {
-        if (leafMargin > 0 && leafAlignView != null) {
-            int margin = (int) dpToPx(this, leafMargin);
-            Animation animation = new Animation() {
-                @Override
-                protected void applyTransformation(float interpolatedTime, Transformation t) {
-                    if (leafAlignView != null) {
-                        ViewGroup.MarginLayoutParams layoutParams =
-                                (ViewGroup.MarginLayoutParams) leafAlignView.getLayoutParams();
-                        if (isTopLeaf) {
-                            layoutParams.bottomMargin = margin
-                                    - (int) ((margin - layoutParams.bottomMargin)
-                                            * interpolatedTime);
-                        } else {
-                            layoutParams.topMargin = margin
-                                    - (int) ((margin - layoutParams.topMargin) * interpolatedTime);
-                        }
-                        leafAlignView.setLayoutParams(layoutParams);
-                    }
-                }
-            };
-            animation.setDuration(800);
-            leafAlignView.startAnimation(animation);
+    private boolean isWDPSettingAvailable() {
+        if (!BraveConfig.WEB_DISCOVERY_ENABLED) {
+            return false;
         }
-        if (leafView != null) {
-            leafView.animate().scaleX(scale).scaleY(scale).setDuration(800);
+        return !UserPrefs.get(
+                        assumeNonNull(getProfileProviderSupplier().get()).getOriginalProfile())
+                .isManagedPreference(WebDiscoveryPrefs.WEB_DISCOVERY_ENABLED);
+    }
+
+    private void setMetricsReportingConsent(final boolean enabled, final boolean markAsShown) {
+        try {
+            // Updates reporting consent for first run.
+            UmaSessionStats.changeMetricsReportingState(
+                    enabled, ChangeMetricsReportingStateCalledFrom.UI_FIRST_RUN);
+        } catch (Exception e) {
+            Log.e(TAG, "CrashReportingOnboarding", e);
+        }
+        if (markAsShown) {
+            // Marks crash reporting message as shown.
+            OnboardingPrefManager.getInstance().setP3aCrashReportingMessageShown(true);
+        }
+    }
+
+    private void setP3aConsent(final boolean consent) {
+        try {
+            BraveLocalState.get().setBoolean(BravePref.P3A_ENABLED, consent);
+            BraveLocalState.get().setBoolean(BravePref.P3A_NOTICE_ACKNOWLEDGED, true);
+            BraveLocalState.commitPendingWrite();
+        } catch (Exception e) {
+            Log.e(TAG, "P3aOnboarding", e);
         }
     }
 
     @Override
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode == RESULT_OK
-                && requestCode == BraveConstants.DEFAULT_BROWSER_ROLE_REQUEST_CODE) {
-            BraveSetDefaultBrowserUtils.setBraveDefaultSuccess();
-        }
-        if (isActivityFinishingOrDestroyed()) return;
-        nextOnboardingStep();
-    }
+    public void triggerLayoutInflation() {
+        super.triggerLayoutInflation();
+        setContentView(R.layout.activity_welcome_onboarding);
 
-    private void finishNativeInitializationPostWork() {
-        assert mInitializeViewsDone;
-        startTimer(1000);
+        mSplashGuideline = findViewById(R.id.splash_anchor);
+        mOnboardingPager = findViewById(R.id.onboarding_steps_pager);
+
+        final ChromeClickableSpan wdpLearnMoreClickableSpan =
+                new ChromeClickableSpan(
+                        getColor(R.color.brave_blue_tint_color),
+                        (textView) -> CustomTabActivity.showInfoPage(this, WDP_LINK));
+        final String wdpText = getResources().getString(R.string.wdp_text);
+
+        final SpannableString wdpLearnMore =
+                SpanApplier.applySpans(
+                        wdpText,
+                        new SpanInfo("<learn_more>", "</learn_more>", wdpLearnMoreClickableSpan));
+
+        mOnboardingPager.setUserInputEnabled(false);
+        mPageBounceAnimator = new PageBounceAnimator(mOnboardingPager);
+        mStepAdapter = new OnboardingStepAdapter(wdpLearnMore, this);
+        mOnboardingPager.setAdapter(mStepAdapter);
+
+        mBraveSplash = findViewById(R.id.brave_splash);
+        // Only the wide layout (tablets in any orientation and phones in landscape) declares the
+        // splash container, and it is what tells the two splash treatments apart.
+        mBraveSplashContainer = findViewById(R.id.brave_splash_container);
+
+        checkReferral();
+        if (PackageUtils.isFirstInstall(this)) {
+            ChromeSharedPreferences.getInstance()
+                    .writeBoolean(
+                            BravePreferenceKeys.BRAVE_TAB_GROUPS_ENABLED_DEFAULT_VALUE, false);
+        }
+        onInitialLayoutInflationComplete();
     }
 
     @Override
     public void finishNativeInitialization() {
-        ThreadUtils.assertOnUiThread();
         super.finishNativeInitialization();
 
-        if (mInitializeViewsDone) {
-            finishNativeInitializationPostWork();
+        mIsP3aManaged = BraveLocalState.get().isManagedPreference(BravePref.P3A_ENABLED);
+        mIsCrashReportingManaged =
+                !PrivacyPreferencesManagerImpl.getInstance()
+                        .isUsageAndCrashReportingPermittedByPolicy();
+
+        if (!mIsCrashReportingManaged) {
+            if (!mHasRestoredState) {
+                mCrashReportingChecked = getCrashReportingPreference();
+            }
+            mStepAdapter.setCrashReportingChecked(mCrashReportingChecked);
         } else {
-            mInvokePostWorkAtInitializeViews = true;
+            mStepAdapter.setCrashReportingManaged(true);
+        }
+
+        if (!mIsP3aManaged) {
+            if (!mHasRestoredState) {
+                mP3aChecked = getP3aPreference();
+            }
+            mStepAdapter.setP3aChecked(mP3aChecked);
+        } else {
+            mStepAdapter.setP3aManaged(true);
+        }
+        if (mSplashAnimationFinished) {
+            if (mBraveSplashContainer != null) {
+                mBraveSplashContainer.setVisibility(View.GONE);
+            } else {
+                // The logo stays on screen in this layout, so put it straight into its
+                // post-animation state instead of replaying the animation.
+                restoreBraveSplashEndState();
+            }
+            mOnboardingPager.setCurrentItem(mRestoredPageIndex, false);
+            mOnboardingPager.setVisibility(View.VISIBLE);
+        } else {
+            playAnimatedVectorDrawable();
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(KEY_SPLASH_ANIMATION_FINISHED, mSplashAnimationFinished);
+        outState.putInt(KEY_PAGE_INDEX, mOnboardingPager.getCurrentItem());
+        outState.putBoolean(KEY_CRASH_REPORTING_CHECKED, mCrashReportingChecked);
+        outState.putBoolean(KEY_P3A_CHECKED, mP3aChecked);
+    }
+
+    @Override
+    protected void onRestoreInstanceState(Bundle state) {
+        super.onRestoreInstanceState(state);
+        mSplashAnimationFinished = state.getBoolean(KEY_SPLASH_ANIMATION_FINISHED, false);
+        mRestoredPageIndex = state.getInt(KEY_PAGE_INDEX, 0);
+        mCrashReportingChecked = state.getBoolean(KEY_CRASH_REPORTING_CHECKED);
+        mP3aChecked = state.getBoolean(KEY_P3A_CHECKED);
+        mHasRestoredState = true;
+    }
+
+    private void playAnimatedVectorDrawable() {
+        final AnimatedVectorDrawable vectorDrawable =
+                (AnimatedVectorDrawable) mBraveSplash.getDrawable();
+        vectorDrawable.registerAnimationCallback(
+                new Animatable2.AnimationCallback() {
+
+                    @Override
+                    public void onAnimationStart(Drawable drawable) {
+                        super.onAnimationStart(drawable);
+                        mBraveSplash.setAlpha(1f);
+                    }
+
+                    @Override
+                    public void onAnimationEnd(Drawable drawable) {
+                        if (isActivityFinishingOrDestroyed()) {
+                            return;
+                        }
+                        if (mBraveSplashContainer != null) {
+                            fadeBraveSplashContainer();
+                        } else {
+                            animateBraveSplash(vectorDrawable);
+                        }
+                    }
+                });
+        vectorDrawable.start();
+    }
+
+    private boolean getCrashReportingPreference() {
+        if (PackageUtils.isFirstInstall(this)
+                && !OnboardingPrefManager.getInstance().isP3aCrashReportingMessageShown()) {
+            setMetricsReportingConsent(true, true);
+            return true;
+        }
+
+        boolean isCrashReporting = false;
+        try {
+            isCrashReporting =
+                    PrivacyPreferencesManagerImpl.getInstance()
+                            .isUsageAndCrashReportingPermittedByUser();
+        } catch (Exception e) {
+            Log.e(TAG, "CrashReportingOnboarding", e);
+        }
+        return isCrashReporting;
+    }
+
+    private boolean getP3aPreference() {
+        boolean isP3aEnabled = true;
+        try {
+            isP3aEnabled = BraveLocalState.get().getBoolean(BravePref.P3A_ENABLED);
+        } catch (Exception e) {
+            Log.e(TAG, "P3aOnboarding", e);
+        }
+        return isP3aEnabled;
+    }
+
+    private void showPagerAfterSplash() {
+        mOnboardingPager.setCurrentItem(isWDPSettingAvailable() ? 0 : 1, false);
+        mOnboardingPager.setVisibility(View.VISIBLE);
+        mSplashAnimationFinished = true;
+        maybeRequestDefaultBrowser();
+    }
+
+    private void fadeBraveSplashContainer() {
+        Animator animator =
+                AnimatorInflater.loadAnimator(
+                        WelcomeOnboardingActivity.this, R.animator.ic_brave_splash_fade_out);
+        animator.setTarget(mBraveSplashContainer);
+        animator.addListener(
+                new Animator.AnimatorListener() {
+                    @Override
+                    public void onAnimationCancel(@NonNull Animator animation) {
+                        /* No-op. */
+                    }
+
+                    @Override
+                    public void onAnimationEnd(@NonNull Animator animation) {
+                        assumeNonNull(mBraveSplashContainer).setVisibility(View.GONE);
+                        showPagerAfterSplash();
+                    }
+
+                    @Override
+                    public void onAnimationRepeat(@NonNull Animator animation) {
+                        /* No-op. */
+                    }
+
+                    @Override
+                    public void onAnimationStart(@NonNull Animator animation) {
+                        /* No-op. */
+                    }
+                });
+        animator.start();
+    }
+
+    /** Moves the pager anchor right below the visible bottom of the shrunken logo. */
+    private void updateSplashGuideline() {
+        final View parent = (View) mBraveSplash.getParent();
+        final int splashHeight = mBraveSplash.getHeight();
+        // Splash visual bottom in parent coordinates (center pivot scaling).
+        final float splashBottomPx =
+                mBraveSplash.getBottom()
+                        + mBraveSplash.getTranslationY()
+                        - splashHeight * (1f - mBraveSplash.getScaleY()) / 2f;
+        // Discard the transparent band the drawable paints below the logo, so the guideline
+        // lands on the visible logo bottom.
+        final float logoBottomPx =
+                splashBottomPx
+                        - splashHeight
+                                * mBraveSplash.getScaleY()
+                                * BRAVE_SPLASH_BOTTOM_TRANSPARENT_RATIO;
+
+        ConstraintLayout.LayoutParams guidelineLayoutParams =
+                (ConstraintLayout.LayoutParams) mSplashGuideline.getLayoutParams();
+        // guideBegin is relative to the padded content box, while logoBottomPx already
+        // includes the parent top padding.
+        guidelineLayoutParams.guideBegin = Math.round(logoBottomPx) - parent.getPaddingTop();
+        mSplashGuideline.setLayoutParams(guidelineLayoutParams);
+    }
+
+    /**
+     * Applies the state {@link #animateBraveSplash} ends on, without animating. Used after a
+     * configuration change, where the splash must not play again but the logo has to stay put.
+     */
+    private void restoreBraveSplashEndState() {
+        mBraveSplash
+                .getViewTreeObserver()
+                .addOnPreDrawListener(
+                        new ViewTreeObserver.OnPreDrawListener() {
+                            @Override
+                            public boolean onPreDraw() {
+                                mBraveSplash.getViewTreeObserver().removeOnPreDrawListener(this);
+
+                                final View parent = (View) mBraveSplash.getParent();
+                                final int splashHeight = mBraveSplash.getHeight();
+                                // Compensate because shrinking around center moves the top edge
+                                // down.
+                                final float compensation =
+                                        (splashHeight * (1f - BRAVE_SPLASH_SCALE_ANIMATION)) / 2f;
+
+                                mBraveSplash.setTranslationY(
+                                        parent.getPaddingTop()
+                                                - mBraveSplash.getTop()
+                                                - compensation);
+                                mBraveSplash.setScaleX(BRAVE_SPLASH_SCALE_ANIMATION);
+                                mBraveSplash.setScaleY(BRAVE_SPLASH_SCALE_ANIMATION);
+                                mBraveSplash.setAlpha(1f);
+                                updateSplashGuideline();
+                                return false;
+                            }
+                        });
+    }
+
+    private void animateBraveSplash(final AnimatedVectorDrawable vectorDrawable) {
+        vectorDrawable.clearAnimationCallbacks();
+
+        final View parent = (View) mBraveSplash.getParent();
+        final float deltaY = parent.getPaddingTop() - mBraveSplash.getY();
+        final int splashHeight = mBraveSplash.getHeight();
+        // Compensate because shrinking around center moves the top edge down.
+        final float compensation = (splashHeight * (1f - BRAVE_SPLASH_SCALE_ANIMATION)) / 2f;
+
+        mBraveSplash
+                .animate()
+                .translationY(deltaY - compensation)
+                .scaleX(BRAVE_SPLASH_SCALE_ANIMATION)
+                .scaleY(BRAVE_SPLASH_SCALE_ANIMATION)
+                .setDuration(BRAVE_SPLASH_ANIMATION_DURATION_MS)
+                .setInterpolator(new OvershootInterpolator(REDUCED_TENSION_OVERSHOOT_INTERPOLATOR))
+                .setListener(
+                        new Animator.AnimatorListener() {
+                            @Override
+                            public void onAnimationCancel(@NonNull Animator animation) {
+                                /* No-op. */
+                            }
+
+                            @Override
+                            public void onAnimationEnd(@NonNull Animator animation) {
+                                updateSplashGuideline();
+                                showPagerAfterSplash();
+                            }
+
+                            @Override
+                            public void onAnimationRepeat(@NonNull Animator animation) {
+                                /* No-op. */
+                            }
+
+                            @Override
+                            public void onAnimationStart(@NonNull Animator animation) {
+                                /* No-op. */
+                            }
+                        })
+                .start();
+    }
+
+    private void maybeRequestDefaultBrowser() {
+        if (isActivityFinishingOrDestroyed()) {
+            return;
+        }
+        if (!isBraveSetAsDefaultBrowser(this)) {
+            setDefaultBrowser(this);
         }
     }
 
@@ -488,22 +565,36 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase {
     }
 
     @Override
-    public void triggerLayoutInflation() {
-        super.triggerLayoutInflation();
-
-        mFirstRunFlowSequencer =
-                new BraveFirstRunFlowSequencer(getProfileProviderSupplier()) {
-                    @Override
-                    public void onFlowIsKnown(Bundle freProperties) {
-                        initializeViews();
-                    }
-                };
-        mFirstRunFlowSequencer.start();
-        onInitialLayoutInflationComplete();
+    public void onRequestPageChange(final int position) {
+        if (position == 2) {
+            // If both settings are managed by policy, skip this page entirely
+            if (mIsP3aManaged && mIsCrashReportingManaged) {
+                finalStep();
+                return;
+            }
+        }
+        mPageBounceAnimator.animateToPosition(position);
     }
 
     @Override
-    public int getSecondaryActivity() {
-        return SecondaryActivity.FIRST_RUN;
+    public void onDismiss() {
+        finalStep();
+    }
+
+    @Override
+    public void onWebDiscoverPreferenceEnabled() {
+        enableWebDiscoverPreference();
+    }
+
+    @Override
+    public void onCrashReportingPreferenceChanged(final boolean enabled) {
+        mCrashReportingChecked = enabled;
+        setMetricsReportingConsent(enabled, false);
+    }
+
+    @Override
+    public void onP3aPreferenceChanged(final boolean enabled) {
+        mP3aChecked = enabled;
+        setP3aConsent(enabled);
     }
 }

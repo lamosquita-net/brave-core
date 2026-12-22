@@ -5,38 +5,31 @@
 
 package org.chromium.chrome.browser.toolbar.top;
 
+import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.ui.base.ViewUtils.dpToPx;
 
 import android.animation.Animator;
 import android.animation.ObjectAnimator;
-import android.app.Dialog;
+import android.app.Activity;
 import android.content.Context;
-import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.PorterDuff;
-import android.graphics.drawable.Drawable;
-import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.TextPaint;
-import android.text.method.LinkMovementMethod;
-import android.text.style.ClickableSpan;
-import android.text.style.ForegroundColorSpan;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.View;
 import android.view.View.OnClickListener;
 import android.view.ViewGroup;
-import android.view.Window;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.res.ResourcesCompat;
 import androidx.core.widget.ImageViewCompat;
@@ -56,65 +49,68 @@ import org.chromium.base.BraveReflectionUtil;
 import org.chromium.base.Log;
 import org.chromium.base.MathUtils;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.supplier.ObservableSupplier;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.task.AsyncTask;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.BraveConstants;
 import org.chromium.chrome.browser.BraveRewardsHelper;
 import org.chromium.chrome.browser.BraveRewardsNativeWorker;
 import org.chromium.chrome.browser.BraveRewardsObserver;
+import org.chromium.chrome.browser.BraveRewardsPolicy;
 import org.chromium.chrome.browser.app.BraveActivity;
-import org.chromium.chrome.browser.brave_leo.BraveLeoActivity;
 import org.chromium.chrome.browser.brave_stats.BraveStatsUtil;
+import org.chromium.chrome.browser.crypto_wallet.BraveWalletPolicy;
 import org.chromium.chrome.browser.crypto_wallet.controller.DAppsWalletController;
 import org.chromium.chrome.browser.custom_layout.popup_window_tooltip.PopupWindowTooltip;
-import org.chromium.chrome.browser.customtabs.CustomTabActivity;
+import org.chromium.chrome.browser.customtabs.FullScreenCustomTabActivity;
 import org.chromium.chrome.browser.customtabs.features.toolbar.CustomTabToolbar;
 import org.chromium.chrome.browser.dialogs.BraveAdsSignupDialog;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.local_database.BraveStatsTable;
 import org.chromium.chrome.browser.local_database.DatabaseHelper;
 import org.chromium.chrome.browser.local_database.SavedBandwidthTable;
+import org.chromium.chrome.browser.media.PictureInPicture;
 import org.chromium.chrome.browser.ntp.NtpUtil;
+import org.chromium.chrome.browser.omnibox.BraveLocationBarCoordinator;
 import org.chromium.chrome.browser.omnibox.LocationBarCoordinator;
 import org.chromium.chrome.browser.onboarding.OnboardingPrefManager;
-import org.chromium.chrome.browser.onboarding.SearchActivity;
-import org.chromium.chrome.browser.onboarding.v2.HighlightItem;
-import org.chromium.chrome.browser.onboarding.v2.HighlightView;
 import org.chromium.chrome.browser.playlist.PlaylistServiceFactoryAndroid;
 import org.chromium.chrome.browser.playlist.PlaylistServiceObserverImpl;
 import org.chromium.chrome.browser.playlist.PlaylistServiceObserverImpl.PlaylistServiceObserverImplDelegate;
-import org.chromium.chrome.browser.preferences.BravePrefServiceBridge;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.website.BraveShieldsContentSettings;
 import org.chromium.chrome.browser.preferences.website.BraveShieldsContentSettingsObserver;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.rewards.BraveRewardsPanel;
-import org.chromium.chrome.browser.rewards.onboarding.RewardsOnboarding;
-import org.chromium.chrome.browser.shields.BraveShieldsHandler;
 import org.chromium.chrome.browser.shields.BraveShieldsMenuObserver;
 import org.chromium.chrome.browser.shields.BraveShieldsUtils;
+import org.chromium.chrome.browser.shields.BraveUnifiedPanelHandler;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabHidingType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
+import org.chromium.chrome.browser.tabmodel.IncognitoStateProvider;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorTabModelObserver;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorTabObserver;
+import org.chromium.chrome.browser.theme.ThemeColorProvider;
 import org.chromium.chrome.browser.theme.ThemeUtils;
 import org.chromium.chrome.browser.toolbar.ToolbarDataProvider;
+import org.chromium.chrome.browser.toolbar.ToolbarProgressBar;
 import org.chromium.chrome.browser.toolbar.ToolbarTabController;
+import org.chromium.chrome.browser.toolbar.back_button.BackButtonCoordinator;
 import org.chromium.chrome.browser.toolbar.bottom.BottomToolbarConfiguration;
 import org.chromium.chrome.browser.toolbar.bottom.BottomToolbarVariationManager;
+import org.chromium.chrome.browser.toolbar.forward_button.ForwardButtonCoordinator;
 import org.chromium.chrome.browser.toolbar.home_button.HomeButton;
+import org.chromium.chrome.browser.toolbar.home_button.HomeButtonCoordinator;
 import org.chromium.chrome.browser.toolbar.menu_button.BraveMenuButtonCoordinator;
 import org.chromium.chrome.browser.toolbar.menu_button.MenuButtonCoordinator;
+import org.chromium.chrome.browser.toolbar.reload_button.ReloadButtonCoordinator;
+import org.chromium.chrome.browser.toolbar.signin_button.SigninButtonCoordinator;
 import org.chromium.chrome.browser.toolbar.top.NavigationPopup.HistoryDelegate;
-import org.chromium.chrome.browser.toolbar.top.ToolbarTablet.OfflineDownloader;
 import org.chromium.chrome.browser.user_education.UserEducationHelper;
-import org.chromium.chrome.browser.util.BraveConstants;
 import org.chromium.chrome.browser.util.BraveTouchUtils;
-import org.chromium.chrome.browser.util.ConfigurationUtils;
 import org.chromium.chrome.browser.util.PackageUtils;
-import org.chromium.chrome.browser.widget.quickactionsearchandbookmark.promo.SearchWidgetPromoPanel;
+import org.chromium.chrome.browser.youtube_script_injector.BraveYouTubeScriptInjectorNativeHelper;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.content_public.browser.NavigationHandle;
@@ -122,18 +118,19 @@ import org.chromium.mojo.bindings.ConnectionErrorHandler;
 import org.chromium.mojo.system.MojoException;
 import org.chromium.playlist.mojom.PlaylistItem;
 import org.chromium.playlist.mojom.PlaylistService;
-import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.ViewUtils;
+import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.interpolators.Interpolators;
+import org.chromium.ui.resources.dynamics.ViewResourceAdapter;
 import org.chromium.ui.util.ColorUtils;
 import org.chromium.ui.widget.Toast;
 import org.chromium.url.GURL;
 import org.chromium.url.mojom.Url;
 
 import java.net.URL;
+import java.net.URLEncoder;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
@@ -141,41 +138,50 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
-        implements BraveToolbarLayout, OnClickListener, View.OnLongClickListener,
-                   BraveRewardsObserver, BraveRewardsNativeWorker.PublisherObserver,
-                   ConnectionErrorHandler, PlaylistServiceObserverImplDelegate {
+        implements BraveToolbarLayout,
+                OnClickListener,
+                View.OnLongClickListener,
+                BraveRewardsObserver,
+                BraveRewardsNativeWorker.PublisherObserver,
+                ConnectionErrorHandler,
+                PlaylistServiceObserverImplDelegate {
     private static final String TAG = "BraveToolbar";
 
-    private static final List<String> BRAVE_SEARCH_ENGINE_DEFAULT_REGIONS =
-            Arrays.asList("CA", "DE", "FR", "GB", "US", "AT", "ES", "MX", "BR", "AR", "IN");
-    private static final long MB_10 = 10000000;
-    private static final long MINUTES_10 = 10 * 60 * 1000;
-    private static final int URL_FOCUS_TOOLBAR_BUTTONS_TRANSLATION_X_DP = 10;
+    private static final String PREF_WAS_TOOLBAR_BAT_LOGO_BUTTON_PRESSED =
+            "was_toolbar_bat_logo_button_pressed";
 
-    private static final int PLAYLIST_MEDIA_COUNT_LIMIT = 3;
+    private static final int URL_FOCUS_TOOLBAR_BUTTONS_TRANSLATION_X_DP = 10;
 
     private static final int DAYS_7 = 7;
     public static boolean mShouldShowPlaylistMenu;
 
     private PlaylistServiceObserverImpl mPlaylistServiceObserver;
 
-    private DatabaseHelper mDatabaseHelper = DatabaseHelper.getInstance();
+    private final DatabaseHelper mDatabaseHelper = DatabaseHelper.getInstance();
 
     private ImageButton mBraveWalletButton;
     private ImageButton mBraveShieldsButton;
     private ImageButton mBraveRewardsButton;
+    private ImageButton mYouTubePipButton;
     private HomeButton mHomeButton;
     private FrameLayout mWalletLayout;
     private FrameLayout mShieldsLayout;
     private FrameLayout mRewardsLayout;
-    private BraveShieldsHandler mBraveShieldsHandler;
+    private FrameLayout mYouTubePipLayout;
+    private BraveUnifiedPanelHandler mUnifiedPanelHandler;
+
+    // TabModelSelectorTabObserver setups observer at the ctor
+    @SuppressWarnings("UnusedVariable")
     private TabModelSelectorTabObserver mTabModelSelectorTabObserver;
+
+    // TabModelSelectorTabModelObserver setups observer at the ctor
+    @SuppressWarnings("UnusedVariable")
     private TabModelSelectorTabModelObserver mTabModelSelectorTabModelObserver;
+
     private BraveRewardsNativeWorker mBraveRewardsNativeWorker;
-    private BraveRewardsPanel mRewardsPopup;
     private DAppsWalletController mDAppsWalletController;
     private BraveShieldsContentSettings mBraveShieldsContentSettings;
     private BraveShieldsContentSettingsObserver mBraveShieldsContentSettingsObserver;
@@ -184,40 +190,51 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
     private View mBraveWalletBadge;
     private ImageView mWalletIcon;
     private int mCurrentToolbarColor;
+    // True once the Brave buttons sit inside the location bar text box, which happens on tablet
+    // only. The location bar then paints their background, and the segment drawables the phone
+    // toolbar relies on no longer apply.
+    private boolean mBraveButtonsInLocationBar;
+
+    @Nullable private final Runnable mToolbarSnapshotCaptureRunnable;
 
     private boolean mIsPublisherVerified;
+    private String mPublisherId;
     private boolean mIsNotificationPosted;
     private boolean mIsInitialNotificationPosted; // initial red circle notification
 
     private PopupWindowTooltip mShieldsPopupWindowTooltip;
 
-    private boolean mIsBottomToolbarVisible;
+    private boolean mIsBottomControlsVisible;
 
     private ColorStateList mDarkModeTint;
     private ColorStateList mLightModeTint;
-
-    private SearchWidgetPromoPanel mSearchWidgetPromoPanel;
 
     private final Set<Integer> mTabsWithWalletIcon =
             Collections.synchronizedSet(new HashSet<Integer>());
 
     private PlaylistService mPlaylistService;
 
-    private enum BigtechCompany { Google, Facebook, Amazon }
-
     public BraveToolbarLayoutImpl(Context context, AttributeSet attrs) {
         super(context, attrs);
 
-        if (context instanceof BraveLeoActivity) {
-            // Make sure initial state matches previously set flags.
-            mIsBottomToolbarVisible =
-                    BottomToolbarConfiguration.isBottomToolbarEnabled()
-                            && BraveMenuButtonCoordinator.isMenuFromBottom();
+        if (DeviceFormFactor.isNonMultiDisplayContextOnTablet(getContext())) {
+            mToolbarSnapshotCaptureRunnable = this::requestToolbarSnapshotCapture;
+        } else {
+            mToolbarSnapshotCaptureRunnable = null;
         }
     }
 
     @Override
+    protected void onDetachedFromWindow() {
+        removeCallbacks(mToolbarSnapshotCaptureRunnable);
+        super.onDetachedFromWindow();
+    }
+
+    @Override
     public void destroy() {
+        if (mUnifiedPanelHandler != null) {
+            mUnifiedPanelHandler.destroy();
+        }
         if (mBraveShieldsContentSettings != null) {
             mBraveShieldsContentSettings.removeObserver(mBraveShieldsContentSettingsObserver);
         }
@@ -240,36 +257,27 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
     protected void onFinishInflate() {
         super.onFinishInflate();
 
-        if (BraveReflectionUtil.equalTypes(this.getClass(), ToolbarTablet.class)) {
-            ImageButton forwardButton = findViewById(R.id.forward_button);
-            if (forwardButton != null) {
-                final Drawable forwardButtonDrawable =
-                        UiUtils.getTintedDrawable(
-                                getContext(),
-                                R.drawable.btn_right_tablet,
-                                R.color.default_icon_color_tint_list);
-                forwardButton.setImageDrawable(forwardButtonDrawable);
-            }
-        }
-
-        mWalletLayout = (FrameLayout) findViewById(R.id.brave_wallet_button_layout);
-        mShieldsLayout = (FrameLayout) findViewById(R.id.brave_shields_button_layout);
-        mRewardsLayout = (FrameLayout) findViewById(R.id.brave_rewards_button_layout);
-        mBraveRewardsNotificationsCount = (TextView) findViewById(R.id.br_notifications_count);
+        mWalletLayout = findViewById(R.id.brave_wallet_button_layout);
+        mShieldsLayout = findViewById(R.id.brave_shields_button_layout);
+        mRewardsLayout = findViewById(R.id.brave_rewards_button_layout);
+        mYouTubePipLayout = findViewById(R.id.brave_youtube_pip_layout);
+        mBraveRewardsNotificationsCount = findViewById(R.id.br_notifications_count);
         mBraveRewardsOnboardingIcon = findViewById(R.id.br_rewards_onboarding_icon);
-        mBraveWalletButton = (ImageButton) findViewById(R.id.brave_wallet_button);
-        mBraveShieldsButton = (ImageButton) findViewById(R.id.brave_shields_button);
-        mBraveRewardsButton = (ImageButton) findViewById(R.id.brave_rewards_button);
-        mHomeButton = (HomeButton) findViewById(R.id.home_button);
+        mBraveWalletButton = findViewById(R.id.brave_wallet_button);
+        mBraveShieldsButton = findViewById(R.id.brave_shields_button);
+        mBraveRewardsButton = findViewById(R.id.brave_rewards_button);
+        mYouTubePipButton = findViewById(R.id.brave_youtube_pip_button);
+        mHomeButton = findViewById(R.id.home_button);
         mBraveWalletBadge = findViewById(R.id.wallet_notfication_badge);
         if (mWalletLayout != null) {
             mWalletIcon = mWalletLayout.findViewById(R.id.brave_wallet_button);
         }
 
+        // Use the same tints as the omnibox status icon, so the icons Brave adds inside the URL
+        // bar match the ones upstream puts there.
         mDarkModeTint = ThemeUtils.getThemedToolbarIconTint(getContext(), false);
-        mLightModeTint =
-                ColorStateList.valueOf(ContextCompat.getColor(getContext(), R.color.brave_white));
-        mSearchWidgetPromoPanel = new SearchWidgetPromoPanel(getContext());
+        mLightModeTint = ThemeUtils.getThemedToolbarIconTint(getContext(), true);
+
         if (mHomeButton != null) {
             mHomeButton.setOnLongClickListener(this);
         }
@@ -295,8 +303,17 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
             BraveTouchUtils.ensureMinTouchTarget(mBraveWalletButton);
         }
 
-        mBraveShieldsHandler = new BraveShieldsHandler(getContext());
-        mBraveShieldsHandler.addObserver(
+        if (mYouTubePipButton != null) {
+            mYouTubePipButton.setClickable(true);
+            mYouTubePipButton.setOnClickListener(this);
+            mYouTubePipButton.setOnLongClickListener(this);
+            BraveTouchUtils.ensureMinTouchTarget(mYouTubePipButton);
+        }
+
+        maybeAnchorBraveButtonsInLocationBar();
+
+        mUnifiedPanelHandler = new BraveUnifiedPanelHandler(getContext());
+        mUnifiedPanelHandler.addObserver(
                 new BraveShieldsMenuObserver() {
                     @Override
                     public void onMenuTopShieldsChanged(boolean isOn, boolean isTopShield) {
@@ -311,59 +328,74 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                             currentTab.stopLoading();
                         }
                         currentTab.reloadIgnoringCache();
-                        if (null != mBraveShieldsHandler) {
-                            // Clean the Bravery Panel
-                            mBraveShieldsHandler.updateValues(0, 0, 0);
-                        }
                     }
                 });
-        mBraveShieldsContentSettingsObserver = new BraveShieldsContentSettingsObserver() {
-            @Override
-            public void blockEvent(int tabId, String blockType, String subresource) {
-                mBraveShieldsHandler.addStat(tabId, blockType, subresource);
-                Tab currentTab = getToolbarDataProvider().getTab();
-                if (currentTab == null || currentTab.getId() != tabId) {
-                    return;
-                }
-                mBraveShieldsHandler.updateValues(tabId);
-                if (!isIncognito() && OnboardingPrefManager.getInstance().isBraveStatsEnabled()
-                        && (blockType.equals(BraveShieldsContentSettings.RESOURCE_IDENTIFIER_ADS)
-                                || blockType.equals(BraveShieldsContentSettings
-                                                            .RESOURCE_IDENTIFIER_TRACKERS))) {
-                    addStatsToDb(blockType, subresource, currentTab.getUrl().getSpec());
-                }
-            }
+        mBraveShieldsContentSettingsObserver =
+                new BraveShieldsContentSettingsObserver() {
+                    @Override
+                    public void blockEvent(int tabId, String blockType, String subresource) {
+                        mUnifiedPanelHandler.addStat(tabId, blockType, subresource);
+                        Tab currentTab = getToolbarDataProvider().getTab();
+                        if (currentTab == null || currentTab.getId() != tabId) {
+                            return;
+                        }
+                        if (!isIncognito()
+                                && OnboardingPrefManager.getInstance().isBraveStatsEnabled()
+                                && (blockType.equals(
+                                                BraveShieldsContentSettings.RESOURCE_IDENTIFIER_ADS)
+                                        || blockType.equals(
+                                                BraveShieldsContentSettings
+                                                        .RESOURCE_IDENTIFIER_TRACKERS))) {
+                            addStatsToDb(blockType, subresource, currentTab.getUrl().getSpec());
+                        }
+                    }
 
-            @Override
-            public void savedBandwidth(long savings) {
-                if (!isIncognito() && OnboardingPrefManager.getInstance().isBraveStatsEnabled()) {
-                    addSavedBandwidthToDb(savings);
-                }
-            }
-        };
+                    @Override
+                    public void savedBandwidth(long savings) {
+                        if (!isIncognito()
+                                && OnboardingPrefManager.getInstance().isBraveStatsEnabled()) {
+                            addSavedBandwidthToDb(savings);
+                        }
+                    }
+                };
         // Initially show shields off image. Shields button state will be updated when tab is
         // shown and loading state is changed.
         updateBraveShieldsButtonState(null);
         if (BraveReflectionUtil.equalTypes(this.getClass(), ToolbarPhone.class)) {
-            if (getMenuButtonCoordinator() != null && isMenuButtonOnBottom()) {
+            if (getMenuButtonCoordinator() != null
+                    && isMenuButtonOnBottomControls()
+                    && BottomToolbarConfiguration.isToolbarTopAnchored()) {
                 getMenuButtonCoordinator().setVisibility(false);
             }
         }
 
-        if (BraveReflectionUtil.equalTypes(this.getClass(), CustomTabToolbar.class)) {
-            LinearLayout customActionButtons = findViewById(R.id.action_buttons);
-            assert customActionButtons != null : "Something has changed in the upstream!";
-            if (customActionButtons != null && mBraveShieldsButton != null) {
-                ViewGroup.MarginLayoutParams braveShieldsButtonLayout =
-                        (ViewGroup.MarginLayoutParams) mBraveShieldsButton.getLayoutParams();
-                ViewGroup.MarginLayoutParams actionButtonsLayout =
-                        (ViewGroup.MarginLayoutParams) customActionButtons.getLayoutParams();
-                actionButtonsLayout.setMarginEnd(actionButtonsLayout.getMarginEnd()
-                        + braveShieldsButtonLayout.getMarginEnd());
-                customActionButtons.setLayoutParams(actionButtonsLayout);
-            }
-        }
         updateShieldsLayoutBackground(isIncognito() || !NtpUtil.shouldShowRewardsIcon());
+    }
+
+    public String getLocationBarQuery() {
+        if (getLocationBar() instanceof BraveLocationBarCoordinator) {
+            String query =
+                    ((BraveLocationBarCoordinator) getLocationBar())
+                            .getUrlBarTextWithoutAutocomplete();
+            return query;
+        }
+        return "";
+    }
+
+    public void clearOmniboxFocus() {
+        if (getLocationBar() instanceof BraveLocationBarCoordinator) {
+            ((BraveLocationBarCoordinator) getLocationBar()).clearOmniboxFocus();
+        }
+    }
+
+    public boolean isUrlBarFocused() {
+        if (getLocationBar() instanceof BraveLocationBarCoordinator) {
+            BraveLocationBarCoordinator coordinator =
+                    (BraveLocationBarCoordinator) getLocationBar();
+            assertNonNull(coordinator.getLocationBarMediator());
+            return coordinator.getLocationBarMediator().isUrlBarFocused();
+        }
+        return false;
     }
 
     @Override
@@ -396,8 +428,23 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
     }
 
     private void showOrHideRewardsBadge(boolean shouldShow) {
+        Context context = getContext();
+        if (context instanceof Activity
+                && (((Activity) context).isFinishing() || ((Activity) context).isDestroyed())) {
+            return;
+        }
         View rewardsBadge = findViewById(R.id.rewards_notfication_badge);
-        rewardsBadge.setVisibility(shouldShow ? View.VISIBLE : View.GONE);
+        if (rewardsBadge != null) {
+            mIsInitialNotificationPosted = shouldShow;
+            rewardsBadge.setVisibility(shouldShow ? View.VISIBLE : View.GONE);
+            if (shouldShow) {
+                // We shouldn't show both badges at the same time
+                mBraveRewardsNotificationsCount.setVisibility(View.INVISIBLE);
+            } else {
+                // Update the verified publisher mark depending on the current tab
+                updateVerifiedPublisherMark();
+            }
+        }
     }
 
     @Override
@@ -415,27 +462,14 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
         mBraveRewardsNativeWorker = BraveRewardsNativeWorker.getInstance();
         if (mBraveRewardsNativeWorker != null
                 && mBraveRewardsNativeWorker.isSupported()
-                && !BravePrefServiceBridge.getInstance().getSafetynetCheckFailed()
                 && NtpUtil.shouldShowRewardsIcon()
                 && mRewardsLayout != null) {
-            mRewardsLayout.setVisibility(View.VISIBLE);
-        }
-        if (mBraveRewardsNativeWorker != null
-                && mBraveRewardsNativeWorker.isRewardsEnabled()
-                && mBraveRewardsNativeWorker.isSupported()
-                && mBraveRewardsNativeWorker.isTermsOfServiceUpdateRequired()) {
-            showOrHideRewardsBadge(true);
-        }
-        if (mShieldsLayout != null) {
-            updateShieldsLayoutBackground(
-                    !(mRewardsLayout != null && mRewardsLayout.getVisibility() == View.VISIBLE));
-            mShieldsLayout.setVisibility(View.VISIBLE);
-        }
-        if (mBraveRewardsNativeWorker != null) {
-            mBraveRewardsNativeWorker.addObserver(this);
-            mBraveRewardsNativeWorker.addPublisherObserver(this);
-            mBraveRewardsNativeWorker.triggerOnNotifyFrontTabUrlChanged();
-            mBraveRewardsNativeWorker.getAllNotifications();
+            // Check if Brave Rewards is disabled by policy before showing
+            checkRewardsPolicyAndUpdateToolbarButton();
+        } else {
+            // Rewards not supported or user disabled it - complete initialization without policy
+            // check
+            completeRewardsInitialization();
         }
     }
 
@@ -444,6 +478,15 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
         // to proactively update the shields button state here, otherwise shields
         // might sometimes show as disabled while it is actually enabled.
         updateBraveShieldsButtonState(getToolbarDataProvider().getTab());
+        // After an activity recreation that reparents the current tab (e.g. the theme switch
+        // applied on YouTube PiP exit), the page is preserved without any fresh navigation,
+        // page-load, tab-selection, or tab-shown callback, so nothing would re-evaluate the PiP
+        // icon and it would stay hidden until a manual reload. The tab model is (re)bound here on
+        // every activity start, so proactively evaluate the current tab's icon.
+        final Tab pipCurrentTab = getToolbarDataProvider().getTab();
+        if (pipCurrentTab != null) {
+            showYouTubePipIcon(pipCurrentTab);
+        }
         mTabModelSelectorTabObserver =
                 new TabModelSelectorTabObserver(selector) {
                     @Override
@@ -455,7 +498,18 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                     }
 
                     @Override
+                    public void onCrash(Tab tab) {
+                        super.onCrash(tab);
+                        // When a tab crashes it shows a custom view with a reload button.
+                        // The PIP layout must be hidden.
+                        hideYouTubePipIcon();
+                    }
+
+                    @Override
                     public void onShown(Tab tab, @TabSelectionType int type) {
+                        if (!PictureInPicture.isEnabled(getContext())) {
+                            hideYouTubePipIcon();
+                        }
                         // Update shields button state when visible tab is changed.
                         updateBraveShieldsButtonState(tab);
                         // case when window.open is triggered from dapps site and new tab is in
@@ -463,7 +517,7 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                         if (type != TabSelectionType.FROM_USER) {
                             dismissWalletPanelOrDialog();
                         }
-                        findMediaFiles(tab);
+                        findMediaFiles();
                     }
 
                     @Override
@@ -473,27 +527,36 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
 
                     @Override
                     public void onPageLoadStarted(Tab tab, GURL url) {
+                        hideYouTubePipIcon();
                         showWalletIcon(false, tab);
                         if (getToolbarDataProvider().getTab() == tab) {
                             updateBraveShieldsButtonState(tab);
                         }
-                        mBraveShieldsHandler.clearBraveShieldsCount(tab.getId());
+                        mUnifiedPanelHandler.clearBraveShieldsCount(tab.getId());
                         dismissShieldsTooltip();
                         hidePlaylistButton();
+                        mPublisherId = "";
                     }
 
                     @Override
                     public void onPageLoadFinished(final Tab tab, GURL url) {
                         if (getToolbarDataProvider().getTab() == tab) {
-                            mBraveShieldsHandler.updateUrlSpec(url.getSpec());
                             updateBraveShieldsButtonState(tab);
 
                             if (mBraveShieldsButton != null
                                     && mBraveShieldsButton.isShown()
-                                    && mBraveShieldsHandler != null
-                                    && !mBraveShieldsHandler.isShowing()) {
+                                    && mUnifiedPanelHandler != null
+                                    && !mUnifiedPanelHandler.isShowing()) {
                                 checkForTooltip(tab);
                             }
+
+                            // Re-check PiP icon visibility now that the document
+                            // load is complete. The earlier check in
+                            // onDidFinishNavigationInPrimaryMainFrame may have
+                            // returned false because
+                            // IsDocumentOnLoadCompletedInPrimaryMainFrame was not
+                            // yet true at navigation commit time.
+                            showYouTubePipIcon(tab);
                         }
 
                         String countryCode = Locale.getDefault().getCountry();
@@ -511,37 +574,26 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                     @Override
                     public void onDidFinishNavigationInPrimaryMainFrame(
                             Tab tab, NavigationHandle navigation) {
+                        if (navigation.isInPrimaryMainFrame() && navigation.hasCommitted()) {
+                            showYouTubePipIcon(tab);
+                        } else {
+                            hideYouTubePipIcon();
+                        }
+                        if (mBraveRewardsNativeWorker != null) {
+                            mBraveRewardsNativeWorker.triggerOnNotifyFrontTabUrlChanged();
+                        }
                         if (getToolbarDataProvider().getTab() == tab
                                 && mBraveRewardsNativeWorker != null
                                 && !tab.isIncognito()) {
                             mBraveRewardsNativeWorker.onNotifyFrontTabUrlChanged(
                                     tab.getId(), tab.getUrl().getSpec());
                         }
-                        if (PackageUtils.isFirstInstall(getContext())
-                                && tab.getUrl().getSpec() != null
-                                && (tab.getUrl()
-                                        .getSpec()
-                                        .equals(BraveActivity.BRAVE_REWARDS_SETTINGS_URL))
-                                && BraveRewardsHelper.shouldShowBraveRewardsOnboardingModal()
-                                && mBraveRewardsNativeWorker != null
-                                && !mBraveRewardsNativeWorker.isRewardsEnabled()
-                                && mBraveRewardsNativeWorker.isSupported()) {
-                            showOnBoarding();
-                        }
+                        hidePlaylistButton();
                     }
 
                     @Override
                     public void onDestroyed(Tab tab) {
-                        // Remove references for the ads from the Database. Tab is destroyed, they
-                        // are not
-                        // needed anymore.
-                        new Thread() {
-                            @Override
-                            public void run() {
-                                mDatabaseHelper.deleteDisplayAdsFromTab(tab.getId());
-                            }
-                        }.start();
-                        mBraveShieldsHandler.removeStat(tab.getId());
+                        mUnifiedPanelHandler.removeStat(tab.getId());
                         mTabsWithWalletIcon.remove(tab.getId());
                     }
                 };
@@ -550,6 +602,14 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                 new TabModelSelectorTabModelObserver(selector) {
                     @Override
                     public void didSelectTab(Tab tab, @TabSelectionType int type, int lastId) {
+                        showYouTubePipIcon(tab);
+                        // Reset verified publisher checkmark immediately on tab
+                        // switch. The correct state will be restored asynchronously
+                        // by onFrontTabPublisherChanged once the publisher query
+                        // for the new tab completes.
+                        mIsPublisherVerified = false;
+                        mPublisherId = "";
+                        updateVerifiedPublisherMark();
                         if (mBraveRewardsNativeWorker != null && !tab.isIncognito()) {
                             mBraveRewardsNativeWorker.onNotifyFrontTabUrlChanged(
                                     tab.getId(), tab.getUrl().getSpec());
@@ -567,17 +627,87 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                 };
     }
 
-    private void showOnBoarding() {
-        try {
-            BraveActivity activity = BraveActivity.getBraveActivity();
-            int deviceWidth = ConfigurationUtils.getDisplayMetrics(activity).get("width");
-            boolean isTablet = DeviceFormFactor.isNonMultiDisplayContextOnTablet(activity);
-            deviceWidth = (int) (isTablet ? (deviceWidth * 0.6) : (deviceWidth * 0.95));
-            RewardsOnboarding panel = new RewardsOnboarding(mBraveRewardsButton, deviceWidth);
-            panel.showLikePopDownMenu();
-        } catch (BraveActivity.BraveActivityNotFoundException e) {
-            Log.e(TAG, "RewardsOnboarding failed " + e);
+    private void showYouTubePipIcon(@NonNull final Tab tab) {
+        // The layout could be null in Custom Tabs layout.
+        if (mYouTubePipLayout == null) {
+            return;
         }
+
+        // Return early if picture in picture is not supported
+        // or disabled in the OS settings.
+        if (!PictureInPicture.isEnabled(getContext())) {
+            if (mYouTubePipLayout.getVisibility() != View.GONE) {
+                mYouTubePipLayout.setVisibility(View.GONE);
+                invalidateToolbarSnapshotOnTablet();
+            }
+            return;
+        }
+
+        // Hide the layout if the current tab is in a state where it doesn't support or allow PiP
+        // mode. This can also happen when a tab is re-selected after a crash and it's showing
+        // the crash custom view, or is in a frozen state (likely inactive or unloaded).
+        final boolean available =
+                BraveYouTubeScriptInjectorNativeHelper.isPictureInPictureAvailable(
+                        tab.getWebContents());
+        final int newVisibility = available ? View.VISIBLE : View.GONE;
+        if (mYouTubePipLayout.getVisibility() != newVisibility) {
+            mYouTubePipLayout.setVisibility(newVisibility);
+            invalidateToolbarSnapshotOnTablet();
+        }
+    }
+
+    private void hideYouTubePipIcon() {
+        // The layout could be null in Custom Tabs layout.
+        if (mYouTubePipLayout == null) {
+            return;
+        }
+        if (mYouTubePipLayout.getVisibility() != View.GONE) {
+            mYouTubePipLayout.setVisibility(View.GONE);
+            invalidateToolbarSnapshotOnTablet();
+        }
+    }
+
+    /**
+     * Invalidates old toolbar bitmap snapshot on tablets, so when scrolling it will be shown the
+     * right toolbar preview containing the visibility of the icons.
+     */
+    private void invalidateToolbarSnapshotOnTablet() {
+        // mToolbarSnapshotCaptureRunnable is available on tablets only.
+        if (!isAttachedToWindow() || mToolbarSnapshotCaptureRunnable == null) {
+            return;
+        }
+
+        removeCallbacks(mToolbarSnapshotCaptureRunnable);
+        post(mToolbarSnapshotCaptureRunnable);
+    }
+
+    /** Updates the rewards layout visibility, keeping the tablet toolbar layout in sync. */
+    private void setRewardsLayoutVisibility(int visibility) {
+        if (mRewardsLayout == null || mRewardsLayout.getVisibility() == visibility) {
+            return;
+        }
+        mRewardsLayout.setVisibility(visibility);
+        // Tablet only: re-request layout on the rewards view so its row re-measures and the
+        // location bar reclaims the freed width, then refresh the toolbar snapshot.
+        if (BraveReflectionUtil.equalTypes(this.getClass(), ToolbarTablet.class)) {
+            post(mRewardsLayout::requestLayout);
+            invalidateToolbarSnapshotOnTablet();
+        }
+    }
+
+    private void requestToolbarSnapshotCapture() {
+        final ToolbarControlContainer toolbarControlContainer =
+                getRootView().findViewById(R.id.control_container);
+        if (toolbarControlContainer == null) {
+            return;
+        }
+
+        final ViewResourceAdapter adapter = toolbarControlContainer.getToolbarResourceAdapter();
+        if (adapter == null) {
+            return;
+        }
+        adapter.invalidate(null);
+        adapter.triggerBitmapCapture();
     }
 
     private boolean isPlaylistEnabledByPrefsAndFlags() {
@@ -619,7 +749,7 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
         }
     }
 
-    private void findMediaFiles(Tab tab) {
+    private void findMediaFiles() {
         if (mPlaylistService != null && isPlaylistEnabledByPrefsAndFlags()) {
             hidePlaylistButton();
             mPlaylistService.findMediaFilesFromActiveTab();
@@ -686,7 +816,7 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                     for (PlaylistItem defaultPlaylistItem : defaultPlaylist.items) {
                         pageSources.add(defaultPlaylistItem.pageSource.url);
                     }
-                    List<PlaylistItem> playlistItems = new ArrayList();
+                    List<PlaylistItem> playlistItems = new ArrayList<>();
                     for (PlaylistItem playlistItem : items) {
                         // Check for duplicates in default playlist
                         if (!pageSources.contains(playlistItem.pageSource.url)) {
@@ -784,15 +914,14 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
 
     private void checkForTooltip(Tab tab) {
         try {
-            if (!BraveShieldsUtils.isTooltipShown
-                    && !BraveActivity.getBraveActivity().mIsDeepLink) {
-                if (!BraveShieldsUtils.hasShieldsTooltipShown(
-                            BraveShieldsUtils.PREF_SHIELDS_TOOLTIP)
-                        && mBraveShieldsHandler.getTrackersBlockedCount(tab.getId())
-                                        + mBraveShieldsHandler.getAdsBlockedCount(tab.getId())
-                                > 0) {
-                    showTooltip(BraveShieldsUtils.PREF_SHIELDS_TOOLTIP, tab.getId());
-                }
+            if (BraveShieldsUtils.isTooltipShown || BraveActivity.getBraveActivity().mIsDeepLink) {
+                return;
+            }
+            if (!BraveShieldsUtils.hasShieldsTooltipShown(BraveShieldsUtils.PREF_SHIELDS_TOOLTIP)
+                    && mUnifiedPanelHandler.getTrackersBlockedCount(tab.getId())
+                                    + mUnifiedPanelHandler.getAdsBlockedCount(tab.getId())
+                            > 0) {
+                showTooltip(BraveShieldsUtils.PREF_SHIELDS_TOOLTIP, tab.getId());
             }
         } catch (BraveActivity.BraveActivityNotFoundException e) {
             Log.e(TAG, "checkForTooltip " + e);
@@ -800,103 +929,38 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
     }
 
     private void showTooltip(String tooltipPref, int tabId) {
-        try {
-            HighlightView highlightView = new HighlightView(getContext(), null);
-            highlightView.setColor(ContextCompat.getColor(
-                    getContext(), R.color.onboarding_search_highlight_color));
-            ViewGroup viewGroup =
-                    BraveActivity.getBraveActivity().getWindow().getDecorView().findViewById(
-                            android.R.id.content);
-            float padding = (float) dpToPx(getContext(), 20);
-            mShieldsPopupWindowTooltip =
-                    new PopupWindowTooltip.Builder(getContext())
-                            .anchorView(mBraveShieldsButton)
-                            .arrowColor(ContextCompat.getColor(
-                                    getContext(), R.color.onboarding_arrow_color))
-                            .gravity(Gravity.BOTTOM)
-                            .dismissOnOutsideTouch(true)
-                            .dismissOnInsideTouch(false)
-                            .backgroundDimDisabled(true)
-                            .padding(padding)
-                            .parentPaddingHorizontal(dpToPx(getContext(), 10))
-                            .modal(true)
-                            .onDismissListener(tooltip -> {
-                                if (viewGroup != null && highlightView != null) {
-                                    highlightView.stopAnimation();
-                                    viewGroup.removeView(highlightView);
-                                }
-                            })
-                            .contentView(R.layout.brave_shields_tooltip_layout)
-                            .build();
+        int gravity =
+                BottomToolbarConfiguration.isToolbarBottomAnchored() ? Gravity.TOP : Gravity.BOTTOM;
+        mShieldsPopupWindowTooltip =
+                new PopupWindowTooltip.Builder(getContext())
+                        .anchorView(mBraveShieldsButton)
+                        .arrowColor(
+                                ContextCompat.getColor(getContext(), R.color.primitive_primary_35))
+                        .gravity(gravity)
+                        .dismissOnOutsideTouch(true)
+                        .dismissOnInsideTouch(false)
+                        .backgroundDimDisabled(false)
+                        .dimAmount(0.2f)
+                        .padding(0f)
+                        .parentPaddingHorizontal(dpToPx(getContext(), 10))
+                        .modal(true)
+                        .contentView(R.layout.brave_shields_tooltip_layout)
+                        .build();
 
-            ArrayList<String> blockerNamesList = mBraveShieldsHandler.getBlockerNamesList(tabId);
+        int adsTrackersCount =
+                mUnifiedPanelHandler.getTrackersBlockedCount(tabId)
+                        + mUnifiedPanelHandler.getAdsBlockedCount(tabId);
 
-            int adsTrackersCount = mBraveShieldsHandler.getTrackersBlockedCount(tabId)
-                    + mBraveShieldsHandler.getAdsBlockedCount(tabId);
-
-            String displayTrackerName = "";
-            if (blockerNamesList.contains(BigtechCompany.Google.name())) {
-                displayTrackerName = BigtechCompany.Google.name();
-            } else if (blockerNamesList.contains(BigtechCompany.Facebook.name())) {
-                displayTrackerName = BigtechCompany.Facebook.name();
-            } else if (blockerNamesList.contains(BigtechCompany.Amazon.name())) {
-                displayTrackerName = BigtechCompany.Amazon.name();
-            }
-
-            String trackerText = "";
-            if (!displayTrackerName.isEmpty()) {
-                if (adsTrackersCount - 1 == 0) {
-                    trackerText =
-                            String.format(getContext().getResources().getString(
-                                                  R.string.shield_bigtech_tracker_only_blocked),
-                                    displayTrackerName);
-
-                } else {
-                    trackerText = String.format(getContext().getResources().getString(
-                                                        R.string.shield_bigtech_tracker_blocked),
-                            displayTrackerName, String.valueOf(adsTrackersCount - 1));
-                }
-            } else {
-                trackerText = String.format(
+        TextView tvBlocked = mShieldsPopupWindowTooltip.findViewById(R.id.tv_blocked);
+        tvBlocked.setText(
+                String.format(
                         getContext().getResources().getString(R.string.shield_tracker_blocked),
-                        String.valueOf(adsTrackersCount));
-            }
+                        String.valueOf(adsTrackersCount)));
 
-            TextView tvBlocked = mShieldsPopupWindowTooltip.findViewById(R.id.tv_blocked);
-            tvBlocked.setText(trackerText);
-
-            if (mBraveShieldsButton != null && mBraveShieldsButton.isShown()) {
-                viewGroup.addView(highlightView);
-                HighlightItem item = new HighlightItem(mBraveShieldsButton);
-
-                ImageButton braveShieldButton =
-                        new ImageButton(getContext(), null, R.style.ToolbarButton);
-                braveShieldButton.setImageResource(R.drawable.btn_brave);
-                FrameLayout.LayoutParams braveShieldParams =
-                        new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
-                                FrameLayout.LayoutParams.WRAP_CONTENT);
-
-                int[] location = new int[2];
-                highlightView.getLocationOnScreen(location);
-                braveShieldParams.leftMargin = item.getScreenLeft() + dpToPx(getContext(), 10);
-                braveShieldParams.topMargin = item.getScreenTop()
-                        + ((item.getScreenBottom() - item.getScreenTop()) / 4) - location[1];
-                braveShieldButton.setLayoutParams(braveShieldParams);
-                highlightView.addView(braveShieldButton);
-
-                highlightView.setShouldShowHighlight(true);
-                highlightView.setHighlightTransparent(true);
-                highlightView.setHighlightItem(item);
-                highlightView.initializeAnimators();
-                highlightView.startAnimation();
-
-                mShieldsPopupWindowTooltip.show();
-                BraveShieldsUtils.setShieldsTooltipShown(tooltipPref, true);
-                BraveShieldsUtils.isTooltipShown = true;
-            }
-
-        } catch (BraveActivity.BraveActivityNotFoundException e) {
-            Log.e(TAG, "showTooltip " + e);
+        if (mBraveShieldsButton != null && mBraveShieldsButton.isShown()) {
+            mShieldsPopupWindowTooltip.show();
+            BraveShieldsUtils.setShieldsTooltipShown(tooltipPref, true);
+            BraveShieldsUtils.isTooltipShown = true;
         }
     }
 
@@ -908,119 +972,25 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
     }
 
     public void reopenShieldsPanel() {
-        if (mBraveShieldsHandler != null && mBraveShieldsHandler.isShowing()) {
-            mBraveShieldsHandler.hideBraveShieldsMenu();
-            showShieldsMenu(mBraveShieldsButton);
+        if (mUnifiedPanelHandler != null && mUnifiedPanelHandler.isShowing()) {
+            mUnifiedPanelHandler.hide();
+            showShieldsMenu();
         }
     }
 
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        Context context = getContext();
+        if (context instanceof Activity
+                && (((Activity) context).isFinishing() || ((Activity) context).isDestroyed())) {
+            return;
+        }
         dismissShieldsTooltip();
         reopenShieldsPanel();
-        // TODO: show wallet panel
-    }
-
-    private void showBraveRewardsOnboardingModal() {
-        Context context = getContext();
-        final Dialog dialog = new Dialog(context);
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dialog.setCancelable(false);
-        dialog.setContentView(R.layout.brave_rewards_onboarding_modal);
-        dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-
-        View braveRewardsOnboardingModalView =
-                dialog.findViewById(R.id.brave_rewards_onboarding_modal_layout);
-
-        String tosText =
-                String.format(context.getResources().getString(R.string.brave_rewards_tos_text),
-                        context.getResources().getString(R.string.terms_of_service),
-                        context.getResources().getString(R.string.privacy_policy));
-        int termsOfServiceIndex =
-                tosText.indexOf(context.getResources().getString(R.string.terms_of_service));
-        Spanned tosTextSpanned = BraveRewardsHelper.spannedFromHtmlString(tosText);
-        SpannableString tosTextSS = new SpannableString(tosTextSpanned.toString());
-
-        ClickableSpan tosClickableSpan = new ClickableSpan() {
-            @Override
-            public void onClick(@NonNull View textView) {
-                CustomTabActivity.showInfoPage(context, BraveActivity.BRAVE_TERMS_PAGE);
-            }
-            @Override
-            public void updateDrawState(@NonNull TextPaint ds) {
-                super.updateDrawState(ds);
-                ds.setUnderlineText(false);
-            }
-        };
-
-        tosTextSS.setSpan(
-                tosClickableSpan,
-                termsOfServiceIndex,
-                termsOfServiceIndex
-                        + context.getResources().getString(R.string.terms_of_service).length(),
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        tosTextSS.setSpan(
-                new ForegroundColorSpan(context.getColor(R.color.brave_rewards_modal_theme_color)),
-                termsOfServiceIndex,
-                termsOfServiceIndex
-                        + context.getResources().getString(R.string.terms_of_service).length(),
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-
-        ClickableSpan privacyProtectionClickableSpan = new ClickableSpan() {
-            @Override
-            public void onClick(@NonNull View textView) {
-                CustomTabActivity.showInfoPage(context, BraveActivity.BRAVE_PRIVACY_POLICY);
-            }
-            @Override
-            public void updateDrawState(@NonNull TextPaint ds) {
-                super.updateDrawState(ds);
-                ds.setUnderlineText(false);
-            }
-        };
-
-        int privacyPolicyIndex =
-                tosText.indexOf(context.getResources().getString(R.string.privacy_policy));
-        tosTextSS.setSpan(privacyProtectionClickableSpan, privacyPolicyIndex,
-                privacyPolicyIndex
-                        + context.getResources().getString(R.string.privacy_policy).length(),
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        tosTextSS.setSpan(
-                new ForegroundColorSpan(context.getColor(R.color.brave_rewards_modal_theme_color)),
-                privacyPolicyIndex,
-                privacyPolicyIndex
-                        + context.getResources().getString(R.string.privacy_policy).length(),
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-
-        TextView tosAndPpText = braveRewardsOnboardingModalView.findViewById(
-                R.id.brave_rewards_onboarding_modal_tos_pp_text);
-        tosAndPpText.setMovementMethod(LinkMovementMethod.getInstance());
-        tosAndPpText.setText(tosTextSS);
-        BraveTouchUtils.ensureMinTouchTarget(tosAndPpText);
-
-        TextView takeQuickTourButton =
-                braveRewardsOnboardingModalView.findViewById(R.id.take_quick_tour_button);
-        takeQuickTourButton.setOnClickListener((new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                BraveRewardsHelper.setShowBraveRewardsOnboardingOnce(true);
-                openRewardsPanel();
-                dialog.dismiss();
-            }
-        }));
-        BraveTouchUtils.ensureMinTouchTarget(takeQuickTourButton);
-        TextView btnBraveRewards =
-                braveRewardsOnboardingModalView.findViewById(R.id.start_using_brave_rewards_text);
-        btnBraveRewards.setOnClickListener((new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                BraveRewardsHelper.setShowDeclareGeoModal(true);
-                openRewardsPanel();
-                dialog.dismiss();
-            }
-        }));
-
-        dialog.show();
+        if (mDAppsWalletController != null) {
+            mDAppsWalletController.refreshVisibleWalletPopup();
+        }
     }
 
     private void addSavedBandwidthToDb(long savings) {
@@ -1028,9 +998,10 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
             @Override
             protected Void doInBackground() {
                 try {
-                    SavedBandwidthTable savedBandwidthTable = new SavedBandwidthTable(
-                            savings, BraveStatsUtil.getCalculatedDate("yyyy-MM-dd", 0));
-                    long rowId = mDatabaseHelper.insertSavedBandwidth(savedBandwidthTable);
+                    SavedBandwidthTable savedBandwidthTable =
+                            new SavedBandwidthTable(
+                                    savings, BraveStatsUtil.getCalculatedDate("yyyy-MM-dd", 0));
+                    long unused_rowId = mDatabaseHelper.insertSavedBandwidth(savedBandwidthTable);
                 } catch (Exception e) {
                     // Do nothing if url is invalid.
                     // Just return w/o showing shields popup.
@@ -1038,6 +1009,7 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                 }
                 return null;
             }
+
             @Override
             protected void onPostExecute(Void result) {
                 assert ThreadUtils.runningOnUiThread();
@@ -1053,10 +1025,15 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                 try {
                     URL urlObject = new URL(url);
                     URL siteObject = new URL(statSite);
-                    BraveStatsTable braveStatsTable = new BraveStatsTable(url, urlObject.getHost(),
-                            statType, statSite, siteObject.getHost(),
-                            BraveStatsUtil.getCalculatedDate("yyyy-MM-dd", 0));
-                    long rowId = mDatabaseHelper.insertStats(braveStatsTable);
+                    BraveStatsTable braveStatsTable =
+                            new BraveStatsTable(
+                                    url,
+                                    urlObject.getHost(),
+                                    statType,
+                                    statSite,
+                                    siteObject.getHost(),
+                                    BraveStatsUtil.getCalculatedDate("yyyy-MM-dd", 0));
+                    long unused_rowId = mDatabaseHelper.insertStats(braveStatsTable);
                 } catch (Exception e) {
                     // Do nothing if url is invalid.
                     // Just return w/o showing shields popup.
@@ -1064,6 +1041,7 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                 }
                 return null;
             }
+
             @Override
             protected void onPostExecute(Void result) {
                 assert ThreadUtils.runningOnUiThread();
@@ -1091,7 +1069,7 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                 return;
             }
         }
-        if (show) {
+        if (show && !BraveWalletPolicy.isDisabledByPolicy(currentTab.getProfile())) {
             mWalletLayout.setVisibility(View.VISIBLE);
             mTabsWithWalletIcon.add(currentTab.getId());
         } else {
@@ -1112,29 +1090,25 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
             mBraveRewardsNotificationsCount.setVisibility(View.GONE);
         }
         ChromeSharedPreferences.getInstance()
-                .writeBoolean(BraveRewardsPanel.PREF_WAS_TOOLBAR_BAT_LOGO_BUTTON_PRESSED, true);
+                .writeBoolean(PREF_WAS_TOOLBAR_BAT_LOGO_BUTTON_PRESSED, true);
     }
 
     @Override
     public void onClickImpl(View v) {
-        if (mBraveShieldsHandler == null) {
+        if (mUnifiedPanelHandler == null) {
             assert false;
             return;
         }
         if (mBraveShieldsButton == v && mBraveShieldsButton != null) {
-            showShieldsMenu(mBraveShieldsButton);
+            showShieldsMenu();
         } else if (mBraveRewardsButton == v && mBraveRewardsButton != null) {
-            if (null != mRewardsPopup) {
-                return;
-            }
             hideRewardsOnboardingIcon();
             OnboardingPrefManager.getInstance().setOnboardingShown(true);
-            mRewardsPopup = new BraveRewardsPanel(v);
-            mRewardsPopup.showLikePopDownMenu();
+            showRewardsPage();
+
             if (mBraveRewardsNotificationsCount.isShown()) {
                 ChromeSharedPreferences.getInstance()
-                        .writeBoolean(
-                                BraveRewardsPanel.PREF_WAS_TOOLBAR_BAT_LOGO_BUTTON_PRESSED, true);
+                        .writeBoolean(PREF_WAS_TOOLBAR_BAT_LOGO_BUTTON_PRESSED, true);
                 mBraveRewardsNotificationsCount.setVisibility(View.INVISIBLE);
                 mIsInitialNotificationPosted = false;
             }
@@ -1146,11 +1120,30 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                 Log.e(TAG, "HomeButton click " + e);
             }
         } else if (mBraveWalletButton == v && mBraveWalletButton != null) {
-            maybeShowWalletPanel(v);
+            maybeShowWalletPanel();
+        } else if (mYouTubePipButton == v && mYouTubePipButton != null) {
+            Tab currentTab = getToolbarDataProvider().getTab();
+            if (currentTab != null
+                    && BraveYouTubeScriptInjectorNativeHelper.isPictureInPictureAvailable(
+                            currentTab.getWebContents())) {
+                if (!PictureInPicture.isEnabled(getContext())) {
+                    hideYouTubePipIcon();
+                    return;
+                }
+                BraveYouTubeScriptInjectorNativeHelper.setFullscreen(currentTab.getWebContents());
+            }
         }
     }
 
-    private void maybeShowWalletPanel(View v) {
+    public void showRewardsPage() {
+        String rewardsUrl = BraveActivity.BRAVE_REWARDS_SETTINGS_URL + "?bubble";
+        if (mPublisherId != null && !mPublisherId.isEmpty()) {
+            rewardsUrl += "&creator=" + URLEncoder.encode(mPublisherId);
+        }
+        FullScreenCustomTabActivity.showPage(getContext(), rewardsUrl);
+    }
+
+    private void maybeShowWalletPanel() {
         try {
             BraveActivity activity = BraveActivity.getBraveActivity();
             activity.showWalletPanel(true);
@@ -1166,8 +1159,11 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
     }
 
     public void showWalletPanel() {
-        dismissWalletPanelOrDialog();
-        showWalletPanelInternal(this);
+        if (mDAppsWalletController == null) {
+            showWalletPanelInternal(this);
+        } else if (!mDAppsWalletController.isShowingPanel()) {
+            mDAppsWalletController.showWalletPanel();
+        }
     }
 
     @Override
@@ -1188,21 +1184,18 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
                                                 .getRewardsOnboardingIconInvisibleTiming()));
     }
 
-    private void showShieldsMenu(View mBraveShieldsButton) {
+    private void showShieldsMenu() {
         Tab currentTab = getToolbarDataProvider().getTab();
         if (currentTab == null) {
             return;
         }
         try {
             URL url = new URL(currentTab.getUrl().getSpec());
-            // Don't show shields popup if protocol is not valid for shields.
             if (!isValidProtocolForShields(url.getProtocol())) {
                 return;
             }
-            mBraveShieldsHandler.show(mBraveShieldsButton, currentTab);
+            mUnifiedPanelHandler.show(this, currentTab);
         } catch (Exception e) {
-            // Do nothing if url is invalid.
-            // Just return w/o showing shields popup.
             return;
         }
     }
@@ -1223,6 +1216,8 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
             description = resources.getString(R.string.accessibility_toolbar_btn_home);
         } else if (v == mBraveWalletButton) {
             description = resources.getString(R.string.accessibility_toolbar_btn_brave_wallet);
+        } else if (v == mYouTubePipButton) {
+            description = resources.getString(R.string.accessibility_toolbar_btn_brave_pip);
         }
 
         return Toast.showAnchoredToast(context, v, description);
@@ -1234,46 +1229,10 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
     }
 
     @Override
-    public void onUrlFocusChange(boolean hasFocus) {
-        Context context = getContext();
-        String countryCode = Locale.getDefault().getCountry();
-        try {
-            if (hasFocus
-                    && PackageUtils.isFirstInstall(context)
-                    && BraveActivity.getBraveActivity().getActivityTab() != null
-                    && UrlUtilities.isNtpUrl(
-                            BraveActivity.getBraveActivity().getActivityTab().getUrl().getSpec())
-                    && !OnboardingPrefManager.getInstance().hasSearchEngineOnboardingShown()
-                    && OnboardingPrefManager.getInstance().getUrlFocusCount() == 1
-                    && !BRAVE_SEARCH_ENGINE_DEFAULT_REGIONS.contains(countryCode)) {
-                Intent searchActivityIntent = new Intent(context, SearchActivity.class);
-                searchActivityIntent.setAction(Intent.ACTION_VIEW);
-                context.startActivity(searchActivityIntent);
-            }
-
-        } catch (BraveActivity.BraveActivityNotFoundException e) {
-            Log.e(TAG, "onUrlFocusChange " + e);
-        }
-
-        // We need to enable the promo for later release.
-        // Delay showing the panel. Otherwise there are ANRs on holding onUrlFocusChange
-        /* PostTask.postTask(TaskTraits.UI_DEFAULT, () -> {
-            int appOpenCountForWidgetPromo = ChromeSharedPreferences.getInstance().readInt(
-                    BravePreferenceKeys.BRAVE_APP_OPEN_COUNT_FOR_WIDGET_PROMO);
-            if (hasFocus
-                    && appOpenCountForWidgetPromo >= BraveActivity.APP_OPEN_COUNT_FOR_WIDGET_PROMO)
-                mSearchWidgetPromoPanel.showIfNeeded(this);
-        }); */
-
-        if (OnboardingPrefManager.getInstance().getUrlFocusCount() == 0) {
-            OnboardingPrefManager.getInstance().updateUrlFocusCount();
-        }
-        super.onUrlFocusChange(hasFocus);
-    }
-
-    @Override
-    public void populateUrlAnimatorSetImpl(boolean showExpandedState,
-            int urlFocusToolbarButtonsDuration, int urlClearFocusTabStackDelayMs,
+    public void populateUrlAnimatorSetImpl(
+            boolean showExpandedState,
+            int urlFocusToolbarButtonsDuration,
+            int urlClearFocusTabStackDelayMs,
             List<Animator> animators) {
         if (mBraveShieldsButton != null) {
             Animator animator;
@@ -1312,6 +1271,10 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
     @Override
     public void updateModernLocationBarColorImpl(int color) {
         mCurrentToolbarColor = color;
+        // Inside the location bar the buttons have no background of their own to tint.
+        if (mBraveButtonsInLocationBar) {
+            return;
+        }
         if (mShieldsLayout != null) {
             mShieldsLayout.getBackground().setColorFilter(color, PorterDuff.Mode.SRC_IN);
         }
@@ -1320,6 +1283,9 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
         }
         if (mWalletLayout != null) {
             mWalletLayout.getBackground().setColorFilter(color, PorterDuff.Mode.SRC_IN);
+        }
+        if (mYouTubePipLayout != null) {
+            mYouTubePipLayout.getBackground().setColorFilter(color, PorterDuff.Mode.SRC_IN);
         }
     }
 
@@ -1334,23 +1300,33 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
         }
 
         if (tab == null) {
-            mBraveShieldsButton.setImageResource(R.drawable.btn_brave_off);
+            mBraveShieldsButton.setImageResource(
+                    R.drawable.ic_social_brave_monochrome_favicon_fullheight_color);
             return;
         }
         mBraveShieldsButton.setImageResource(
-                isShieldsOnForTab(tab) ? R.drawable.btn_brave : R.drawable.btn_brave_off);
+                isShieldsOnForTab(tab)
+                        ? R.drawable.ic_social_brave_release_favicon_fullheight_color
+                        : R.drawable.ic_social_brave_monochrome_favicon_fullheight_color);
 
         if (mRewardsLayout == null) return;
         if (isIncognito()) {
-            mRewardsLayout.setVisibility(View.GONE);
+            setRewardsLayoutVisibility(View.GONE);
             updateShieldsLayoutBackground(true);
         } else if (isNativeLibraryReady()
                 && mBraveRewardsNativeWorker != null
                 && mBraveRewardsNativeWorker.isSupported()
-                && !BravePrefServiceBridge.getInstance().getSafetynetCheckFailed()
                 && NtpUtil.shouldShowRewardsIcon()) {
-            mRewardsLayout.setVisibility(View.VISIBLE);
-            updateShieldsLayoutBackground(false);
+            // Check policy before showing rewards icon
+            Profile profile = Profile.fromWebContents(tab.getWebContents());
+            boolean isDisabled = BraveRewardsPolicy.isDisabledByPolicy(profile);
+            if (!isDisabled) {
+                setRewardsLayoutVisibility(View.VISIBLE);
+                updateShieldsLayoutBackground(false);
+            } else {
+                setRewardsLayoutVisibility(View.GONE);
+                updateShieldsLayoutBackground(true);
+            }
         }
     }
 
@@ -1375,22 +1351,11 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
         return false;
     }
 
-    public void dismissRewardsPanel() {
-        if (mRewardsPopup != null) {
-            mRewardsPopup.dismiss();
-            mRewardsPopup = null;
-        }
-    }
-
     public void dismissWalletPanelOrDialog() {
         if (mDAppsWalletController != null) {
             mDAppsWalletController.dismiss();
             mDAppsWalletController = null;
         }
-    }
-
-    public void onRewardsPanelDismiss() {
-        mRewardsPopup = null;
     }
 
     public void openRewardsPanel() {
@@ -1408,7 +1373,6 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
     public void onCompleteReset(boolean success) {
         if (success) {
             BraveRewardsHelper.resetRewards();
-            showOrHideRewardsBadge(false);
         }
     }
 
@@ -1495,12 +1459,25 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
 
     @Override
     public void onThemeColorChanged(int color, boolean shouldAnimate) {
+        // Shields and rewards are brand-colored and stay untinted.
+        ColorStateList tint =
+                ColorUtils.shouldUseLightForegroundOnBackground(color)
+                        ? mLightModeTint
+                        : mDarkModeTint;
         if (mWalletIcon != null) {
-            ImageViewCompat.setImageTintList(mWalletIcon,
-                    !ColorUtils.shouldUseLightForegroundOnBackground(color) ? mDarkModeTint
-                                                                            : mLightModeTint);
+            ImageViewCompat.setImageTintList(mWalletIcon, tint);
+        }
+        if (mYouTubePipButton != null) {
+            ImageViewCompat.setImageTintList(mYouTubePipButton, tint);
         }
 
+        // On the NTP ToolbarPhone paints the buttons with its own location bar color, which the
+        // text box color below does not match, e.g. over the bottom bar colored toolbar.
+        if (BraveReflectionUtil.equalTypes(this.getClass(), ToolbarPhone.class)
+                && !isIncognito()
+                && UrlUtilities.isNtpUrl(getToolbarDataProvider().getCurrentGurl())) {
+            return;
+        }
         final int textBoxColor =
                 ThemeUtils.getTextBoxColorForToolbarBackgroundInNonNativePage(
                         getContext(), color, isIncognito(), isCustomTab());
@@ -1508,14 +1485,15 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
     }
 
     /**
-     * BraveRewardsNativeWorker.PublisherObserver:
-     *   Update a 'verified publisher' checkmark on url bar BAT icon only if
-     *   no notifications are posted.
+     * BraveRewardsNativeWorker.PublisherObserver: Update a 'verified publisher' checkmark on url
+     * bar BAT icon only if no notifications are posted.
      */
     @Override
-    public void onFrontTabPublisherChanged(boolean verified) {
+    public void onFrontTabPublisherChanged(boolean verified, String publisherId) {
         mIsPublisherVerified = verified;
+        mPublisherId = publisherId;
         updateVerifiedPublisherMark();
+        maybeShowTermsOfServiceUpdateRequiredBadge();
     }
 
     private void updateVerifiedPublisherMark() {
@@ -1538,20 +1516,77 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
         }
     }
 
-    public void onBottomToolbarVisibilityChanged(boolean isVisible) {
-        mIsBottomToolbarVisible = isVisible;
+    public void onBottomControlsVisibilityChanged(boolean isVisible) {
+        mIsBottomControlsVisible = isVisible;
+        // The tab switcher and menu buttons are only Brave's to move between the top toolbar and
+        // the bottom while Brave's own bottom controls carry them. Upstream's bottom bar carries
+        // them instead, and ToolbarPhone hides the top ones for it, so showing them back here -
+        // which this does whenever the omnibox takes focus - would leave a second pair on top.
+        if (BottomToolbarConfiguration.isAndroidBottomBarEnabled()) {
+            return;
+        }
         if (BraveReflectionUtil.equalTypes(this.getClass(), ToolbarPhone.class)
                 && getMenuButtonCoordinator() != null) {
             getMenuButtonCoordinator().setVisibility(!isVisible);
             ToggleTabStackButton toggleTabStackButton = findViewById(R.id.tab_switcher_button);
             if (toggleTabStackButton != null) {
-                toggleTabStackButton.setVisibility(isTabSwitcherOnBottom() ? GONE : VISIBLE);
+                toggleTabStackButton.setVisibility(
+                        isTabSwitcherOnBottomControls() ? GONE : VISIBLE);
+            }
+        }
+    }
+
+    /**
+     * Anchors the Brave button row at the trailing end of the tablet location bar, so that the
+     * focus ring upstream draws around the text box encloses the shields and rewards buttons as
+     * well. The row is inflated as a child of the location bar (see toolbar_tablet.xml), which is a
+     * ConstraintLayout, so it has no usable constraints until they are set here.
+     */
+    private void maybeAnchorBraveButtonsInLocationBar() {
+        if (!BraveReflectionUtil.equalTypes(this.getClass(), ToolbarTablet.class)) {
+            return;
+        }
+
+        View braveButtons = findViewById(R.id.brave_toolbar_container);
+        View marginSpacer = findViewById(R.id.margin_spacer);
+        if (braveButtons == null || marginSpacer == null) {
+            return;
+        }
+        ConstraintLayout.LayoutParams spacerParams =
+                (ConstraintLayout.LayoutParams) marginSpacer.getLayoutParams();
+
+        Resources resources = getResources();
+        ConstraintLayout.LayoutParams params =
+                new ConstraintLayout.LayoutParams(
+                        ConstraintLayout.LayoutParams.WRAP_CONTENT,
+                        resources.getDimensionPixelSize(R.dimen.modern_toolbar_background_size));
+        params.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID;
+        params.topToTop = ConstraintLayout.LayoutParams.PARENT_ID;
+        params.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
+        params.setMarginEnd(
+                resources.getDimensionPixelSize(R.dimen.location_bar_url_action_offset));
+        braveButtons.setLayoutParams(params);
+
+        // Every upstream action button chain ends at |margin_spacer|, and the barriers that keep
+        // the URL text clear of those buttons reference it, so re-anchoring it ahead of the Brave
+        // row is enough to make room for the row.
+        spacerParams.startToEnd = ConstraintLayout.LayoutParams.UNSET;
+        spacerParams.endToStart = braveButtons.getId();
+        marginSpacer.setLayoutParams(spacerParams);
+
+        mBraveButtonsInLocationBar = true;
+        // The location bar paints the text box behind the buttons now, so the segment drawables
+        // that continue it on phones would only double up here.
+        for (View layout :
+                new View[] {mYouTubePipLayout, mWalletLayout, mShieldsLayout, mRewardsLayout}) {
+            if (layout != null) {
+                layout.setBackground(null);
             }
         }
     }
 
     private void updateShieldsLayoutBackground(boolean rounded) {
-        if (mShieldsLayout == null) {
+        if (mShieldsLayout == null || mBraveButtonsInLocationBar) {
             return;
         }
 
@@ -1563,12 +1598,14 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
         updateModernLocationBarColorImpl(mCurrentToolbarColor);
     }
 
-    private boolean isTabSwitcherOnBottom() {
-        return mIsBottomToolbarVisible && BottomToolbarVariationManager.isTabSwitcherOnBottom();
+    private boolean isTabSwitcherOnBottomControls() {
+        return mIsBottomControlsVisible
+                && BottomToolbarVariationManager.isTabSwitcherOnBottomControls();
     }
 
-    private boolean isMenuButtonOnBottom() {
-        return mIsBottomToolbarVisible && BottomToolbarVariationManager.isMenuButtonOnBottom();
+    private boolean isMenuButtonOnBottomControls() {
+        return mIsBottomControlsVisible
+                && BottomToolbarVariationManager.isMenuButtonOnBottomControls();
     }
 
     @Override
@@ -1576,22 +1613,41 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
             ToolbarDataProvider toolbarDataProvider,
             ToolbarTabController tabController,
             MenuButtonCoordinator menuButtonCoordinator,
+            @Nullable ToggleTabStackButtonCoordinator tabSwitcherButtonCoordinator,
             HistoryDelegate historyDelegate,
-            BooleanSupplier partnerHomepageEnabledSupplier,
-            OfflineDownloader offlineDownloader,
             UserEducationHelper userEducationHelper,
-            ObservableSupplier<Tracker> trackerSupplier) {
+            MonotonicObservableSupplier<Tracker> trackerSupplier,
+            ToolbarProgressBar progressBar,
+            @Nullable ReloadButtonCoordinator reloadButtonCoordinator,
+            @Nullable BackButtonCoordinator backButtonCoordinator,
+            @Nullable ForwardButtonCoordinator forwardButtonCoordinator,
+            HomeButtonCoordinator homeButtonCoordinator,
+            @Nullable SigninButtonCoordinator signinButtonCoordinator,
+            ThemeColorProvider themeColorProvider,
+            IncognitoStateProvider incognitoStateProvider,
+            @Nullable Supplier<Integer> incognitoWindowCountSupplier,
+            WindowAndroid windowAndroid) {
         super.initialize(
                 toolbarDataProvider,
                 tabController,
                 menuButtonCoordinator,
+                tabSwitcherButtonCoordinator,
                 historyDelegate,
-                partnerHomepageEnabledSupplier,
-                offlineDownloader,
                 userEducationHelper,
-                trackerSupplier);
+                trackerSupplier,
+                progressBar,
+                reloadButtonCoordinator,
+                backButtonCoordinator,
+                forwardButtonCoordinator,
+                homeButtonCoordinator,
+                signinButtonCoordinator,
+                themeColorProvider,
+                incognitoStateProvider,
+                incognitoWindowCountSupplier,
+                windowAndroid);
 
-        BraveMenuButtonCoordinator.setMenuFromBottom(isMenuButtonOnBottom());
+        BraveMenuButtonCoordinator.setMenuFromBottom(
+                isMenuButtonOnBottomControls() || isMenuOnBottomWithBottomAddressBar());
     }
 
     public void updateWalletBadgeVisibility(boolean visible) {
@@ -1600,7 +1656,11 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
     }
 
     public void updateMenuButtonState() {
-        BraveMenuButtonCoordinator.setMenuFromBottom(mIsBottomToolbarVisible);
+        if (BottomToolbarConfiguration.isBraveBottomControlsEnabled()) {
+            BraveMenuButtonCoordinator.setMenuFromBottom(mIsBottomControlsVisible);
+        } else {
+            BraveMenuButtonCoordinator.setMenuFromBottom(isMenuOnBottomWithBottomAddressBar());
+        }
     }
 
     @Override
@@ -1642,18 +1702,149 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
             mRewardsLayout.draw(canvas);
             canvas.restore();
         }
+        if (mYouTubePipLayout != null && mYouTubePipLayout.getVisibility() != View.GONE) {
+            canvas.save();
+            ViewUtils.translateCanvasToView(toolbarButtonsContainer, mYouTubePipLayout, canvas);
+            mYouTubePipLayout.draw(canvas);
+            canvas.restore();
+        }
     }
 
     @Override
-    public void onMediaFilesUpdated(Url pageUrl, PlaylistItem[] items) {
+    public void onMediaFilesUpdated(Url pageUrl, PlaylistItem[] playlistItems) {
         Tab currentTab = getToolbarDataProvider().getTab();
         if (currentTab == null || !pageUrl.url.equals(currentTab.getUrl().getSpec())) {
             return;
         }
-        mShouldShowPlaylistMenu = true;
-        if (ChromeSharedPreferences.getInstance()
-                .readBoolean(BravePreferenceKeys.PREF_ADD_TO_PLAYLIST_BUTTON, true)) {
-            showPlaylistButton(items);
+        if (playlistItems.length > 0 && !UrlUtilities.isNtpUrl(currentTab.getUrl().getSpec())) {
+            mShouldShowPlaylistMenu = true;
+            if (ChromeSharedPreferences.getInstance()
+                    .readBoolean(BravePreferenceKeys.PREF_ADD_TO_PLAYLIST_BUTTON, true)) {
+                showPlaylistButton(playlistItems);
+            }
         }
+    }
+
+    private boolean isMenuOnBottomWithBottomAddressBar() {
+        // If address bar is not on bottom, then menu is not on bottom too.
+        if (!BottomToolbarConfiguration.isToolbarBottomAnchored()) {
+            return false;
+        }
+        // Menu can be on bottom only with ToolbarPhone.
+        if (!BraveReflectionUtil.equalTypes(this.getClass(), ToolbarPhone.class)) {
+            return false;
+        }
+        // In overview mode the menu is on top.
+        Context context = getContext();
+        if (context instanceof BraveActivity && ((BraveActivity) context).isInOverviewMode()) {
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        maybeHideTopTabSwitcherButton();
+
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+
+        maybeHideRewardsLayout(MeasureSpec.getSize(widthMeasureSpec));
+    }
+
+    /**
+     * Re-enforces GONE on the top toolbar's tab switcher button when Brave's tab switcher lives on
+     * the bottom toolbar. ToolbarPhone.updateButtonVisibility() (and related upstream paths) calls
+     * setHasSpaceToShow(true) on the tab switcher coordinator, which forces the button VISIBLE and
+     * overrides the GONE state set in onBottomControlsVisibilityChanged.
+     */
+    private void maybeHideTopTabSwitcherButton() {
+        if (!isTabSwitcherOnBottomControls()) {
+            return;
+        }
+        View toggleTabStackButton = findViewById(R.id.tab_switcher_button);
+        if (toggleTabStackButton != null && toggleTabStackButton.getVisibility() != GONE) {
+            toggleTabStackButton.setVisibility(GONE);
+        }
+    }
+
+    /**
+     * Updates the rewards layout visibility on tablet. The layout is shown only when all of the
+     * following are true: the current tab is not incognito, the toolbar width is at least the
+     * minimum tablet width (same threshold as the existing toolbar button visibility logic in
+     * ToolbarTablet), rewards are not disabled by policy, and the native rewards worker is
+     * available and reports rewards as supported. Also updates the shields layout background to
+     * match the resulting rewards layout visibility.
+     */
+    private void maybeHideRewardsLayout(int width) {
+        // Only hide the rewards layout on tablet devices, like it is done in the upstream code.
+        if (!BraveReflectionUtil.equalTypes(this.getClass(), ToolbarTablet.class)) {
+            return;
+        }
+
+        if (mRewardsLayout == null || !NtpUtil.shouldShowRewardsIcon()) {
+            return;
+        }
+
+        Tab tab = getToolbarDataProvider().getTab();
+        Profile profile = tab != null ? Profile.fromWebContents(tab.getWebContents()) : null;
+        boolean shouldShowRewards =
+                !isIncognito()
+                        && width
+                                >= DeviceFormFactor.getNonMultiDisplayMinimumTabletWidthPx(
+                                        getContext())
+                        && !BraveRewardsPolicy.isDisabledByPolicy(profile)
+                        && mBraveRewardsNativeWorker != null
+                        && mBraveRewardsNativeWorker.isSupported();
+        setRewardsLayoutVisibility(shouldShowRewards ? View.VISIBLE : View.GONE);
+        // Update the shields layout background to match the rewards layout visibility.
+        updateShieldsLayoutBackground(!shouldShowRewards);
+    }
+
+    public void maybeShowTermsOfServiceUpdateRequiredBadge() {
+        if (mBraveRewardsNativeWorker != null
+                && mBraveRewardsNativeWorker.isRewardsEnabled()
+                && mBraveRewardsNativeWorker.isSupported()
+                && mBraveRewardsNativeWorker.isTermsOfServiceUpdateRequired()) {
+            showOrHideRewardsBadge(true);
+        }
+    }
+
+    /**
+     * Completes rewards-related initialization that should happen after policy check. This includes
+     * updating shields layout background and setting up rewards observers.
+     */
+    private void completeRewardsInitialization() {
+        maybeShowTermsOfServiceUpdateRequiredBadge();
+        if (mShieldsLayout != null) {
+            updateShieldsLayoutBackground(
+                    !(mRewardsLayout != null && mRewardsLayout.getVisibility() == View.VISIBLE));
+            mShieldsLayout.setVisibility(View.VISIBLE);
+        }
+        if (mBraveRewardsNativeWorker != null) {
+            mBraveRewardsNativeWorker.addObserver(this);
+            mBraveRewardsNativeWorker.addPublisherObserver(this);
+            mBraveRewardsNativeWorker.getAllNotifications();
+        }
+    }
+
+    /**
+     * Checks if Brave Rewards is disabled by policy and updates the toolbar rewards button
+     * visibility accordingly. This ensures that when Brave Rewards is disabled by policy, the
+     * rewards icon in the toolbar is force-hidden regardless of user preference.
+     */
+    private void checkRewardsPolicyAndUpdateToolbarButton() {
+        Tab currentTab = getToolbarDataProvider().getTab();
+        Profile profile =
+                currentTab != null ? Profile.fromWebContents(currentTab.getWebContents()) : null;
+
+        boolean isDisabled = BraveRewardsPolicy.isDisabledByPolicy(profile);
+        // Only show if policy allows (not disabled)
+        if (!isDisabled) {
+            setRewardsLayoutVisibility(View.VISIBLE);
+        }
+        // If policy disables rewards, keep it hidden (default is GONE)
+
+        // Complete the rest of initialization after policy check
+        completeRewardsInitialization();
     }
 }

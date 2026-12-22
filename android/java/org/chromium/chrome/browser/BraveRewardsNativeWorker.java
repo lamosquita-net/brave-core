@@ -10,6 +10,7 @@ package org.chromium.chrome.browser;
 import android.os.Handler;
 
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
@@ -17,6 +18,7 @@ import org.jni_zero.NativeMethods;
 import org.json.JSONException;
 
 import org.chromium.brave_rewards.mojom.PublisherStatus;
+import org.chromium.chrome.browser.rewards.adaptive_captcha.AdaptiveCaptchaHelper;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.embedder_support.util.UrlConstants;
 
@@ -25,13 +27,13 @@ import java.util.List;
 
 @JNINamespace("chrome::android")
 public class BraveRewardsNativeWorker {
-    /**
-     * Allows to monitor a front tab publisher changes.
-     */
-    public interface PublisherObserver { void onFrontTabPublisherChanged(boolean verified); }
+    /** Allows to monitor a front tab publisher changes. */
+    public interface PublisherObserver {
+        void onFrontTabPublisherChanged(boolean verified, String publisherId);
+    }
 
     // Rewards notifications
-    // Taken from components/brave_rewards/browser/rewards_notification_service.h
+    // Taken from components/brave_rewards/content/rewards_notification_service.h
     public static final int REWARDS_NOTIFICATION_INVALID = 0;
     public static final int REWARDS_NOTIFICATION_AUTO_CONTRIBUTE = 1;
     public static final int REWARDS_NOTIFICATION_FAILED_CONTRIBUTION = 4;
@@ -47,14 +49,11 @@ public class BraveRewardsNativeWorker {
     public static final int BAT_NOT_ALLOWED = 25;
     public static final int SAFETYNET_ATTESTATION_FAILED = 27;
 
-    private static final int REWARDS_UNKNOWN = 0;
-    private static final int REWARDS_DISABLED = 1;
-    private static final int REWARDS_ENABLED = 2;
     private String mFrontTabUrl;
     private static final Handler sHandler = new Handler();
 
-    private List<BraveRewardsObserver> mObservers;
-    private List<PublisherObserver> mFrontTabPublisherObservers;
+    private final List<BraveRewardsObserver> mObservers;
+    private final List<PublisherObserver> mFrontTabPublisherObservers;
     private long mNativeBraveRewardsNativeWorker;
 
     private static BraveRewardsNativeWorker sInstance;
@@ -65,7 +64,10 @@ public class BraveRewardsNativeWorker {
             if (sInstance == null) {
                 sInstance = new BraveRewardsNativeWorker();
                 sInstance.init();
-          }
+                if (sInstance.mNativeBraveRewardsNativeWorker == 0) {
+                    sInstance = null;
+                }
+            }
         }
         return sInstance;
     }
@@ -81,6 +83,11 @@ public class BraveRewardsNativeWorker {
       }
     }
 
+    /**
+     * A finalizer is required to ensure that the native object associated with this descriptor gets
+     * torn down, otherwise there would be a memory leak.
+     */
+    @SuppressWarnings("Finalize")
     @Override
     protected void finalize() {
         destroy();
@@ -118,15 +125,15 @@ public class BraveRewardsNativeWorker {
     }
 
     public void onNotifyFrontTabUrlChanged(int tabId, String url) {
-        boolean chromeUrl = url.startsWith(UrlConstants.CHROME_SCHEME);
+        boolean internalUrl = url.startsWith(UrlConstants.CHROME_SCHEME);
         boolean newUrl = (mFrontTabUrl == null || !mFrontTabUrl.equals(url));
-        if (chromeUrl) {
+        if (internalUrl) {
             // Don't query 'GetPublisherInfo' and post response now.
             sHandler.post(
                     new Runnable() {
                         @Override
                         public void run() {
-                            notifyPublisherObservers(false);
+                            notifyPublisherObservers(false, "");
                         }
                     });
         } else if (newUrl) {
@@ -136,9 +143,9 @@ public class BraveRewardsNativeWorker {
         mFrontTabUrl = url;
     }
 
-    private void notifyPublisherObservers(boolean verified) {
+    private void notifyPublisherObservers(boolean verified, String publisherId) {
         for (PublisherObserver observer : mFrontTabPublisherObservers) {
-            observer.onFrontTabPublisherChanged(verified);
+            observer.onFrontTabPublisherChanged(verified, publisherId);
         }
     }
 
@@ -272,25 +279,34 @@ public class BraveRewardsNativeWorker {
         }
     }
 
-    public String getCaptchaSolutionURL(String paymentId, String captchaId) {
+    public void startAttestation(String captchaId, String paymentId) {
         synchronized (sLock) {
-            return BraveRewardsNativeWorkerJni.get().getCaptchaSolutionURL(
-                    mNativeBraveRewardsNativeWorker, paymentId, captchaId);
+            BraveRewardsNativeWorkerJni.get()
+                    .startAttestation(mNativeBraveRewardsNativeWorker, captchaId, paymentId);
         }
     }
 
-    public String getAttestationURL() {
+    public void attestPaymentId(
+            String captchaId,
+            String paymentId,
+            String integrityToken,
+            String uniqueValue,
+            String packageName) {
         synchronized (sLock) {
-            return BraveRewardsNativeWorkerJni.get().getAttestationURL(
-                    mNativeBraveRewardsNativeWorker);
+            BraveRewardsNativeWorkerJni.get()
+                    .attestPaymentId(
+                            mNativeBraveRewardsNativeWorker,
+                            captchaId,
+                            paymentId,
+                            integrityToken,
+                            uniqueValue,
+                            packageName);
         }
     }
 
-    public String getAttestationURLWithPaymentId(String paymentId) {
-        synchronized (sLock) {
-            return BraveRewardsNativeWorkerJni.get().getAttestationURLWithPaymentId(
-                    mNativeBraveRewardsNativeWorker, paymentId);
-        }
+    @CalledByNative
+    public void onAttestationNeedsIntegrityToken(String captchaId, String paymentId, String nonce) {
+        AdaptiveCaptchaHelper.fetchPlayIntegrityToken(captchaId, paymentId, nonce);
     }
 
     public String getPublisherFavIconURL(int tabId) {
@@ -332,13 +348,6 @@ public class BraveRewardsNativeWorker {
         synchronized (sLock) {
             return BraveRewardsNativeWorkerJni.get().getPublisherStatus(
                     mNativeBraveRewardsNativeWorker, tabId);
-        }
-    }
-
-    public void includeInAutoContribution(int tabId, boolean exclude) {
-        synchronized (sLock) {
-            BraveRewardsNativeWorkerJni.get().includeInAutoContribution(
-                    mNativeBraveRewardsNativeWorker, tabId, exclude);
         }
     }
 
@@ -401,20 +410,6 @@ public class BraveRewardsNativeWorker {
         synchronized (sLock) {
             return BraveRewardsNativeWorkerJni.get().getPublisherRecurrentDonationAmount(
                     mNativeBraveRewardsNativeWorker, publisher);
-        }
-    }
-
-    public void getAutoContributeProperties() {
-        synchronized (sLock) {
-            BraveRewardsNativeWorkerJni.get().getAutoContributeProperties(
-                    mNativeBraveRewardsNativeWorker);
-        }
-    }
-
-    public boolean isAutoContributeEnabled() {
-        synchronized (sLock) {
-            return BraveRewardsNativeWorkerJni.get().isAutoContributeEnabled(
-                    mNativeBraveRewardsNativeWorker);
         }
     }
 
@@ -537,27 +532,6 @@ public class BraveRewardsNativeWorker {
         }
     }
 
-    public void setAutoContributeEnabled(boolean isSetAutoContributeEnabled) {
-        synchronized (sLock) {
-            BraveRewardsNativeWorkerJni.get().setAutoContributeEnabled(
-                    mNativeBraveRewardsNativeWorker, isSetAutoContributeEnabled);
-        }
-    }
-
-    public void setAutoContributionAmount(double amount) {
-        synchronized (sLock) {
-            BraveRewardsNativeWorkerJni.get().setAutoContributionAmount(
-                    mNativeBraveRewardsNativeWorker, amount);
-        }
-    }
-
-    public void getAutoContributionAmount() {
-        synchronized (sLock) {
-            BraveRewardsNativeWorkerJni.get().getAutoContributionAmount(
-                    mNativeBraveRewardsNativeWorker);
-        }
-    }
-
     public String getPayoutStatus() {
         synchronized (sLock) {
             return BraveRewardsNativeWorkerJni.get().getPayoutStatus(
@@ -607,10 +581,10 @@ public class BraveRewardsNativeWorker {
     }
 
     @CalledByNative
-    public void onPublisherInfo(int tabId) {
+    public void onPublisherInfo(int tabId, String publisherId) {
         int pubStatus = getPublisherStatus(tabId);
         boolean verified = pubStatus != PublisherStatus.NOT_VERIFIED;
-        notifyPublisherObservers(verified);
+        notifyPublisherObservers(verified, publisherId);
 
         // Notify BraveRewardsObserver (panel).
         for (BraveRewardsObserver observer : mObservers) {
@@ -643,20 +617,6 @@ public class BraveRewardsNativeWorker {
     public void onNotificationDeleted(String id) {
         for (BraveRewardsObserver observer : mObservers) {
             observer.onNotificationDeleted(id);
-        }
-    }
-
-    @CalledByNative
-    public void onGetAutoContributeProperties() {
-        for (BraveRewardsObserver observer : mObservers) {
-            observer.onGetAutoContributeProperties();
-        }
-    }
-
-    @CalledByNative
-    public void onGetAutoContributionAmount(double amount) {
-        for (BraveRewardsObserver observer : mObservers) {
-            observer.onGetAutoContributionAmount(amount);
         }
     }
 
@@ -772,12 +732,18 @@ public class BraveRewardsNativeWorker {
         }
     }
 
+    // Public so that tests outside this package can mock the rewards natives.
+    @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     @NativeMethods
-    interface Natives {
+    public interface Natives {
         void init(BraveRewardsNativeWorker caller);
+
         void destroy(long nativeBraveRewardsNativeWorker);
+
         boolean isSupported(long nativeBraveRewardsNativeWorker);
+
         boolean isSupportedSkipRegionCheck(long nativeBraveRewardsNativeWorker);
+
         boolean isRewardsEnabled(long nativeBraveRewardsNativeWorker);
 
         boolean shouldShowSelfCustodyInvite(long nativeBraveRewardsNativeWorker);
@@ -793,22 +759,36 @@ public class BraveRewardsNativeWorker {
         double[] getTipChoices(long nativeBraveRewardsNativeWorker);
 
         double getWalletRate(long nativeBraveRewardsNativeWorker);
+
         void getPublisherInfo(long nativeBraveRewardsNativeWorker, int tabId, String host);
+
         String getPublisherURL(long nativeBraveRewardsNativeWorker, int tabId);
-        String getCaptchaSolutionURL(
-                long nativeBraveRewardsNativeWorker, String paymentId, String captchaId);
-        String getAttestationURL(long nativeBraveRewardsNativeWorker);
-        String getAttestationURLWithPaymentId(
-                long nativeBraveRewardsNativeWorker, String paymentId);
+
+        void startAttestation(
+                long nativeBraveRewardsNativeWorker, String captchaId, String paymentId);
+
+        void attestPaymentId(
+                long nativeBraveRewardsNativeWorker,
+                String captchaId,
+                String paymentId,
+                String integrityToken,
+                String uniqueValue,
+                String packageName);
+
         String getPublisherFavIconURL(long nativeBraveRewardsNativeWorker, int tabId);
+
         String getPublisherName(long nativeBraveRewardsNativeWorker, int tabId);
+
         String getPublisherId(long nativeBraveRewardsNativeWorker, int tabId);
+
         int getPublisherPercent(long nativeBraveRewardsNativeWorker, int tabId);
+
         boolean getPublisherExcluded(long nativeBraveRewardsNativeWorker, int tabId);
+
         int getPublisherStatus(long nativeBraveRewardsNativeWorker, int tabId);
-        void includeInAutoContribution(
-                long nativeBraveRewardsNativeWorker, int tabId, boolean exclude);
+
         void removePublisherFromMap(long nativeBraveRewardsNativeWorker, int tabId);
+
         void getCurrentBalanceReport(long nativeBraveRewardsNativeWorker);
 
         void donate(
@@ -825,10 +805,6 @@ public class BraveRewardsNativeWorker {
 
         boolean isCurrentPublisherInRecurrentDonations(
                 long nativeBraveRewardsNativeWorker, String publisher);
-
-        void getAutoContributeProperties(long nativeBraveRewardsNativeWorker);
-
-        boolean isAutoContributeEnabled(long nativeBraveRewardsNativeWorker);
 
         void getReconcileStamp(long nativeBraveRewardsNativeWorker);
 
@@ -857,15 +833,17 @@ public class BraveRewardsNativeWorker {
         void recordPanelTrigger(long nativeBraveRewardsNativeWorker);
 
         void createRewardsWallet(long nativeBraveRewardsNativeWorker, String countryCode);
+
         void getRewardsParameters(long nativeBraveRewardsNativeWorker);
+
         double getVbatDeadline(long nativeBraveRewardsNativeWorker);
+
         void getUserType(long nativeBraveRewardsNativeWorker);
+
         void fetchBalance(long nativeBraveRewardsNativeWorker);
-        void setAutoContributeEnabled(
-                long nativeBraveRewardsNativeWorker, boolean isSetAutoContributeEnabled);
-        void setAutoContributionAmount(long nativeBraveRewardsNativeWorker, double amount);
-        void getAutoContributionAmount(long nativeBraveRewardsNativeWorker);
+
         void getAdsAccountStatement(long nativeBraveRewardsNativeWorker);
+
         String getPayoutStatus(long nativeBraveRewardsNativeWorker);
     }
 }

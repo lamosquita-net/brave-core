@@ -5,6 +5,8 @@
 
 package org.chromium.chrome.browser.shields;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
+
 import android.os.Bundle;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -19,43 +21,61 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 
+import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.brave_shields.mojom.FilterListAndroidHandler;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.BraveRewardsHelper;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
+import org.chromium.chrome.browser.settings.BottomInsetViewProvider;
 import org.chromium.chrome.browser.settings.BravePreferenceFragment;
-import org.chromium.mojo.bindings.ConnectionErrorHandler;
-import org.chromium.mojo.system.MojoException;
-import org.chromium.ui.text.NoUnderlineClickableSpan;
+import org.chromium.chrome.browser.theme.BraveDynamicColors;
+import org.chromium.ui.text.ChromeClickableSpan;
 import org.chromium.ui.widget.Toast;
 
+@NullMarked
 public class CreateCustomFiltersFragment extends BravePreferenceFragment
-        implements ConnectionErrorHandler {
+        implements BottomInsetViewProvider {
     public static final String BRAVE_ADBLOCK_FILTER_SYNTAX_PAGE =
-            "https://support.brave.com/hc/en-us/articles/6449369961741";
+            "https://support.brave.app/hc/en-us/articles/6449369961741";
 
-    private FilterListAndroidHandler mFilterListAndroidHandler;
+    private @Nullable FilterListAndroidHandler mFilterListAndroidHandler;
     private EditText mEtCustomFilters;
+    private final SettableMonotonicObservableSupplier<String> mPageTitle =
+            ObservableSuppliers.createMonotonic();
 
     @Override
     public View onCreateView(
-            LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+            LayoutInflater inflater,
+            @Nullable ViewGroup container,
+            @Nullable Bundle savedInstanceState) {
         return inflater.inflate(R.layout.fragment_create_custom_filters, container, false);
     }
 
     @Override
-    public void onActivityCreated(Bundle savedInstanceState) {
-        if (getActivity() != null) {
-            getActivity().setTitle(R.string.create_custom_filters_title);
-        }
+    public View getBottomInsetView(View fragmentView) {
+        return fragmentView;
+    }
+
+    @Override
+    public void onActivityCreated(@Nullable Bundle savedInstanceState) {
+        mPageTitle.set(getString(R.string.create_custom_filters_title));
         super.onActivityCreated(savedInstanceState);
 
         setData();
     }
 
+    @Override
+    public MonotonicObservableSupplier<String> getPageTitle() {
+        return mPageTitle;
+    }
+
     private void setData() {
         initFilterListAndroidHandler();
-        mEtCustomFilters = getView().findViewById(R.id.enter_custom_filters);
+        mEtCustomFilters = assumeNonNull(getView()).findViewById(R.id.enter_custom_filters);
         TextView tvSummary = getView().findViewById(R.id.summary);
         String summaryText =
                 String.format(
@@ -66,10 +86,11 @@ public class CreateCustomFiltersFragment extends BravePreferenceFragment
                 new SpannableString(summaryTextSpanned.toString());
 
         if (getActivity() != null) {
-            NoUnderlineClickableSpan summaryTextClickableSpan =
-                    new NoUnderlineClickableSpan(
-                            getActivity(),
-                            R.color.brave_link,
+            ChromeClickableSpan summaryTextClickableSpan =
+                    new ChromeClickableSpan(
+                            BraveDynamicColors.getTextButtonColor(
+                                    requireContext().getTheme(),
+                                    requireContext().getColor(R.color.brave_link)),
                             (textView) -> {
                                 CustomTabActivity.showInfoPage(
                                         getActivity(), BRAVE_ADBLOCK_FILTER_SYNTAX_PAGE);
@@ -86,17 +107,12 @@ public class CreateCustomFiltersFragment extends BravePreferenceFragment
         }
 
         Button saveBtn = getView().findViewById(R.id.btn_save);
+        BraveDynamicColors.applyToFilledButtonIfEnabled(saveBtn);
         saveBtn.setOnClickListener(
                 view -> {
                     updateCustomFilters();
                 });
         getCustomFilters();
-    }
-
-    @Override
-    public void onConnectionError(MojoException e) {
-        mFilterListAndroidHandler = null;
-        initFilterListAndroidHandler();
     }
 
     private void initFilterListAndroidHandler() {
@@ -105,7 +121,8 @@ public class CreateCustomFiltersFragment extends BravePreferenceFragment
         }
 
         mFilterListAndroidHandler =
-                FilterListServiceFactory.getInstance().getFilterListAndroidHandler(this);
+                FilterListServiceFactory.getInstance()
+                        .getFilterListAndroidHandler(getProfile(), null);
     }
 
     private void getCustomFilters() {
@@ -145,6 +162,7 @@ public class CreateCustomFiltersFragment extends BravePreferenceFragment
     public void onDestroy() {
         if (mFilterListAndroidHandler != null) {
             mFilterListAndroidHandler.close();
+            mFilterListAndroidHandler = null;
         }
         super.onDestroy();
     }

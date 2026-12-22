@@ -17,7 +17,6 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-import org.chromium.base.Callbacks;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.crypto_wallet.util.AndroidUtils;
 import org.chromium.chrome.browser.crypto_wallet.util.Utils;
@@ -28,16 +27,37 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class TwoLineItemRecyclerViewAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+    /**
+     * A generic 1-argument callback.
+     *
+     * @param <T1> The type of the first argument.
+     */
+    public interface Callback1<T1> {
+        /** Call the callback. */
+        void call(T1 arg1);
+    }
+
+    /**
+     * A generic 2-argument callback.
+     *
+     * @param <T1> The type of the first argument.
+     * @param <T2> The type of the second argument.
+     */
+    public interface Callback2<T1, T2> {
+        /** Call the callback. */
+        void call(T1 arg1, T2 arg2);
+    }
+
     private List<TwoLineItem> mValues;
     private final ExecutorService mExecutor;
     private final Handler mHandler;
-    private ADAPTER_VIEW_ORIENTATION mItemViewOrientation;
+    private final AdapterViewOrientation mItemViewOrientation;
     private LayoutInflater mLayoutInflater;
     public int mSubTextAlignment;
     public int mDividerMargin;
 
     public TwoLineItemRecyclerViewAdapter(
-            List<TwoLineItem> items, ADAPTER_VIEW_ORIENTATION orientation) {
+            List<TwoLineItem> items, AdapterViewOrientation orientation) {
         mValues = items;
         mItemViewOrientation = orientation;
         mExecutor = Executors.newSingleThreadExecutor();
@@ -46,7 +66,7 @@ public class TwoLineItemRecyclerViewAdapter extends RecyclerView.Adapter<Recycle
     }
 
     public TwoLineItemRecyclerViewAdapter(List<TwoLineItem> items) {
-        this(items, ADAPTER_VIEW_ORIENTATION.VERTICAL);
+        this(items, AdapterViewOrientation.VERTICAL);
     }
 
     @NonNull
@@ -70,7 +90,7 @@ public class TwoLineItemRecyclerViewAdapter extends RecyclerView.Adapter<Recycle
                             .inflate(R.layout.item_fragment_two_line_single_text, parent, false));
         }
         int layout = R.layout.item_fragment_two_line_item;
-        if (ADAPTER_VIEW_ORIENTATION.HORIZONTAL == mItemViewOrientation) {
+        if (AdapterViewOrientation.HORIZONTAL == mItemViewOrientation) {
             layout = R.layout.item_two_line_horizontal;
         }
         return new ViewHolder(getInflater(parent.getContext()).inflate(layout, parent, false));
@@ -89,7 +109,7 @@ public class TwoLineItemRecyclerViewAdapter extends RecyclerView.Adapter<Recycle
         if (twoLineItem.getType() == TwoLineItem.TYPE_TEXT) {
             ViewHolder viewHolder = (ViewHolder) holder;
             // Only vertical layout support image icon and blockies
-            if (ADAPTER_VIEW_ORIENTATION.VERTICAL == mItemViewOrientation) {
+            if (AdapterViewOrientation.VERTICAL == mItemViewOrientation) {
                 AndroidUtils.gone(viewHolder.mIvIconContainer);
             }
             if (mSubTextAlignment != 0) {
@@ -108,18 +128,23 @@ public class TwoLineItemRecyclerViewAdapter extends RecyclerView.Adapter<Recycle
                 viewHolder.mTvSubtitle.setText(itemDataSourceText.subTitle);
             }
 
-            if (ADAPTER_VIEW_ORIENTATION.VERTICAL == mItemViewOrientation
+            if (AdapterViewOrientation.VERTICAL == mItemViewOrientation
                     && itemDataSourceText.imageType == ImageType.BLOCKIE) {
                 AndroidUtils.show(viewHolder.mIvIconContainer);
-                Utils.setTextGeneratedBlockies(mExecutor, mHandler, viewHolder.mIvIcon,
-                        itemDataSourceText.imgData, true, false);
+                Utils.setTextGeneratedBlockies(
+                        mExecutor,
+                        mHandler,
+                        viewHolder.mIvIcon,
+                        itemDataSourceText.imgData,
+                        true,
+                        false);
             }
             if (itemDataSourceText.updateViewCb != null) {
                 itemDataSourceText.updateViewCb.call(viewHolder.mTvTitle, viewHolder.mTvSubtitle);
             }
         } else if (twoLineItem.getType() == TwoLineItem.TYPE_HEADER) {
             ViewHolder viewHolder = (ViewHolder) holder;
-            if (ADAPTER_VIEW_ORIENTATION.VERTICAL == mItemViewOrientation) {
+            if (AdapterViewOrientation.VERTICAL == mItemViewOrientation) {
                 AndroidUtils.gone(viewHolder.mIvIconContainer);
             }
             TwoLineItemHeader itemDataSourceHeader = (TwoLineItemHeader) twoLineItem;
@@ -178,11 +203,13 @@ public class TwoLineItemRecyclerViewAdapter extends RecyclerView.Adapter<Recycle
             mTvText = itemView.findViewById(R.id.item_fragment_two_line_text);
         }
     }
+
     public interface TwoLineItem {
         int TYPE_TEXT = 1;
         int TYPE_HEADER = 2;
         int TYPE_DIVIDER = 3;
         int TYPE_SINGLE = 4;
+
         int getType();
     }
 
@@ -192,10 +219,10 @@ public class TwoLineItemRecyclerViewAdapter extends RecyclerView.Adapter<Recycle
         public ImageType imageType;
         public String imgData;
 
-        private Callbacks.Callback2<TextView, TextView> updateViewCb;
+        public Callback2<TextView, TextView> updateViewCb;
 
-        public TwoLineItemText(String title, String subTitle,
-                Callbacks.Callback2<TextView, TextView> customUiChanges) {
+        public TwoLineItemText(
+                String title, String subTitle, Callback2<TextView, TextView> customUiChanges) {
             this(title, subTitle);
             this.updateViewCb = customUiChanges;
         }
@@ -241,17 +268,25 @@ public class TwoLineItemRecyclerViewAdapter extends RecyclerView.Adapter<Recycle
 
     public static class TwoLineSingleText implements TwoLineItem {
         public String mText;
-        public Callbacks.Callback1<TextView> updateViewCb;
+        public Callback1<TextView> updateViewCb;
 
         public TwoLineSingleText() {
             mText = "";
         }
+
         @Override
         public int getType() {
             return TYPE_SINGLE;
         }
     }
 
-    public enum ImageType { NONE, BLOCKIE }
-    public enum ADAPTER_VIEW_ORIENTATION { HORIZONTAL, VERTICAL }
+    public enum ImageType {
+        NONE,
+        BLOCKIE
+    }
+
+    public enum AdapterViewOrientation {
+        HORIZONTAL,
+        VERTICAL
+    }
 }

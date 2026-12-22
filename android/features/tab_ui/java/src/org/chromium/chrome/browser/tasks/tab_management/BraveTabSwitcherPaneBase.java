@@ -6,30 +6,52 @@
 package org.chromium.chrome.browser.tasks.tab_management;
 
 import android.content.Context;
+import android.view.View.OnClickListener;
 
-import androidx.annotation.NonNull;
-
+import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.NonNullObservableSupplier;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.compositor.CompositorViewHolder;
 import org.chromium.chrome.browser.hub.HubContainerView;
 import org.chromium.chrome.browser.hub.HubLayoutAnimatorProvider;
-import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.browser.tasks.tab_management.TabListCoordinator.TabListMode;
+import org.chromium.chrome.browser.hub.PaneId;
+import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeController;
+import org.chromium.chrome.browser.user_education.UserEducationHelper;
 
 import java.util.function.DoubleConsumer;
 
+@NullMarked
 public abstract class BraveTabSwitcherPaneBase extends TabSwitcherPaneBase {
     BraveTabSwitcherPaneBase(
-            @NonNull Context context,
-            @NonNull TabSwitcherPaneCoordinatorFactory factory,
+            @PaneId int paneId,
+            Context context,
+            TabSwitcherPaneCoordinatorFactory factory,
             boolean isIncognito,
-            @NonNull DoubleConsumer onToolbarAlphaChange) {
-        super(context, factory, isIncognito, onToolbarAlphaChange);
+            DoubleConsumer onToolbarAlphaChange,
+            UserEducationHelper userEducationHelper,
+            MonotonicObservableSupplier<EdgeToEdgeController> edgeToEdgeSupplier,
+            MonotonicObservableSupplier<CompositorViewHolder> compositorViewHolderSupplier,
+            TabGroupCreationUiDelegate tabGroupCreationUiDelegate,
+            NonNullObservableSupplier<Boolean> xrSpaceModeObservableSupplier,
+            OnClickListener newTabButtonClickListener) {
+        super(
+                paneId,
+                context,
+                factory,
+                isIncognito,
+                onToolbarAlphaChange,
+                userEducationHelper,
+                edgeToEdgeSupplier,
+                compositorViewHolderSupplier,
+                tabGroupCreationUiDelegate,
+                xrSpaceModeObservableSupplier,
+                newTabButtonClickListener);
     }
 
     @Override
-    public @NonNull HubLayoutAnimatorProvider createHideHubLayoutAnimatorProvider(
-            @NonNull HubContainerView hubContainerView) {
-        int tabId = getCurrentTabId();
-        if (getTabListMode() != TabListMode.LIST && tabId != Tab.INVALID_TAB_ID) {
+    public HubLayoutAnimatorProvider createHideHubLayoutAnimatorProvider(
+            HubContainerView hubContainerView) {
+        if (getTabSwitcherPaneCoordinator() == null && getCurrentTab() != null) {
             // Force call TabSwitcherPaneBase.createTabSwitcherPaneCoordinator
             // to ensure TabSwitcherPaneBase.mTabSwitcherPaneCoordinatorSupplier is set
             super.createTabSwitcherPaneCoordinator();

@@ -7,16 +7,15 @@ package org.chromium.chrome.browser.settings;
 
 import static androidx.recyclerview.widget.RecyclerView.NO_POSITION;
 
-import static org.chromium.components.browser_ui.widget.BrowserUiListMenuUtils.buildMenuListItem;
+import static org.chromium.components.browser_ui.widget.ListItemBuilder.buildSimpleMenuItem;
 
 import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Typeface;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -33,7 +32,7 @@ import org.chromium.chrome.R;
 import org.chromium.ui.listmenu.BasicListMenu;
 import org.chromium.ui.listmenu.ListMenu;
 import org.chromium.ui.listmenu.ListMenuButton;
-import org.chromium.ui.listmenu.ListMenuButtonDelegate;
+import org.chromium.ui.listmenu.ListMenuDelegate;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 
@@ -260,13 +259,13 @@ public class NetworkPreferenceAdapter extends RecyclerView.Adapter<ViewHolder> {
 
             final ModelList menuItems = new ModelList();
             if (customNetwork) {
-                menuItems.add(buildMenuListItem(R.string.edit, 0, 0));
-                menuItems.add(buildMenuListItem(R.string.remove, 0, 0));
+                menuItems.add(buildSimpleMenuItem(R.string.edit));
+                menuItems.add(buildSimpleMenuItem(R.string.remove));
             }
-            menuItems.add(buildMenuListItem(R.string.brave_wallet_add_network_set_as_active, 0, 0));
+            menuItems.add(buildSimpleMenuItem(R.string.brave_wallet_add_network_set_as_active));
 
             ListMenu.Delegate delegate =
-                    (model) -> {
+                    (model, view) -> {
                         int textId = model.get(ListMenuItemProperties.TITLE_ID);
                         if (textId == R.string.edit) {
                             mListener.onItemEdit(networkInfo, false);
@@ -313,15 +312,13 @@ public class NetworkPreferenceAdapter extends RecyclerView.Adapter<ViewHolder> {
                     };
             networkViewHolder.setMenuButtonDelegate(
                     () -> {
-                        View contentView =
-                                LayoutInflater.from(mContext)
-                                        .inflate(
-                                                R.layout.app_menu_layout,
-                                                networkViewHolder.mItem,
-                                                false);
-                        ListView listView = contentView.findViewById(R.id.app_menu_list);
                         return new BasicListMenu(
-                                mContext, menuItems, contentView, listView, delegate, 0);
+                                mContext,
+                                menuItems,
+                                delegate,
+                                R.drawable.default_popup_menu_bg,
+                                /* backgroundTintColor= */ Resources.ID_NULL,
+                                /* bottomHairlineColor= */ null);
                     });
         } else {
             final LabelViewHolder labelViewHolder = (LabelViewHolder) viewHolder;
@@ -443,7 +440,6 @@ public class NetworkPreferenceAdapter extends RecyclerView.Adapter<ViewHolder> {
     static class NetworkViewHolder extends ViewHolder {
         private final TextView mTitle;
         private final TextView mDescription;
-        private final LinearLayout mItem;
         private final ImageView mShowHideNetwork;
 
         private final ListMenuButton mMoreButton;
@@ -455,15 +451,14 @@ public class NetworkPreferenceAdapter extends RecyclerView.Adapter<ViewHolder> {
             mDescription = view.findViewById(R.id.description);
             mShowHideNetwork = view.findViewById(R.id.show_hide_network);
             mMoreButton = view.findViewById(R.id.more);
-            mItem = view.findViewById(R.id.network_item);
         }
 
         /**
          * Sets up the menu button at the end of this row with a given delegate.
          *
-         * @param delegate A {@link ListMenuButtonDelegate}.
+         * @param delegate A {@link ListMenuDelegate}.
          */
-        void setMenuButtonDelegate(@NonNull final ListMenuButtonDelegate delegate) {
+        void setMenuButtonDelegate(@NonNull final ListMenuDelegate delegate) {
             mMoreButton.setVisibility(View.VISIBLE);
             mMoreButton.setDelegate(delegate);
         }

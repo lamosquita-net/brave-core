@@ -18,9 +18,6 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.task.AsyncTask;
 import org.chromium.chrome.browser.about_settings.AboutChromeSettings;
 import org.chromium.chrome.browser.about_settings.AboutSettingsBridge;
-import org.chromium.chrome.browser.ntp_background_images.NTPBackgroundImagesBridge;
-import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.net.ChromiumNetworkAdapter;
 import org.chromium.net.NetworkTrafficAnnotationTag;
 
@@ -35,16 +32,16 @@ import java.nio.charset.StandardCharsets;
 
 public class RateFeedbackUtils {
     private static final String TAG = "Rate_Brave";
-    private static final String RATE_URL = "https://laptop-updates.brave.com/1/feedback";
+    private static final String RATE_URL = "https://feedback.brave.com/1/feedback";
 
     public interface RateFeedbackCallback {
         void rateFeedbackSubmitted();
     }
 
     public static class RateFeedbackWorkerTask extends AsyncTask<Void> {
-        private String mUserSelection;
-        private String mUserFeedback;
-        private RateFeedbackCallback mCallback;
+        private final String mUserSelection;
+        private final String mUserFeedback;
+        private final RateFeedbackCallback mCallback;
 
         public RateFeedbackWorkerTask(
                 String userSelection, String userFeedback, RateFeedbackCallback callback) {
@@ -69,19 +66,18 @@ public class RateFeedbackUtils {
 
     private static void sendRateFeedback(String userSelection, String userFeedback) {
         Context context = ContextUtils.getApplicationContext();
-        String appVersion = AboutChromeSettings.getApplicationVersion(
-                context, AboutSettingsBridge.getApplicationVersion());
+        String appVersion =
+                AboutChromeSettings.getApplicationVersion(
+                        context, AboutSettingsBridge.getApplicationVersion());
         StringBuilder sb = new StringBuilder();
-
-        Profile mProfile = ProfileManager.getLastUsedRegularProfile();
-        NTPBackgroundImagesBridge mNTPBackgroundImagesBridge =
-                NTPBackgroundImagesBridge.getInstance(mProfile);
 
         HttpURLConnection urlConnection = null;
         try {
             URL url = new URL(RATE_URL);
-            urlConnection = (HttpURLConnection) ChromiumNetworkAdapter.openConnection(
-                    url, NetworkTrafficAnnotationTag.MISSING_TRAFFIC_ANNOTATION);
+            urlConnection =
+                    (HttpURLConnection)
+                            ChromiumNetworkAdapter.openConnection(
+                                    url, NetworkTrafficAnnotationTag.MISSING_TRAFFIC_ANNOTATION);
             urlConnection.setDoOutput(true);
             urlConnection.setRequestMethod("POST");
             urlConnection.setUseCaches(false);
@@ -97,18 +93,19 @@ public class RateFeedbackUtils {
             jsonParam.put("phone_arch", Build.CPU_ABI);
             jsonParam.put("user_feedback", userFeedback);
             jsonParam.put("app_version", appVersion);
-            jsonParam.put("api_key", mNTPBackgroundImagesBridge.getReferralApiKey());
 
             OutputStream outputStream = urlConnection.getOutputStream();
-            byte[] input = jsonParam.toString().getBytes(StandardCharsets.UTF_8.name());
+            byte[] input = jsonParam.toString().getBytes(StandardCharsets.UTF_8);
             outputStream.write(input, 0, input.length);
             outputStream.flush();
             outputStream.close();
 
             int HttpResult = urlConnection.getResponseCode();
             if (HttpResult == HttpURLConnection.HTTP_OK) {
-                BufferedReader br = new BufferedReader(new InputStreamReader(
-                        urlConnection.getInputStream(), StandardCharsets.UTF_8.name()));
+                BufferedReader br =
+                        new BufferedReader(
+                                new InputStreamReader(
+                                        urlConnection.getInputStream(), StandardCharsets.UTF_8));
                 String line = null;
                 while ((line = br.readLine()) != null) {
                     sb.append(line + "\n");

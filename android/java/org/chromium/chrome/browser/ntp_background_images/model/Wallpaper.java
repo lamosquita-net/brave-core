@@ -5,32 +5,41 @@
 
 package org.chromium.chrome.browser.ntp_background_images.model;
 
-public class Wallpaper extends NTPImage {
-    private String mImagePath;
-    private int mFocalPointX;
-    private int mFocalPointY;
-    private String mLogoPath;
-    private String mLogoDestinationUrl;
-    private String mThemeName;
-    private boolean mIsSponsored;
-    private String mCreativeInstanceId;
-    private String mCreativeSetId;
-    private String mCampaignId;
-    private String mAdvertiserId;
-    private String mWallpaperId;
+import org.chromium.brave_ads.mojom.NewTabPageAdMetricType;
 
-    public Wallpaper(String imagePath, int focalPointX, int focalPointY, String logoPath,
-            String logoDestinationUrl, String themeName, boolean isSponsored,
-            String creativeInstanceId, String wallpaperId) {
+public class Wallpaper extends NTPImage {
+    private final String mImagePath;
+    private final int mFocalPointX;
+    private final int mFocalPointY;
+    private final String mLogoPath;
+    private final String mLogoDestinationUrl;
+    private final boolean mIsSponsored;
+    private final String mCreativeInstanceId;
+    private final String mWallpaperId;
+    private final boolean mIsRichMedia;
+    private final @NewTabPageAdMetricType.EnumType int mMetricType;
+
+    public Wallpaper(
+            String imagePath,
+            int focalPointX,
+            int focalPointY,
+            String logoPath,
+            String logoDestinationUrl,
+            boolean isSponsored,
+            String creativeInstanceId,
+            String wallpaperId,
+            boolean isRichMedia,
+            @NewTabPageAdMetricType.EnumType int metricType) {
         mImagePath = imagePath;
         mFocalPointX = focalPointX;
         mFocalPointY = focalPointY;
         mLogoPath = logoPath;
         mLogoDestinationUrl = logoDestinationUrl;
-        mThemeName = themeName;
         mIsSponsored = isSponsored;
         mCreativeInstanceId = creativeInstanceId;
         mWallpaperId = wallpaperId;
+        mIsRichMedia = isRichMedia;
+        mMetricType = metricType;
     }
 
     public String getImagePath() {
@@ -53,10 +62,6 @@ public class Wallpaper extends NTPImage {
         return mLogoDestinationUrl;
     }
 
-    public String getThemeName() {
-        return mThemeName;
-    }
-
     public boolean isSponsored() {
         return mIsSponsored;
     }
@@ -67,5 +72,13 @@ public class Wallpaper extends NTPImage {
 
     public String getWallpaperId() {
         return mWallpaperId;
+    }
+
+    public boolean isRichMedia() {
+        return mIsRichMedia;
+    }
+
+    public @NewTabPageAdMetricType.EnumType int metricType() {
+        return mMetricType;
     }
 }

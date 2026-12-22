@@ -9,16 +9,20 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 
+import org.chromium.brave.browser.custom_search_engines.CustomSearchEnginesManager;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.components.search_engines.TemplateUrl;
 
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 public class BraveBaseSearchEngineAdapter extends BaseAdapter {
-    public BraveBaseSearchEngineAdapter() {
-    }
+    private static final String JAPAN_COUNTRY_CODE = "JP";
+
+    public BraveBaseSearchEngineAdapter() {}
 
     // BaseAdapter:
     @Override
@@ -44,8 +48,7 @@ public class BraveBaseSearchEngineAdapter extends BaseAdapter {
     public static void sortAndFilterUnnecessaryTemplateUrl(
             List<TemplateUrl> templateUrls,
             TemplateUrl defaultSearchEngine,
-            boolean isEeaChoiceCountry,
-            boolean shouldShowUpdatedSettings) {
+            boolean isEeaChoiceCountry) {
         int recentEngineNum = 0;
         long displayTime =
                 System.currentTimeMillis() - SearchEngineAdapter.MAX_DISPLAY_TIME_SPAN_MS;
@@ -70,16 +73,33 @@ public class BraveBaseSearchEngineAdapter extends BaseAdapter {
                 iterator.remove();
             }
         }
+
+        applyChangesForYahooJp(templateUrls);
+    }
+
+    private static void applyChangesForYahooJp(List<TemplateUrl> templateUrls) {
+        String countryCode = Locale.getDefault().getCountry();
+        if (countryCode.equals(JAPAN_COUNTRY_CODE)) {
+            for (TemplateUrl templateUrl : templateUrls) {
+                if (templateUrl.getKeyword().equals("yahoo.co.jp")) {
+                    templateUrls.remove(templateUrl);
+                    templateUrls.add(0, templateUrl);
+                    break;
+                }
+            }
+        }
     }
 
     public static @SearchEngineAdapter.TemplateUrlSourceType int getSearchEngineSourceType(
-            TemplateUrl templateUrl, TemplateUrl defaultSearchEngine) {
-        if (templateUrl.getIsPrepopulated()) {
+            TemplateUrl templateUrl, @Nullable TemplateUrl defaultSearchEngine) {
+        // Custom search engines that are not the default are shown in the prepopulated list.
+        if (CustomSearchEnginesManager.getInstance().isCustomSearchEngine(templateUrl.getKeyword())
+                && (defaultSearchEngine == null
+                        || templateUrl.getNativePtr() != defaultSearchEngine.getNativePtr())) {
             return SearchEngineAdapter.TemplateUrlSourceType.PREPOPULATED;
-        } else if (templateUrl.equals(defaultSearchEngine)) {
-            return SearchEngineAdapter.TemplateUrlSourceType.DEFAULT;
-        } else {
-            return SearchEngineAdapter.TemplateUrlSourceType.RECENT;
         }
+        // This call redirects to the upstream's SearchEngineAdapter via bytecode modification.
+        return BraveSearchEngineAdapterDummySuper.getSearchEngineSourceType(
+                templateUrl, defaultSearchEngine);
     }
 }

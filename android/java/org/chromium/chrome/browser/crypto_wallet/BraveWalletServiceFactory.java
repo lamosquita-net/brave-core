@@ -8,7 +8,7 @@ package org.chromium.chrome.browser.crypto_wallet;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.NativeMethods;
 
-import org.chromium.brave_wallet.mojom.BraveWalletP3a;
+import org.chromium.brave_wallet.mojom.AssetRatioService;
 import org.chromium.brave_wallet.mojom.BraveWalletService;
 import org.chromium.brave_wallet.mojom.EthTxManagerProxy;
 import org.chromium.brave_wallet.mojom.JsonRpcService;
@@ -51,18 +51,6 @@ public class BraveWalletServiceFactory {
         return braveWalletService;
     }
 
-    public BraveWalletP3a getBraveWalletP3A(ConnectionErrorHandler connectionErrorHandler) {
-        Profile profile = Utils.getProfile(false); // always use regular profile
-        long nativeHandle =
-                BraveWalletServiceFactoryJni.get().getInterfaceToBraveWalletP3A(profile);
-        MessagePipeHandle handle = wrapNativeHandle(nativeHandle);
-        BraveWalletP3a braveWalletP3A = BraveWalletP3a.MANAGER.attachProxy(handle, 0);
-        Handler handler = ((Interface.Proxy) braveWalletP3A).getProxyHandler();
-        handler.setErrorHandler(connectionErrorHandler);
-
-        return braveWalletP3A;
-    }
-
     public JsonRpcService getJsonRpcService(ConnectionErrorHandler connectionErrorHandler) {
         Profile profile = Utils.getProfile(false); // always use regular profile
         long nativeHandle =
@@ -96,6 +84,18 @@ public class BraveWalletServiceFactory {
         handler.setErrorHandler(connectionErrorHandler);
 
         return txService;
+    }
+
+    public AssetRatioService getAssetRatioService(ConnectionErrorHandler connectionErrorHandler) {
+        Profile profile = Utils.getProfile(false); // always use regular profile
+        long nativeHandle =
+                BraveWalletServiceFactoryJni.get().getInterfaceToAssetRatioService(profile);
+        MessagePipeHandle handle = wrapNativeHandle(nativeHandle);
+        AssetRatioService assetRatioService = AssetRatioService.MANAGER.attachProxy(handle, 0);
+        Handler handler = ((Interface.Proxy) assetRatioService).getProxyHandler();
+        handler.setErrorHandler(connectionErrorHandler);
+
+        return assetRatioService;
     }
 
     public EthTxManagerProxy getEthTxManagerProxy(ConnectionErrorHandler connectionErrorHandler) {
@@ -132,13 +132,13 @@ public class BraveWalletServiceFactory {
     interface Natives {
         long getInterfaceToBraveWalletService(Profile profile);
 
-        long getInterfaceToBraveWalletP3A(Profile profile);
-
         long getInterfaceToJsonRpcService(Profile profile);
 
         long getInterfaceToKeyringService(Profile profile);
 
         long getInterfaceToTxService(Profile profile);
+
+        long getInterfaceToAssetRatioService(Profile profile);
 
         long getInterfaceToEthTxManagerProxy(Profile profile);
 

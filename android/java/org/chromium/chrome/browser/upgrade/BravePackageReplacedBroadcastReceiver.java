@@ -10,10 +10,10 @@ import android.content.Context;
 import android.content.Intent;
 
 import org.chromium.base.BravePreferenceKeys;
+import org.chromium.chrome.browser.BraveConstants;
 import org.chromium.chrome.browser.notifications.retention.RetentionNotificationUtil;
 import org.chromium.chrome.browser.onboarding.OnboardingPrefManager;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
-import org.chromium.chrome.browser.util.BraveConstants;
 
 /**
  * Triggered when Brave's package is replaced (e.g. when it is
@@ -25,7 +25,6 @@ public final class BravePackageReplacedBroadcastReceiver extends BroadcastReceiv
     @Override
     public void onReceive(final Context context, Intent intent) {
         if (!Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) return;
-        BraveUpgradeJobIntentServiceImpl.maybePerformUpgradeTasks(context);
         try {
             ChromeSharedPreferences.getInstance()
                     .writeInt(BravePreferenceKeys.BRAVE_APP_OPEN_COUNT, 0);

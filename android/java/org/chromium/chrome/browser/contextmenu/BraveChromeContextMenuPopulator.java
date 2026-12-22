@@ -7,60 +7,77 @@ package org.chromium.chrome.browser.contextmenu;
 
 import android.content.Context;
 
-import org.chromium.base.supplier.Supplier;
+import androidx.browser.customtabs.CustomContentAction;
+
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.share.ShareDelegate;
 import org.chromium.chrome.browser.shields.UrlSanitizerServiceFactory;
-import org.chromium.chrome.browser.tab.TabContextMenuItemDelegate;
+import org.chromium.chrome.browser.tasks.tab_management.BraveTabUiFeatureUtilities;
 import org.chromium.components.embedder_support.contextmenu.ContextMenuItemDelegate;
 import org.chromium.components.embedder_support.contextmenu.ContextMenuNativeDelegate;
 import org.chromium.components.embedder_support.contextmenu.ContextMenuParams;
-import org.chromium.components.externalauth.ExternalAuthUtils;
-import org.chromium.mojo.bindings.ConnectionErrorHandler;
-import org.chromium.mojo.system.MojoException;
-import org.chromium.url_sanitizer.mojom.UrlSanitizerService;
+import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 
-public class BraveChromeContextMenuPopulator extends ChromeContextMenuPopulator
-        implements ConnectionErrorHandler {
-    private final TabContextMenuItemDelegate mItemDelegate;
-    private final ContextMenuParams mParams;
+import java.util.List;
+import java.util.function.Supplier;
+
+public class BraveChromeContextMenuPopulator extends ChromeContextMenuPopulator {
+    // To be deleted via bytecode and super field to be used
+    private ContextMenuItemDelegate mItemDelegate;
+    // To be deleted via bytecode and super field to be used
+    private ContextMenuParams mParams;
 
     public BraveChromeContextMenuPopulator(
-            TabContextMenuItemDelegate itemDelegate,
+            ContextMenuItemDelegate itemDelegate,
             Supplier<ShareDelegate> shareDelegate,
+            List<CustomContentAction> customContentActions,
             @ContextMenuMode int mode,
-            ExternalAuthUtils externalAuthUtils,
             Context context,
             ContextMenuParams params,
             ContextMenuNativeDelegate nativeDelegate) {
         super(
                 itemDelegate,
                 shareDelegate,
+                customContentActions,
                 mode,
-                externalAuthUtils,
                 context,
                 params,
                 nativeDelegate);
+    }
 
-        mItemDelegate = itemDelegate;
-        mParams = params;
+    @Override
+    public List<ModelList> buildContextMenu() {
+        List<ModelList> groupedItems = super.buildContextMenu();
+        // Hide the "Open in new tab in group" link context menu item when the Brave "Enable tab
+        // groups" master switch is off.
+        if (!BraveTabUiFeatureUtilities.isTabGroupsEnabled()) {
+            for (ModelList group : groupedItems) {
+                BraveTabUiFeatureUtilities.removeMenuItems(
+                        group, R.id.contextmenu_open_in_new_tab_in_group);
+            }
+        }
+        return groupedItems;
     }
 
     @Override
     public boolean onItemSelected(int itemId) {
-        if (itemId == R.id.contextmenu_copy_clean_link) {
-            UrlSanitizerService urlSanitizerService =
-                    UrlSanitizerServiceFactory.getInstance().getUrlSanitizerAndroidService(this);
-            urlSanitizerService.sanitizeUrl(mParams.getUnfilteredLinkUrl().getSpec(), result -> {
-                mItemDelegate.onSaveToClipboard(
-                        result, ContextMenuItemDelegate.ClipboardType.LINK_URL);
-            });
-
-        } else {
-            super.onItemSelected(itemId);
+        if (itemId != R.id.contextmenu_copy_clean_link) {
+            return super.onItemSelected(itemId);
         }
+        UrlSanitizerServiceFactory.getInstance()
+                .sanitizeUrl(
+                        getProfile(),
+                        mParams.getUnfilteredLinkUrl().getSpec(),
+                        result ->
+                                mItemDelegate.onSaveToClipboard(
+                                        result, ContextMenuItemDelegate.ClipboardType.LINK_URL));
+
         return true;
     }
-    @Override
-    public void onConnectionError(MojoException e) {}
+
+    private Profile getProfile() {
+        assert false : "This method should be overridden via bytecode manipulation!";
+        return null;
+    }
 }

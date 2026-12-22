@@ -11,9 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
-import org.chromium.base.Callbacks.Callback1;
 import org.chromium.brave_wallet.mojom.AccountInfo;
-import org.chromium.brave_wallet.mojom.AssetRatioService;
 import org.chromium.brave_wallet.mojom.BlockchainRegistry;
 import org.chromium.brave_wallet.mojom.BraveWalletConstants;
 import org.chromium.brave_wallet.mojom.BraveWalletService;
@@ -24,7 +22,6 @@ import org.chromium.brave_wallet.mojom.GetEncryptionPublicKeyRequest;
 import org.chromium.brave_wallet.mojom.JsonRpcService;
 import org.chromium.brave_wallet.mojom.KeyringService;
 import org.chromium.brave_wallet.mojom.SolanaTxManagerProxy;
-import org.chromium.brave_wallet.mojom.SwapService;
 import org.chromium.brave_wallet.mojom.TransactionInfo;
 import org.chromium.brave_wallet.mojom.TxService;
 import org.chromium.chrome.R;
@@ -35,7 +32,22 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+// Unused members, never read:
+// - mSolanaTxManagerProxy
+// - mBlockchainRegistry
+// - mEthTxManagerProxy
+@SuppressWarnings("UnusedVariable")
 public class CryptoModel {
+    /**
+     * A generic 1-argument callback.
+     *
+     * @param <T1> The type of the first argument.
+     */
+    public interface Callback1<T1> {
+        /** Call the callback. */
+        void call(T1 arg1);
+    }
+
     private TxService mTxService;
     private final PendingTxHelper mPendingTxHelper;
     private KeyringService mKeyringService;
@@ -44,13 +56,11 @@ public class CryptoModel {
     private EthTxManagerProxy mEthTxManagerProxy;
     private SolanaTxManagerProxy mSolanaTxManagerProxy;
     private BraveWalletService mBraveWalletService;
-    private AssetRatioService mAssetRatioService;
-    private SwapService mSwapService;
-    private CryptoSharedActions mCryptoSharedActions;
+    private final CryptoSharedActions mCryptoSharedActions;
     private final CryptoSharedData mSharedData;
-    private final MutableLiveData<Integer> _mCoinTypeMutableLiveData =
+    private final MutableLiveData<Integer> mCoinTypeMutableLiveData =
             new MutableLiveData<>(CoinType.ETH);
-    private final LiveData<Integer> mCoinTypeMutableLiveData = _mCoinTypeMutableLiveData;
+    private final LiveData<Integer> mCoinTypeLiveData = mCoinTypeMutableLiveData;
 
     private final Object mLock = new Object();
     private Context mContext;
@@ -59,11 +69,16 @@ public class CryptoModel {
 
     public LiveData<List<AccountInfo>> mAccountInfosFromKeyRingModel;
 
-    public CryptoModel(Context context, TxService txService, KeyringService keyringService,
-            BlockchainRegistry blockchainRegistry, JsonRpcService jsonRpcService,
-            EthTxManagerProxy ethTxManagerProxy, SolanaTxManagerProxy solanaTxManagerProxy,
-            BraveWalletService braveWalletService, AssetRatioService assetRatioService,
-            CryptoSharedActions cryptoSharedActions, SwapService swapService) {
+    public CryptoModel(
+            Context context,
+            TxService txService,
+            KeyringService keyringService,
+            BlockchainRegistry blockchainRegistry,
+            JsonRpcService jsonRpcService,
+            EthTxManagerProxy ethTxManagerProxy,
+            SolanaTxManagerProxy solanaTxManagerProxy,
+            BraveWalletService braveWalletService,
+            CryptoSharedActions cryptoSharedActions) {
         mContext = context;
         mTxService = txService;
         mKeyringService = keyringService;
@@ -72,8 +87,6 @@ public class CryptoModel {
         mEthTxManagerProxy = ethTxManagerProxy;
         mSolanaTxManagerProxy = solanaTxManagerProxy;
         mBraveWalletService = braveWalletService;
-        mAssetRatioService = assetRatioService;
-        mSwapService = swapService;
         mCryptoSharedActions = cryptoSharedActions;
         mSharedData = new CryptoSharedDataImpl();
         mPendingTxHelper = new PendingTxHelper(mTxService, new AccountInfo[0], true, true);
@@ -90,8 +103,7 @@ public class CryptoModel {
             JsonRpcService mJsonRpcService,
             EthTxManagerProxy mEthTxManagerProxy,
             SolanaTxManagerProxy mSolanaTxManagerProxy,
-            BraveWalletService mBraveWalletService,
-            AssetRatioService mAssetRatioService) {
+            BraveWalletService mBraveWalletService) {
         synchronized (mLock) {
             mContext = context;
             this.mTxService = mTxService;
@@ -101,7 +113,6 @@ public class CryptoModel {
             this.mEthTxManagerProxy = mEthTxManagerProxy;
             this.mSolanaTxManagerProxy = mSolanaTxManagerProxy;
             this.mBraveWalletService = mBraveWalletService;
-            this.mAssetRatioService = mAssetRatioService;
             mPendingTxHelper.setTxService(mTxService);
             mNetworkModel.resetServices(mBraveWalletService, mJsonRpcService);
         }
@@ -205,7 +216,7 @@ public class CryptoModel {
                         coin = allAccounts.selectedAccount.accountId.coin;
                     }
 
-                    _mCoinTypeMutableLiveData.postValue(coin);
+                    mCoinTypeMutableLiveData.postValue(coin);
                 });
     }
 
@@ -226,8 +237,7 @@ public class CryptoModel {
     }
 
     public void isNftDiscoveryEnabled(Callback1<Boolean> callback) {
-        mBraveWalletService.getNftDiscoveryEnabled(
-                isNftDiscoveryEnabled -> { callback.call(isNftDiscoveryEnabled); });
+        mBraveWalletService.getNftDiscoveryEnabled(callback::call);
     }
 
     /*
@@ -237,10 +247,10 @@ public class CryptoModel {
     class CryptoSharedDataImpl implements CryptoSharedData {
         @Override
         public int getCoinType() {
-            if (mCoinTypeMutableLiveData.getValue() == null) {
+            if (mCoinTypeLiveData.getValue() == null) {
                 return CoinType.ETH;
             }
-            return mCoinTypeMutableLiveData.getValue();
+            return mCoinTypeLiveData.getValue();
         }
 
         @Override
@@ -258,7 +268,7 @@ public class CryptoModel {
 
         @Override
         public LiveData<Integer> getCoinTypeLd() {
-            return mCoinTypeMutableLiveData;
+            return mCoinTypeLiveData;
         }
 
         @Override

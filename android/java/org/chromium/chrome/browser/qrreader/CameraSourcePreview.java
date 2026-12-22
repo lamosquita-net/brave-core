@@ -18,27 +18,37 @@ package org.chromium.chrome.browser.qrreader;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.util.AttributeSet;
-import android.util.Log;
+import android.view.Display;
+import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 
 import androidx.annotation.RequiresPermission;
 
 import com.google.android.gms.common.images.Size;
 
+import org.chromium.base.Log;
+
 import java.io.IOException;
 
 public class CameraSourcePreview extends ViewGroup {
-    private static final String TAG = CameraSourcePreview.class.getSimpleName();
+    private static final String TAG = "CameraSourcePreview";
+
+    /** Listener for window focus changes. */
+    public interface WindowFocusListener {
+        void onWindowFocusChanged(boolean hasFocus);
+    }
 
     public boolean mCameraExist = true;
 
-    private Context mContext;
-    private SurfaceView mSurfaceView;
+    private final Context mContext;
+    private final SurfaceView mSurfaceView;
     private boolean mStartRequested;
     private boolean mSurfaceAvailable;
     private CameraSource mCameraSource;
+    private WindowFocusListener mWindowFocusListener;
 
     public CameraSourcePreview(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -78,11 +88,27 @@ public class CameraSourcePreview extends ViewGroup {
         }
     }
 
+    /** Sets a listener to be notified of window focus changes. */
+    public void setWindowFocusListener(WindowFocusListener listener) {
+        mWindowFocusListener = listener;
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        if (mWindowFocusListener != null) {
+            mWindowFocusListener.onWindowFocusChanged(hasWindowFocus);
+        }
+    }
+
     @RequiresPermission("Manifest.permission.CAMERA")
     private void startIfReady() throws IOException, SecurityException {
         if (mStartRequested && mSurfaceAvailable) {
-            mCameraSource.start(mSurfaceView.getHolder());
+            // The request is cleared before starting, so that a start which throws is not
+            // retried on every layout pass and window focus change. Callers restart the camera
+            // source when it makes sense to try again, for instance on resume.
             mStartRequested = false;
+            mCameraSource.start(mSurfaceView.getHolder());
         }
     }
 
@@ -94,11 +120,8 @@ public class CameraSourcePreview extends ViewGroup {
                 mCameraExist = true;
                 startIfReady();
             } catch (SecurityException se) {
-                Log.e(TAG,"Do not have permission to start the camera", se);
-            } catch (RuntimeException e) {
-                mCameraExist = false;
-                Log.e(TAG, "Could not start camera source.", e);
-            } catch (IOException e) {
+                Log.e(TAG, "Do not have permission to start the camera", se);
+            } catch (IOException | RuntimeException e) {
                 mCameraExist = false;
                 Log.e(TAG, "Could not start camera source.", e);
             }
@@ -116,8 +139,8 @@ public class CameraSourcePreview extends ViewGroup {
 
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-        int previewWidth = 320;
-        int previewHeight = 240;
+        int previewWidth = CameraSource.DEFAULT_PREVIEW_WIDTH;
+        int previewHeight = CameraSource.DEFAULT_PREVIEW_HEIGHT;
         if (mCameraSource != null) {
             Size size = mCameraSource.getPreviewSize();
             if (size != null) {
@@ -167,14 +190,33 @@ public class CameraSourcePreview extends ViewGroup {
 
         try {
             startIfReady();
-        } catch (IOException e) {
-            Log.e(TAG, "Could not start camera source.", e);
         } catch (SecurityException se) {
             Log.e(TAG, "Does not have permission to start the camera.", se);
+        } catch (IOException | RuntimeException e) {
+            // Opening the camera throws a plain RuntimeException when the device has no camera
+            // which satisfies the request. A layout pass must not bring the browser down over it.
+            mCameraExist = false;
+            Log.e(TAG, "Could not start camera source.", e);
         }
     }
 
     private boolean isPortraitMode() {
+        // Check the whole screen orientation first and fallback to context's orientation if it's
+        // not available.
+        Display display = getDisplay();
+        if (display == null) {
+            WindowManager windowManager =
+                    (WindowManager) mContext.getSystemService(Context.WINDOW_SERVICE);
+            if (windowManager != null) {
+                display = windowManager.getDefaultDisplay();
+            }
+        }
+
+        if (display != null) {
+            int rotation = display.getRotation();
+            return rotation == Surface.ROTATION_0 || rotation == Surface.ROTATION_180;
+        }
+
         int orientation = mContext.getResources().getConfiguration().orientation;
         if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
             return false;

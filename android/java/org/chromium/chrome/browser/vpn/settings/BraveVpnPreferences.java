@@ -13,8 +13,6 @@ import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.Pair;
 
 import androidx.appcompat.app.AlertDialog;
@@ -28,6 +26,11 @@ import com.wireguard.crypto.KeyPair;
 
 import org.chromium.base.BraveFeatureList;
 import org.chromium.base.Log;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
+import org.chromium.base.task.PostTask;
+import org.chromium.base.task.TaskTraits;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.InternetConnection;
 import org.chromium.chrome.browser.billing.InAppPurchaseWrapper;
@@ -51,6 +54,8 @@ import org.chromium.chrome.browser.vpn.wireguard.WireguardConfigUtils;
 import org.chromium.components.browser_ui.settings.ChromeBasePreference;
 import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.settings.SettingsUtils;
+import org.chromium.components.browser_ui.settings.search.BaseSearchIndexProvider;
+import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 import org.chromium.ui.widget.Toast;
 
 import java.text.SimpleDateFormat;
@@ -64,33 +69,33 @@ public class BraveVpnPreferences extends BravePreferenceFragment implements Brav
     public static final String PREF_LINK_SUBSCRIPTION = "link_subscription";
     public static final String PREF_SUBSCRIPTION_STATUS = "subscription_status";
     public static final String PREF_SUBSCRIPTION_EXPIRES = "subscription_expires";
-    public static final String PREF_SERVER_HOST = "server_host";
     public static final String PREF_SERVER_CHANGE_LOCATION = "server_change_location";
     public static final String PREF_SUPPORT_TECHNICAL = "support_technical";
     public static final String PREF_SUPPORT_VPN = "support_vpn";
     public static final String PREF_SERVER_RESET_CONFIGURATION = "server_reset_configuration";
     private static final String PREF_SPLIT_TUNNELING = "split_tunneling";
-    private static final String PREF_ALWAYS_ON = "always_on";
+    private static final String PREF_AUTO_RECONNECT_VPN = "auto_reconnect_vpn";
     private static final String PREF_BRAVE_VPN_SUBSCRIPTION_SECTION =
             "brave_vpn_subscription_section";
 
     private static final int INVALIDATE_CREDENTIAL_TIMER_COUNT = 5000;
 
     private static final String VPN_SUPPORT_PAGE =
-            "https://support.brave.com/hc/en-us/articles/4410838268429";
+            "https://support.brave.app/hc/en-us/articles/4410838268429";
 
     private static final String DATE_FORMAT = "dd/MM/yyyy";
 
     private ChromeSwitchPreference mVpnSwitch;
     private ChromeBasePreference mSubscriptionStatus;
     private ChromeBasePreference mSubscriptionExpires;
-    private ChromeBasePreference mServerHost;
     private ChromeBasePreference mLinkSubscriptionPreference;
     private BraveVpnPrefModel mBraveVpnPrefModel;
+    private final SettableMonotonicObservableSupplier<String> mPageTitle =
+            ObservableSuppliers.createMonotonic();
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
-        getActivity().setTitle(R.string.brave_firewall_vpn);
+        mPageTitle.set(getString(R.string.brave_firewall_vpn));
         SettingsUtils.addPreferencesFromResource(this, R.xml.brave_vpn_preferences);
 
         mVpnSwitch = (ChromeSwitchPreference) findPreference(PREF_VPN_SWITCH);
@@ -133,25 +138,25 @@ public class BraveVpnPreferences extends BravePreferenceFragment implements Brav
         mSubscriptionStatus = (ChromeBasePreference) findPreference(PREF_SUBSCRIPTION_STATUS);
         mSubscriptionExpires = (ChromeBasePreference) findPreference(PREF_SUBSCRIPTION_EXPIRES);
 
-        mServerHost = (ChromeBasePreference) findPreference(PREF_SERVER_HOST);
-
         findPreference(PREF_SUPPORT_TECHNICAL)
-                .setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
-                    @Override
-                    public boolean onPreferenceClick(Preference preference) {
-                        BraveVpnUtils.openBraveVpnSupportActivity(getActivity());
-                        return true;
-                    }
-                });
+                .setOnPreferenceClickListener(
+                        new Preference.OnPreferenceClickListener() {
+                            @Override
+                            public boolean onPreferenceClick(Preference preference) {
+                                BraveVpnUtils.openBraveVpnSupportActivity(getActivity());
+                                return true;
+                            }
+                        });
 
         findPreference(PREF_SUPPORT_VPN)
-                .setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
-                    @Override
-                    public boolean onPreferenceClick(Preference preference) {
-                        CustomTabActivity.showInfoPage(getActivity(), VPN_SUPPORT_PAGE);
-                        return true;
-                    }
-                });
+                .setOnPreferenceClickListener(
+                        new Preference.OnPreferenceClickListener() {
+                            @Override
+                            public boolean onPreferenceClick(Preference preference) {
+                                CustomTabActivity.showInfoPage(getActivity(), VPN_SUPPORT_PAGE);
+                                return true;
+                            }
+                        });
 
         findPreference(PREF_SUBSCRIPTION_MANAGE)
                 .setOnPreferenceClickListener(
@@ -170,13 +175,14 @@ public class BraveVpnPreferences extends BravePreferenceFragment implements Brav
                         });
 
         findPreference(PREF_SERVER_RESET_CONFIGURATION)
-                .setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
-                    @Override
-                    public boolean onPreferenceClick(Preference preference) {
-                        showConfirmDialog();
-                        return true;
-                    }
-                });
+                .setOnPreferenceClickListener(
+                        new Preference.OnPreferenceClickListener() {
+                            @Override
+                            public boolean onPreferenceClick(Preference preference) {
+                                showConfirmDialog();
+                                return true;
+                            }
+                        });
 
         findPreference(PREF_SPLIT_TUNNELING)
                 .setOnPreferenceClickListener(
@@ -187,12 +193,12 @@ public class BraveVpnPreferences extends BravePreferenceFragment implements Brav
                                 return true;
                             }
                         });
-        findPreference(PREF_ALWAYS_ON)
+        findPreference(PREF_AUTO_RECONNECT_VPN)
                 .setOnPreferenceClickListener(
                         new Preference.OnPreferenceClickListener() {
                             @Override
                             public boolean onPreferenceClick(Preference preference) {
-                                BraveVpnUtils.openAlwaysOnActivity(getActivity());
+                                BraveVpnUtils.openAutoReconnectVpnActivity(getActivity());
                                 return true;
                             }
                         });
@@ -215,18 +221,23 @@ public class BraveVpnPreferences extends BravePreferenceFragment implements Brav
                         return true;
                     }
                 });
-        findPreference(PREF_SERVER_CHANGE_LOCATION)
-                .setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
-                    @Override
-                    public boolean onPreferenceClick(Preference preference) {
-                        BraveVpnUtils.openVpnServerSelectionActivity(getActivity());
-                        return true;
-                    }
-                });
         PreferenceCategory preferenceCategory =
                 (PreferenceCategory) findPreference(PREF_BRAVE_VPN_SUBSCRIPTION_SECTION);
         preferenceCategory.addPreference(mLinkSubscriptionPreference);
         preferenceCategory.setVisible(!BraveVpnNativeWorker.getInstance().isPurchasedUser());
+
+        findPreference(PREF_SERVER_CHANGE_LOCATION)
+                .setVisible(BraveVpnPrefUtils.isSubscriptionPurchase());
+    }
+
+    @Override
+    public MonotonicObservableSupplier<String> getPageTitle() {
+        return mPageTitle;
+    }
+
+    @Override
+    public String getMainMenuKey() {
+        return "brave_vpn";
     }
 
     @Override
@@ -262,10 +273,11 @@ public class BraveVpnPreferences extends BravePreferenceFragment implements Brav
         if (mLinkSubscriptionPreference != null) {
             mLinkSubscriptionPreference.setVisible(
                     ChromeFeatureList.isEnabled(
-                            BraveFeatureList.BRAVE_VPN_LINK_SUBSCRIPTION_ANDROID_UI)
-                    && BraveVpnPrefUtils.isSubscriptionPurchase());
+                                    BraveFeatureList.BRAVE_VPN_LINK_SUBSCRIPTION_ANDROID_UI)
+                            && BraveVpnPrefUtils.isSubscriptionPurchase());
         }
-        new Handler().post(() -> updateSummaries());
+        // Ensures preference screen is fully loaded before updating summaries
+        PostTask.postTask(TaskTraits.UI_DEFAULT, this::updateSummaries);
     }
 
     private void updateSummary(String preferenceString, String summary) {
@@ -277,15 +289,18 @@ public class BraveVpnPreferences extends BravePreferenceFragment implements Brav
         if (getActivity() == null) {
             return;
         }
-        updateSummary(PREF_SERVER_HOST, BraveVpnPrefUtils.getHostnameDisplay());
-        updateSummary(PREF_SERVER_CHANGE_LOCATION, BraveVpnPrefUtils.getServerNamePretty());
         if (!BraveVpnPrefUtils.getProductId().isEmpty()) {
-            String subscriptionStatus = String.format(
-                    InAppPurchaseWrapper.getInstance().isMonthlySubscription(
-                            BraveVpnPrefUtils.getProductId())
-                            ? getActivity().getResources().getString(R.string.monthly_subscription)
-                            : getActivity().getResources().getString(R.string.yearly_subscription),
-                    (BraveVpnPrefUtils.isTrialSubscription()
+            String subscriptionStatus =
+                    String.format(
+                            InAppPurchaseWrapper.getInstance()
+                                            .isMonthlySubscription(BraveVpnPrefUtils.getProductId())
+                                    ? getActivity()
+                                            .getResources()
+                                            .getString(R.string.monthly_subscription)
+                                    : getActivity()
+                                            .getResources()
+                                            .getString(R.string.yearly_subscription),
+                            (BraveVpnPrefUtils.isTrialSubscription()
                                     ? getActivity().getResources().getString(R.string.trial)
                                     : ""));
             updateSummary(PREF_SUBSCRIPTION_STATUS, subscriptionStatus);
@@ -310,14 +325,14 @@ public class BraveVpnPreferences extends BravePreferenceFragment implements Brav
                                         @Override
                                         public void run() {
                                             findPreference(PREF_SERVER_CHANGE_LOCATION)
-                                                    .setEnabled(
+                                                    .setVisible(
                                                             BraveVpnPrefUtils
                                                                     .isSubscriptionPurchase());
                                             findPreference(PREF_SPLIT_TUNNELING)
                                                     .setEnabled(
                                                             BraveVpnPrefUtils
                                                                     .isSubscriptionPurchase());
-                                            findPreference(PREF_ALWAYS_ON)
+                                            findPreference(PREF_AUTO_RECONNECT_VPN)
                                                     .setEnabled(
                                                             BraveVpnPrefUtils
                                                                     .isSubscriptionPurchase());
@@ -325,6 +340,7 @@ public class BraveVpnPreferences extends BravePreferenceFragment implements Brav
                                                     .setEnabled(
                                                             BraveVpnPrefUtils
                                                                     .isSubscriptionPurchase());
+                                            notifyPreferencesUpdated();
                                         }
                                     });
                 }
@@ -338,61 +354,58 @@ public class BraveVpnPreferences extends BravePreferenceFragment implements Brav
                 @Override
                 public void onAvailable(Network network) {
                     BraveVpnUtils.dismissProgressDialog();
-                    if (getActivity() != null) {
-                        getActivity().runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                new Handler().post(() -> updateSummaries());
-                            }
-                        });
-                    }
+                    // Run updateSummaries on UI thread
+                    PostTask.postTask(
+                            TaskTraits.UI_DEFAULT, BraveVpnPreferences.this::updateSummaries);
                 }
 
                 @Override
                 public void onLost(Network network) {
                     BraveVpnUtils.dismissProgressDialog();
-                    if (getActivity() != null) {
-                        getActivity().runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                new Handler().post(() -> updateSummaries());
-                            }
-                        });
-                    }
+                    // Run updateSummaries on UI thread
+                    PostTask.postTask(
+                            TaskTraits.UI_DEFAULT, BraveVpnPreferences.this::updateSummaries);
                 }
             };
 
     private void verifyPurchase(boolean isVerification) {
-        MutableLiveData<PurchaseModel> _activePurchases = new MutableLiveData();
+        MutableLiveData<PurchaseModel> _activePurchases = new MutableLiveData<>();
         LiveData<PurchaseModel> activePurchases = _activePurchases;
-        InAppPurchaseWrapper.getInstance().queryPurchases(
-                _activePurchases, InAppPurchaseWrapper.SubscriptionProduct.VPN);
-        LiveDataUtil.observeOnce(activePurchases, activePurchaseModel -> {
-            mBraveVpnPrefModel = new BraveVpnPrefModel();
-            if (activePurchaseModel != null) {
-                mBraveVpnPrefModel.setPurchaseToken(activePurchaseModel.getPurchaseToken());
-                mBraveVpnPrefModel.setProductId(activePurchaseModel.getProductId());
-                if (BraveVpnPrefUtils.isResetConfiguration()) {
-                    BraveVpnUtils.dismissProgressDialog();
-                    BraveVpnUtils.openBraveVpnProfileActivity(getActivity());
-                    return;
-                }
-                if (!isVerification) {
-                    BraveVpnNativeWorker.getInstance().getSubscriberCredential(
-                            BraveVpnUtils.SUBSCRIPTION_PARAM_TEXT,
-                            mBraveVpnPrefModel.getProductId(), BraveVpnUtils.IAP_ANDROID_PARAM_TEXT,
-                            mBraveVpnPrefModel.getPurchaseToken(), getActivity().getPackageName());
-                } else {
-                    BraveVpnNativeWorker.getInstance().verifyPurchaseToken(
-                            mBraveVpnPrefModel.getPurchaseToken(),
-                            mBraveVpnPrefModel.getProductId(),
-                            BraveVpnUtils.SUBSCRIPTION_PARAM_TEXT, getActivity().getPackageName());
-                }
-            } else {
-                BraveVpnApiResponseUtils.queryPurchaseFailed(getActivity());
-                BraveVpnUtils.openBraveVpnPlansActivity(getActivity());
-            }
-        });
+        InAppPurchaseWrapper.getInstance()
+                .queryPurchases(_activePurchases, InAppPurchaseWrapper.SubscriptionProduct.VPN);
+        LiveDataUtil.observeOnce(
+                activePurchases,
+                activePurchaseModel -> {
+                    mBraveVpnPrefModel = new BraveVpnPrefModel();
+                    if (activePurchaseModel != null) {
+                        mBraveVpnPrefModel.setPurchaseToken(activePurchaseModel.getPurchaseToken());
+                        mBraveVpnPrefModel.setProductId(activePurchaseModel.getProductId());
+                        if (BraveVpnPrefUtils.isResetConfiguration()) {
+                            BraveVpnUtils.dismissProgressDialog();
+                            BraveVpnUtils.openBraveVpnProfileActivity(getActivity());
+                            return;
+                        }
+                        if (!isVerification) {
+                            BraveVpnNativeWorker.getInstance()
+                                    .getSubscriberCredential(
+                                            BraveVpnUtils.SUBSCRIPTION_PARAM_TEXT,
+                                            mBraveVpnPrefModel.getProductId(),
+                                            BraveVpnUtils.IAP_ANDROID_PARAM_TEXT,
+                                            mBraveVpnPrefModel.getPurchaseToken(),
+                                            getActivity().getPackageName());
+                        } else {
+                            BraveVpnNativeWorker.getInstance()
+                                    .verifyPurchaseToken(
+                                            mBraveVpnPrefModel.getPurchaseToken(),
+                                            mBraveVpnPrefModel.getProductId(),
+                                            BraveVpnUtils.SUBSCRIPTION_PARAM_TEXT,
+                                            getActivity().getPackageName());
+                        }
+                    } else {
+                        BraveVpnApiResponseUtils.queryPurchaseFailed(getActivity());
+                        BraveVpnUtils.openBraveVpnPlansActivity(getActivity());
+                    }
+                });
     }
 
     @Override
@@ -482,7 +495,7 @@ public class BraveVpnPreferences extends BravePreferenceFragment implements Brav
             Toast.makeText(getActivity(), R.string.vpn_profile_creation_failed, Toast.LENGTH_LONG)
                     .show();
             BraveVpnUtils.dismissProgressDialog();
-            new Handler().post(() -> updateSummaries());
+            PostTask.postTask(TaskTraits.UI_DEFAULT, this::updateSummaries);
         }
     }
 
@@ -497,7 +510,8 @@ public class BraveVpnPreferences extends BravePreferenceFragment implements Brav
                     }
                     WireguardConfigUtils.deleteConfig(getActivity());
                     if (!WireguardConfigUtils.isConfigExist(getActivity())) {
-                        WireguardConfigUtils.createConfig(getActivity(),
+                        WireguardConfigUtils.createConfig(
+                                getActivity(),
                                 braveVpnWireguardProfileCredentials.getMappedIpv4Address(),
                                 mBraveVpnPrefModel.getHostname(),
                                 mBraveVpnPrefModel.getClientPrivateKey(),
@@ -511,7 +525,7 @@ public class BraveVpnPreferences extends BravePreferenceFragment implements Brav
                 mBraveVpnPrefModel.setApiAuthToken(
                         braveVpnWireguardProfileCredentials.getApiAuthToken());
                 BraveVpnPrefUtils.setPrefModel(mBraveVpnPrefModel);
-                new Handler(Looper.getMainLooper()).post(() -> updateSummaries());
+                PostTask.postTask(TaskTraits.UI_DEFAULT, BraveVpnPreferences.this::updateSummaries);
             }
         }.start();
     }
@@ -550,12 +564,15 @@ public class BraveVpnPreferences extends BravePreferenceFragment implements Brav
                 BraveVpnPrefUtils.getApiAuthToken());
         BraveVpnUtils.showProgressDialog(
                 getActivity(), getResources().getString(R.string.resetting_config));
-        new Handler().postDelayed(() -> {
-            if (isResumed()) {
-                BraveVpnUtils.resetProfileConfiguration(getActivity());
-                new Handler().post(() -> updateSummaries());
-            }
-        }, INVALIDATE_CREDENTIAL_TIMER_COUNT);
+        PostTask.postDelayedTask(
+                TaskTraits.UI_DEFAULT,
+                () -> {
+                    if (isResumed()) {
+                        BraveVpnUtils.resetProfileConfiguration(getActivity());
+                        PostTask.postTask(TaskTraits.UI_DEFAULT, this::updateSummaries);
+                    }
+                },
+                INVALIDATE_CREDENTIAL_TIMER_COUNT);
     }
 
     @Override
@@ -563,4 +580,16 @@ public class BraveVpnPreferences extends BravePreferenceFragment implements Brav
         BraveVpnUtils.dismissProgressDialog();
         super.onDestroy();
     }
+
+    public static final BaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =
+            new BaseSearchIndexProvider(
+                    BraveVpnPreferences.class.getName(), R.xml.brave_vpn_preferences) {
+
+                @Override
+                public void updateDynamicPreferences(Context context, SettingsIndexData indexData) {
+                    // server_change_location uses a custom layout with no title.
+                    indexData.removeEntryForKey(
+                            BraveVpnPreferences.class.getName(), PREF_SERVER_CHANGE_LOCATION);
+                }
+            };
 }

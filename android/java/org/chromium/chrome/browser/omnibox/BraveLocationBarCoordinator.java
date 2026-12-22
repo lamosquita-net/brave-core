@@ -5,97 +5,103 @@
 
 package org.chromium.chrome.browser.omnibox;
 
+import static org.chromium.build.NullUtil.assertNonNull;
+
+import android.graphics.Bitmap;
 import android.view.ActionMode;
 import android.view.View;
-
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
+import android.view.View.OnLongClickListener;
 
 import org.chromium.base.Callback;
-import org.chromium.base.supplier.ObservableSupplier;
-import org.chromium.base.supplier.Supplier;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.NullableObservableSupplier;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.back_press.BackPressManager;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.browser_controls.BrowserStateBrowserControlsVisibilityDelegate;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
-import org.chromium.chrome.browser.merchant_viewer.MerchantTrustSignalsCoordinator;
 import org.chromium.chrome.browser.omnibox.LocationBarMediator.OmniboxUma;
-import org.chromium.chrome.browser.omnibox.LocationBarMediator.SaveOfflineButtonState;
 import org.chromium.chrome.browser.omnibox.status.StatusCoordinator.PageInfoAction;
 import org.chromium.chrome.browser.omnibox.suggestions.OmniboxSuggestionsDropdownScrollListener;
+import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxActionDelegateImpl;
 import org.chromium.chrome.browser.omnibox.suggestions.basic.BasicSuggestionProcessor.BookmarkState;
-import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.share.ShareDelegate;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.IncognitoStateProvider;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
-import org.chromium.chrome.browser.tabmodel.TabWindowManager;
-import org.chromium.components.omnibox.action.OmniboxActionDelegate;
+import org.chromium.chrome.browser.toolbar.bottom.BottomToolbarConfiguration;
+import org.chromium.chrome.browser.toolbar.menu_button.BraveMenuButtonCoordinator;
+import org.chromium.chrome.browser.ui.edge_to_edge.TopInsetProvider;
+import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+import org.chromium.chrome.browser.user_education.UserEducationHelper;
+import org.chromium.components.browser_ui.accessibility.PageZoomManager;
 import org.chromium.ui.base.WindowAndroid;
-import org.chromium.ui.base.WindowDelegate;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
+@NullMarked
 public class BraveLocationBarCoordinator extends LocationBarCoordinator {
-    /*
+    /**
      * {@link LocationBarCoordinator#mLocationBarMediator} is private so we add a private
      * `mLocationBarMediator` here so this code compiles and then remove it and make {@link
      * LocationBarCoordinator#mLocationBarMediator} protected via asm.
      */
-    private LocationBarMediator mLocationBarMediator;
-    /*
-     * {@link LocationBarCoordinator#mUrlBar} is private so we add a private
-     * `mUrlBar` here so this code compiles and then remove it and make {@link
-     * LocationBarCoordinator#mUrlBar} protected via asm.
-     */
-    private View mUrlBar;
+    private @Nullable LocationBarMediator mLocationBarMediator;
 
-    private View mQRButton;
+    private @Nullable View mQRButton;
 
     public BraveLocationBarCoordinator(
             View locationBarLayout,
             View autocompleteAnchorView,
-            ObservableSupplier<Profile> profileObservableSupplier,
-            PrivacyPreferencesManager privacyPreferencesManager,
+            MonotonicObservableSupplier<Profile> profileObservableSupplier,
             LocationBarDataProvider locationBarDataProvider,
-            ActionMode.Callback actionModeCallback,
-            WindowDelegate windowDelegate,
+            ActionMode.@Nullable Callback actionModeCallback,
             WindowAndroid windowAndroid,
-            @NonNull Supplier<Tab> activityTabSupplier,
-            Supplier<ModalDialogManager> modalDialogManagerSupplier,
-            Supplier<ShareDelegate> shareDelegateSupplier,
-            IncognitoStateProvider incognitoStateProvider,
+            NullableObservableSupplier<Tab> activityTabSupplier,
+            Supplier<@Nullable ModalDialogManager> modalDialogManagerSupplier,
+            @Nullable Supplier<ShareDelegate> shareDelegateSupplier,
+            @Nullable IncognitoStateProvider incognitoStateProvider,
             ActivityLifecycleDispatcher activityLifecycleDispatcher,
             OverrideUrlLoadingDelegate overrideUrlLoadingDelegate,
             BackKeyBehaviorDelegate backKeyBehavior,
-            @NonNull PageInfoAction pageInfoAction,
-            @NonNull Callback<Tab> bringTabToFrontCallback,
-            @NonNull SaveOfflineButtonState saveOfflineButtonState,
-            @NonNull OmniboxUma omniboxUma,
-            @NonNull Supplier<TabWindowManager> tabWindowManagerSupplier,
-            @NonNull BookmarkState bookmarkState,
-            @NonNull BooleanSupplier isToolbarMicEnabledSupplier,
-            @Nullable
-                    Supplier<MerchantTrustSignalsCoordinator>
-                            merchantTrustSignalsCoordinatorSupplier,
-            @NonNull OmniboxActionDelegate omniboxActionDelegate,
-            BrowserStateBrowserControlsVisibilityDelegate browserControlsVisibilityDelegate,
-            @Nullable BackPressManager backPressManager,
-            @Nullable
-                    OmniboxSuggestionsDropdownScrollListener
-                            omniboxSuggestionsDropdownScrollListener,
-            @Nullable ObservableSupplier<TabModelSelector> tabModelSelectorSupplier,
+            PageInfoAction pageInfoAction,
+            Callback<String> bringTabGroupToFrontCallback,
+            OmniboxUma omniboxUma,
+            BookmarkState bookmarkState,
+            BooleanSupplier isToolbarMicEnabledSupplier,
+            OmniboxActionDelegateImpl omniboxActionDelegate,
+            @Nullable BrowserStateBrowserControlsVisibilityDelegate
+                    browserControlsVisibilityDelegate,
+            BackPressManager backPressManager,
+            @Nullable OmniboxSuggestionsDropdownScrollListener
+                    omniboxSuggestionsDropdownScrollListener,
+            MonotonicObservableSupplier<TabModelSelector> tabModelSelectorSupplier,
+            TopInsetProvider topInsetProvider,
+            LocationBarEmbedder locationBarEmbedder,
             LocationBarEmbedderUiOverrides uiOverrides,
-            @Nullable View baseChromeLayout) {
+            @Nullable View baseChromeLayout,
+            Supplier<Integer> bottomWindowPaddingSupplier,
+            @Nullable OnLongClickListener onLongClickListener,
+            @Nullable BrowserControlsStateProvider browserControlsStateProvider,
+            boolean isToolbarPositionCustomizationEnabled,
+            @Nullable PageZoomManager pageZoomManager,
+            Function<Tab, @Nullable Bitmap> tabFaviconFunction,
+            SnackbarManager snackbarManager,
+            View bottomContainerView,
+            @Nullable OmniboxChipManager omniboxChipManager,
+            @Nullable LocationBarFocusScrimHandler scrimHandler,
+            @Nullable UserEducationHelper userEducationHelper) {
         super(
                 locationBarLayout,
                 autocompleteAnchorView,
                 profileObservableSupplier,
-                privacyPreferencesManager,
                 locationBarDataProvider,
                 actionModeCallback,
-                windowDelegate,
                 windowAndroid,
                 activityTabSupplier,
                 modalDialogManagerSupplier,
@@ -105,25 +111,36 @@ public class BraveLocationBarCoordinator extends LocationBarCoordinator {
                 overrideUrlLoadingDelegate,
                 backKeyBehavior,
                 pageInfoAction,
-                bringTabToFrontCallback,
-                saveOfflineButtonState,
+                bringTabGroupToFrontCallback,
                 omniboxUma,
-                tabWindowManagerSupplier,
                 bookmarkState,
                 isToolbarMicEnabledSupplier,
-                merchantTrustSignalsCoordinatorSupplier,
                 omniboxActionDelegate,
                 browserControlsVisibilityDelegate,
                 backPressManager,
                 omniboxSuggestionsDropdownScrollListener,
                 tabModelSelectorSupplier,
+                topInsetProvider,
+                locationBarEmbedder,
                 uiOverrides,
-                baseChromeLayout);
+                baseChromeLayout,
+                () ->
+                        bottomWindowPaddingSupplier.get()
+                                + (isBraveBottomControlsVisible()
+                                        ? locationBarLayout.getHeight()
+                                        : 0),
+                onLongClickListener,
+                browserControlsStateProvider,
+                isToolbarPositionCustomizationEnabled,
+                pageZoomManager,
+                tabFaviconFunction,
+                snackbarManager,
+                bottomContainerView,
+                omniboxChipManager,
+                scrimHandler,
+                userEducationHelper);
 
-        if (mUrlBar != null) {
-            ((UrlBar) mUrlBar).setSelectAllOnFocus(true);
-        }
-
+        assertNonNull(mLocationBarMediator);
         if (mLocationBarMediator instanceof BraveLocationBarMediator) {
             mQRButton = locationBarLayout.findViewById(R.id.qr_button);
             mQRButton.setOnClickListener(
@@ -138,5 +155,17 @@ public class BraveLocationBarCoordinator extends LocationBarCoordinator {
             mQRButton.setOnClickListener(null);
             mQRButton = null;
         }
+    }
+
+    private static boolean isBraveBottomControlsVisible() {
+        return BottomToolbarConfiguration.isBraveBottomControlsEnabled()
+                && BraveMenuButtonCoordinator.isMenuFromBottom();
+    }
+
+    public @Nullable BraveLocationBarMediator getLocationBarMediator() {
+        if (mLocationBarMediator instanceof BraveLocationBarMediator) {
+            return (BraveLocationBarMediator) mLocationBarMediator;
+        }
+        return null;
     }
 }

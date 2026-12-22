@@ -6,7 +6,6 @@
 package org.chromium.chrome.browser.toolbar.bottom;
 
 import android.app.Activity;
-import android.content.SharedPreferences;
 import android.graphics.Point;
 import android.view.Display;
 
@@ -14,23 +13,41 @@ import org.chromium.base.ApplicationStatus;
 import org.chromium.base.BravePreferenceKeys;
 import org.chromium.base.ContextUtils;
 import org.chromium.chrome.browser.app.ChromeActivity;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.toolbar.settings.AddressBarPreference;
 import org.chromium.ui.base.DeviceFormFactor;
 
 public class BottomToolbarConfiguration {
     private static final int SMALL_SCREEN_WIDTH = 360;
     private static final int SMALL_SCREEN_HEIGHT = 640;
 
-    public static boolean isBottomToolbarEnabled() {
-        if (DeviceFormFactor.isNonMultiDisplayContextOnTablet(
-                    ContextUtils.getApplicationContext())) {
+    /**
+     * Whether upstream's Android bottom bar is enabled. It replaces Brave's bottom navigation
+     * controls, so all of them must be off while it is on, with any of the flag's variations.
+     */
+    public static boolean isAndroidBottomBarEnabled() {
+        return ChromeFeatureList.sAndroidBottomBar.isEnabled();
+    }
+
+    public static boolean isBraveBottomControlsEnabled() {
+        // Upstream's bottom bar owns the bottom controls when it is enabled.
+        if (isAndroidBottomBarEnabled()) {
             return false;
         }
-        SharedPreferences sharedPreferences = ContextUtils.getAppSharedPreferences();
-        if (sharedPreferences.getBoolean(
-                    BravePreferenceKeys.BRAVE_BOTTOM_TOOLBAR_SET_KEY, false)) {
-            return sharedPreferences.getBoolean(
-                    BravePreferenceKeys.BRAVE_BOTTOM_TOOLBAR_ENABLED_KEY, true);
+        // We do not use the bottom controls on tablets.
+        if (DeviceFormFactor.isNonMultiDisplayContextOnTablet(
+                ContextUtils.getApplicationContext())) {
+            return false;
+        }
+        // We do not use the bottom controls with address bar on bottom.
+        if (isToolbarBottomAnchored()) {
+            return false;
+        }
+        if (ChromeSharedPreferences.getInstance()
+                .readBoolean(BravePreferenceKeys.BRAVE_BOTTOM_TOOLBAR_SET_KEY, false)) {
+            return ChromeSharedPreferences.getInstance()
+                    .readBoolean(BravePreferenceKeys.BRAVE_BOTTOM_TOOLBAR_ENABLED_KEY, true);
         } else {
             ChromeSharedPreferences.getInstance()
                     .writeBoolean(BravePreferenceKeys.BRAVE_BOTTOM_TOOLBAR_SET_KEY, true);
@@ -61,5 +78,12 @@ public class BottomToolbarConfiguration {
 
         return (width <= SMALL_SCREEN_WIDTH) && (height <= SMALL_SCREEN_HEIGHT);
     }
-}
 
+    public static boolean isToolbarTopAnchored() {
+        return AddressBarPreference.isToolbarConfiguredToShowOnTop();
+    }
+
+    public static boolean isToolbarBottomAnchored() {
+        return !isToolbarTopAnchored();
+    }
+}

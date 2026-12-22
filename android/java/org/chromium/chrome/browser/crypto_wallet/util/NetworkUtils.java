@@ -10,7 +10,6 @@ import android.text.TextUtils;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import org.chromium.brave_wallet.mojom.BraveWalletConstants;
 import org.chromium.brave_wallet.mojom.CoinType;
 import org.chromium.brave_wallet.mojom.NetworkInfo;
 
@@ -48,10 +47,6 @@ public class NetworkUtils {
         public static boolean isSameNetwork(NetworkInfo network1, NetworkInfo network2) {
             return isSameNetwork(network1, network2.chainId, network2.coin);
         }
-
-        public static boolean isLocalNetwork(NetworkInfo network) {
-            return network.chainId.equals(BraveWalletConstants.LOCALHOST_CHAIN_ID);
-        }
     }
 
     /**
@@ -72,6 +67,7 @@ public class NetworkUtils {
         return networkInfo.chainId.equals("all");
     }
 
+    @SuppressWarnings("NoStreams")
     public static List<NetworkInfo> nonTestNetwork(List<NetworkInfo> networkInfos) {
         if (networkInfos == null) return Collections.emptyList();
         return networkInfos.stream()
@@ -81,6 +77,7 @@ public class NetworkUtils {
 
     /**
      * Gets the network info object of given chainId and symbol.
+     *
      * @param networks All networks available.
      * @param chainId Chain Id of the network to be found.
      * @param coin Coin type of the network to be found.
@@ -92,7 +89,8 @@ public class NetworkUtils {
         if (networks.isEmpty() || TextUtils.isEmpty(chainId)) {
             return null;
         }
-        return JavaUtils.find(networks,
+        return JavaUtils.find(
+                networks,
                 networkInfo -> networkInfo.chainId.equals(chainId) && networkInfo.coin == coin);
     }
 

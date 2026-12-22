@@ -17,9 +17,6 @@ public class BraveLocationBarMediatorClassAdapter extends BraveClassVisitor {
 
         redirectConstructor(sLocationBarMediator, sBraveLocationBarMediator);
 
-        deleteMethod(sBraveLocationBarMediator, "shouldShowDeleteButton");
-        makePublicMethod(sLocationBarMediator, "shouldShowDeleteButton");
-
         deleteField(sBraveLocationBarMediator, "mNativeInitialized");
         makeProtectedField(sLocationBarMediator, "mNativeInitialized");
         deleteField(sBraveLocationBarMediator, "mWindowAndroid");
@@ -34,13 +31,15 @@ public class BraveLocationBarMediatorClassAdapter extends BraveClassVisitor {
         makeProtectedField(sLocationBarMediator, "mIsTablet");
         deleteField(sBraveLocationBarMediator, "mIsLocationBarFocusedFromNtpScroll");
         makeProtectedField(sLocationBarMediator, "mIsLocationBarFocusedFromNtpScroll");
-        deleteField(sBraveLocationBarMediator, "mShouldClearOmniboxOnFocus");
-        makeProtectedField(sLocationBarMediator, "mShouldClearOmniboxOnFocus");
         deleteField(sBraveLocationBarMediator, "mContext");
         makeProtectedField(sLocationBarMediator, "mContext");
         deleteField(sBraveLocationBarMediator, "mBrandedColorScheme");
         makeProtectedField(sLocationBarMediator, "mBrandedColorScheme");
-        deleteField(sBraveLocationBarMediator, "mAssistantVoiceSearchServiceSupplier");
-        makeProtectedField(sLocationBarMediator, "mAssistantVoiceSearchServiceSupplier");
+        deleteField(sBraveLocationBarMediator, "mTemplateUrlServiceSupplier");
+        makeProtectedField(sLocationBarMediator, "mTemplateUrlServiceSupplier");
+        deleteField(sBraveLocationBarMediator, "mAutocompleteCoordinator");
+        makeProtectedField(sLocationBarMediator, "mAutocompleteCoordinator");
+        deleteField(sBraveLocationBarMediator, "mUrlCoordinator");
+        makeProtectedField(sLocationBarMediator, "mUrlCoordinator");
     }
 }

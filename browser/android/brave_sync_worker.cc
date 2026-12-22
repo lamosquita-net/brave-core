@@ -10,10 +10,12 @@
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/json/json_writer.h"
+#include "base/logging.h"
 #include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
-#include "brave/build/android/jni_headers/BraveSyncWorker_jni.h"
 #include "brave/components/brave_sync/brave_sync_prefs.h"
 #include "brave/components/brave_sync/crypto/crypto.h"
 #include "brave/components/brave_sync/qr_code_data.h"
@@ -21,6 +23,7 @@
 #include "brave/components/brave_sync/sync_service_impl_helper.h"
 #include "brave/components/brave_sync/time_limited_words.h"
 #include "brave/components/sync/service/brave_sync_service_impl.h"
+#include "chrome/android/chrome_jni_headers/BraveSyncWorker_jni.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
@@ -40,6 +43,7 @@
 //    isInitialSyncFeatureSetupComplete
 
 using base::android::ConvertUTF8ToJavaString;
+using brave_sync::TimeLimitedWords;
 using content::BrowserThread;
 
 namespace {
@@ -78,17 +82,14 @@ base::android::ScopedJavaLocalRef<jstring> BraveSyncWorker::GetSyncCodeWords(
 
 void BraveSyncWorker::SaveCodeWords(
     JNIEnv* env,
-    const base::android::JavaParamRef<jstring>& passphrase) {
+    const base::android::JavaRef<jstring>& passphrase) {
   std::string str_passphrase =
       base::android::ConvertJavaStringToUTF8(passphrase);
 
   auto* sync_service = GetSyncService();
   if (!sync_service || !sync_service->SetSyncCode(str_passphrase)) {
-    const std::string error_msg =
-      sync_service
-      ? "invalid sync code:" + str_passphrase
-      : "sync service is not available";
-    LOG(ERROR) << error_msg;
+    LOG(ERROR) << (sync_service ? "invalid sync code"
+                                : "sync service is not available");
     return;
   }
 
@@ -118,14 +119,6 @@ void BraveSyncWorker::RequestSync(JNIEnv* env) {
   // notification. The same for scanning QR code and using the codewords.
   service->GetUserSettings()
       ->MarkPassphrasePromptMutedForCurrentProductVersion();
-
-  // Mark Sync as requested by the user. It might already be requested, but
-  // it's not if this is either the first time the user is setting up Sync, or
-  // Sync was set up but then was reset via the dashboard. This also pokes the
-  // SyncService to start up immediately, i.e. bypass deferred startup.
-  if (service) {
-    service->SetSyncFeatureRequested();
-  }
 }
 
 void BraveSyncWorker::MarkFirstSetupComplete() {
@@ -134,8 +127,6 @@ void BraveSyncWorker::MarkFirstSetupComplete() {
   // The sync service may be nullptr if it has been just disabled by policy.
   if (!service)
     return;
-
-  service->SetSyncFeatureRequested();
 
   // If the first-time setup is already complete, there's nothing else to do.
   if (service->GetUserSettings()->IsInitialSyncFeatureSetupComplete()) {
@@ -147,8 +138,7 @@ void BraveSyncWorker::MarkFirstSetupComplete() {
 
   // We're done configuring, so notify SyncService that it is OK to start
   // syncing.
-  service->GetUserSettings()->SetInitialSyncFeatureSetupComplete(
-      syncer::SyncFirstSetupCompleteSource::ADVANCED_FLOW_CONFIRM);
+  service->GetUserSettings()->SetInitialSyncFeatureSetupComplete();
 }
 
 void BraveSyncWorker::FinalizeSyncSetup(JNIEnv* env) {
@@ -231,6 +221,12 @@ void BraveSyncWorker::OnStateChanged(syncer::SyncService* service) {
   }
 }
 
+void BraveSyncWorker::OnSyncShutdown(syncer::SyncService* sync) {
+  if (sync_service_observer_.IsObservingSource(sync)) {
+    sync_service_observer_.RemoveObservation(sync);
+  }
+}
+
 namespace {
 std::string GetErrorDescription(
     const syncer::SyncProtocolError& sync_protocol_error) {
@@ -257,7 +253,7 @@ void NativePermanentlyDeleteAccountCallback(
 
 void BraveSyncWorker::PermanentlyDeleteAccount(
     JNIEnv* env,
-    const base::android::JavaParamRef<jobject>& callback) {
+    const base::android::JavaRef<jobject>& callback) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   auto* sync_service = GetSyncService();
   CHECK_NE(sync_service, nullptr);
@@ -278,7 +274,7 @@ base::android::ScopedJavaLocalRef<jobject> GetJavaBoolean(
   jmethodID methodID = env->GetMethodID(booleanClass, "<init>", "(Z)V");
   jobject booleanObject = env->NewObject(booleanClass, methodID, native_bool);
 
-  return base::android::ScopedJavaLocalRef<jobject>(env, booleanObject);
+  return base::android::ScopedJavaLocalRef<jobject>::Adopt(env, booleanObject);
 }
 
 void NativeJoinSyncChainCallback(
@@ -293,7 +289,7 @@ void NativeJoinSyncChainCallback(
 
 void BraveSyncWorker::SetJoinSyncChainCallback(
     JNIEnv* env,
-    const base::android::JavaParamRef<jobject>& callback) {
+    const base::android::JavaRef<jobject>& callback) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   auto* sync_service = GetSyncService();
   CHECK_NE(sync_service, nullptr);
@@ -321,14 +317,14 @@ bool BraveSyncWorker::IsAccountDeletedNoticePending(JNIEnv* env) {
 
 static void JNI_BraveSyncWorker_Init(
     JNIEnv* env,
-    const base::android::JavaParamRef<jobject>& jcaller) {
+    const base::android::JavaRef<jobject>& jcaller) {
   new BraveSyncWorker(env, jcaller);
 }
 
 static base::android::ScopedJavaLocalRef<jstring>
 JNI_BraveSyncWorker_GetSeedHexFromWords(
     JNIEnv* env,
-    const base::android::JavaParamRef<jstring>& seed_words) {
+    const base::android::JavaRef<jstring>& seed_words) {
   std::string str_seed_words =
       base::android::ConvertJavaStringToUTF8(seed_words);
   DCHECK(!str_seed_words.empty());
@@ -337,9 +333,9 @@ JNI_BraveSyncWorker_GetSeedHexFromWords(
   std::vector<uint8_t> bytes;
   if (brave_sync::crypto::PassphraseToBytes32(str_seed_words, &bytes)) {
     DCHECK_EQ(bytes.size(), SEED_BYTES_COUNT);
-    sync_code_hex = base::HexEncode(&bytes.at(0), bytes.size());
+    sync_code_hex = base::HexEncode(bytes);
   } else {
-    VLOG(1) << __func__ << " PassphraseToBytes32 failed for " << str_seed_words;
+    VLOG(1) << __func__ << " PassphraseToBytes32 failed";
   }
 
   return ConvertUTF8ToJavaString(env, sync_code_hex);
@@ -352,18 +348,17 @@ std::string GetWordsFromSeedHex(const std::string& str_seed_hex) {
   std::string sync_code_words;
   if (base::HexStringToBytes(str_seed_hex, &bytes)) {
     DCHECK_EQ(bytes.size(), SEED_BYTES_COUNT);
-    if (bytes.size(), SEED_BYTES_COUNT) {
+    if (bytes.size() == SEED_BYTES_COUNT) {
       sync_code_words = brave_sync::crypto::PassphraseFromBytes32(bytes);
       if (sync_code_words.empty()) {
-        VLOG(1) << __func__ << " PassphraseFromBytes32 failed for "
-                << str_seed_hex;
+        VLOG(1) << __func__ << " PassphraseFromBytes32 failed";
       }
     } else {
       LOG(ERROR) << "wrong seed bytes " << bytes.size();
     }
     DCHECK_NE(sync_code_words, "");
   } else {
-    VLOG(1) << __func__ << " HexStringToBytes failed for " << str_seed_hex;
+    VLOG(1) << __func__ << " HexStringToBytes failed for seed hex";
   }
 
   return sync_code_words;
@@ -372,7 +367,7 @@ std::string GetWordsFromSeedHex(const std::string& str_seed_hex) {
 static base::android::ScopedJavaLocalRef<jstring>
 JNI_BraveSyncWorker_GetWordsFromSeedHex(
     JNIEnv* env,
-    const base::android::JavaParamRef<jstring>& seed_hex) {
+    const base::android::JavaRef<jstring>& seed_hex) {
   std::string str_seed_hex = base::android::ConvertJavaStringToUTF8(seed_hex);
   std::string sync_code_words = GetWordsFromSeedHex(str_seed_hex);
   return ConvertUTF8ToJavaString(env, sync_code_words);
@@ -381,7 +376,7 @@ JNI_BraveSyncWorker_GetWordsFromSeedHex(
 static base::android::ScopedJavaLocalRef<jstring>
 JNI_BraveSyncWorker_GetQrDataJson(
     JNIEnv* env,
-    const base::android::JavaParamRef<jstring>& seed_hex) {
+    const base::android::JavaRef<jstring>& seed_hex) {
   std::string str_seed_hex = base::android::ConvertJavaStringToUTF8(seed_hex);
   DCHECK(!str_seed_hex.empty());
 
@@ -393,7 +388,7 @@ JNI_BraveSyncWorker_GetQrDataJson(
 
 int JNI_BraveSyncWorker_GetQrCodeValidationResult(
     JNIEnv* env,
-    const base::android::JavaParamRef<jstring>& json_qr) {
+    const base::android::JavaRef<jstring>& json_qr) {
   std::string str_json_qr = base::android::ConvertJavaStringToUTF8(json_qr);
   DCHECK(!str_json_qr.empty());
   return static_cast<int>(
@@ -402,16 +397,15 @@ int JNI_BraveSyncWorker_GetQrCodeValidationResult(
 
 int JNI_BraveSyncWorker_GetWordsValidationResult(
     JNIEnv* env,
-    const base::android::JavaParamRef<jstring>& time_limited_words) {
+    const base::android::JavaRef<jstring>& time_limited_words) {
   std::string str_time_limited_words =
       base::android::ConvertJavaStringToUTF8(time_limited_words);
   DCHECK(!str_time_limited_words.empty());
 
-  auto pure_words_with_status =
-      brave_sync::TimeLimitedWords::Parse(str_time_limited_words);
+  auto pure_words_with_status = TimeLimitedWords::Parse(str_time_limited_words);
 
   if (pure_words_with_status.has_value()) {
-    using ValidationStatus = brave_sync::TimeLimitedWords::ValidationStatus;
+    using ValidationStatus = TimeLimitedWords::ValidationStatus;
     return static_cast<int>(ValidationStatus::kValid);
   }
   return static_cast<int>(pure_words_with_status.error());
@@ -420,13 +414,12 @@ int JNI_BraveSyncWorker_GetWordsValidationResult(
 static base::android::ScopedJavaLocalRef<jstring>
 JNI_BraveSyncWorker_GetPureWordsFromTimeLimited(
     JNIEnv* env,
-    const base::android::JavaParamRef<jstring>& time_limited_words) {
+    const base::android::JavaRef<jstring>& time_limited_words) {
   std::string str_time_limited_words =
       base::android::ConvertJavaStringToUTF8(time_limited_words);
   DCHECK(!str_time_limited_words.empty());
 
-  auto pure_words_with_status =
-      brave_sync::TimeLimitedWords::Parse(str_time_limited_words);
+  auto pure_words_with_status = TimeLimitedWords::Parse(str_time_limited_words);
   DCHECK(pure_words_with_status.has_value());
 
   return base::android::ConvertUTF8ToJavaString(env,
@@ -435,13 +428,12 @@ JNI_BraveSyncWorker_GetPureWordsFromTimeLimited(
 
 static int64_t JNI_BraveSyncWorker_GetNotAfterFromFromTimeLimitedWords(
     JNIEnv* env,
-    const base::android::JavaParamRef<jstring>& time_limited_words) {
+    const base::android::JavaRef<jstring>& time_limited_words) {
   std::string str_time_limited_words =
       base::android::ConvertJavaStringToUTF8(time_limited_words);
   DCHECK(!str_time_limited_words.empty());
 
-  auto not_after =
-      brave_sync::TimeLimitedWords::GetNotAfter(str_time_limited_words);
+  auto not_after = TimeLimitedWords::GetNotAfter(str_time_limited_words);
 
   return not_after.InMillisecondsSinceUnixEpoch() / 1000;
 }
@@ -496,13 +488,12 @@ JNI_BraveSyncWorker_GetFormattedTimeDelta(JNIEnv* env, jlong seconds) {
 static base::android::ScopedJavaLocalRef<jstring>
 JNI_BraveSyncWorker_GetTimeLimitedWordsFromPure(
     JNIEnv* env,
-    const base::android::JavaParamRef<jstring>& pure_words) {
+    const base::android::JavaRef<jstring>& pure_words) {
   std::string str_pure_words =
       base::android::ConvertJavaStringToUTF8(pure_words);
   DCHECK(!str_pure_words.empty());
 
-  auto time_limited_words =
-      brave_sync::TimeLimitedWords::GenerateForNow(str_pure_words);
+  auto time_limited_words = TimeLimitedWords::GenerateForNow(str_pure_words);
 
   DCHECK(time_limited_words.has_value());
   return base::android::ConvertUTF8ToJavaString(env,
@@ -512,7 +503,7 @@ JNI_BraveSyncWorker_GetTimeLimitedWordsFromPure(
 static base::android::ScopedJavaLocalRef<jstring>
 JNI_BraveSyncWorker_GetSeedHexFromQrJson(
     JNIEnv* env,
-    const base::android::JavaParamRef<jstring>& json_qr) {
+    const base::android::JavaRef<jstring>& json_qr) {
   std::string str_json_qr = base::android::ConvertJavaStringToUTF8(json_qr);
   DCHECK(!str_json_qr.empty());
 
@@ -530,5 +521,14 @@ JNI_BraveSyncWorker_GetSeedHexFromQrJson(
   return ConvertUTF8ToJavaString(env, result);
 }
 
+static int JNI_BraveSyncWorker_GetWordsCount(
+    JNIEnv* env,
+    const base::android::JavaRef<jstring>& words) {
+  return TimeLimitedWords::GetWordsCount(
+      base::android::ConvertJavaStringToUTF8(words));
+}
+
 }  // namespace android
 }  // namespace chrome
+
+DEFINE_JNI(BraveSyncWorker)

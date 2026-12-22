@@ -3,8 +3,8 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this file,
 # You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import("//brave/android/brave_xml_preprocessor.gni")
 import("//brave/build/config.gni")
+import("//brave/components/brave_wallet/common/buildflags/buildflags.gni")
 import("//build/config/android/rules.gni")
 import("//third_party/jni_zero/jni_zero.gni")
 import("//tools/grit/grit_rule.gni")
@@ -18,97 +18,118 @@ action("sign_app_convert_aab_to_apk") {
 
   deps = [ ":sign_app" ]
 
-  target_aab_path = "$root_out_dir/apks/MonochromePublic64.aab"
+  target_aab_path = "$root_out_dir/apks/ChromePublic.aab"
   output_apk_path = "$root_out_dir/apks/Bravearm64Universal.apk"
   output_path = "$root_out_dir/apks/"
-  bundletool = "//third_party/android_build_tools/bundletool/bundletool.jar"
+  bundletool =
+      "//third_party/android_build_tools/bundletool/cipd/bundletool.jar"
 
   outputs = [ output_apk_path ]
 
   args = [
-    rebase_path(bundletool, root_out_dir),
-    rebase_path(target_aab_path, root_out_dir),
-    rebase_path(output_apk_path, root_out_dir),
-    rebase_path(output_path, root_out_dir),
-    rebase_path("$brave_android_keystore_path", root_out_dir),
-    "$brave_android_keystore_password",
-    "$brave_android_key_password",
-    "$brave_android_keystore_name",
-    rebase_path(_zipalign, root_out_dir),
-    rebase_path(_apksigner, root_out_dir),
-    rebase_path(_jarsigner, root_out_dir),
+    "--bundletool=" + rebase_path(bundletool, root_out_dir),
+    "--target-aab-path=" + rebase_path(target_aab_path, root_out_dir),
+    "--output-apk-path=" + rebase_path(output_apk_path, root_out_dir),
+    "--output-path=" + rebase_path(output_path, root_out_dir),
+    "--key-path=" + rebase_path("$brave_android_keystore_path", root_out_dir),
+    "--key-passwd=$brave_android_keystore_password",
+    "--prvt-key-passwd=$brave_android_key_password",
+    "--key-name=$brave_android_keystore_name",
+    "--zipalign-path=" + rebase_path(_zipalign, root_out_dir),
+    "--apksigner-path=" + rebase_path(_apksigner, root_out_dir),
+    "--jarsigner-path=" + rebase_path(_jarsigner, root_out_dir),
   ]
 }
 
 action("sign_app") {
   script = "//brave/build/android/sign_apk.py"
 
-  deps = [ "//brave:create_symbols_dist" ]
+  deps = [
+    # Make sure we have a copy prior to signing.
+    ":brave",
+    "//brave:create_symbols_dist",
+  ]
 
-  if (target_cpu == "arm64" || target_cpu == "x64") {
-    if (target_android_output_format == "aab") {
-      target_sign_app_path = "$root_out_dir/apks/MonochromePublic64.aab"
-    } else {
-      target_sign_app_path = "$root_out_dir/apks/MonochromePublic.apk"
-    }
+  if (target_android_output_format == "aab") {
+    target_sign_app_path = "$root_out_dir/apks/ChromePublic.aab"
   } else {
-    if (target_android_base == "mono") {
-      if (target_android_output_format == "aab") {
-        target_sign_app_path = "$root_out_dir/apks/MonochromePublic.aab"
-      } else {
-        target_sign_app_path = "$root_out_dir/apks/MonochromePublic.apk"
-      }
-    } else {
-      if (target_android_output_format == "aab") {
-        target_sign_app_path = "$root_out_dir/apks/ChromeModernPublic.aab"
-      } else {
-        target_sign_app_path = "$root_out_dir/apks/ChromePublic.apk"
-      }
-    }
+    target_sign_app_path = "$root_out_dir/apks/ChromePublic.apk"
   }
 
-  outputs = [ "$target_sign_app_path-singed" ]
+  outputs = [ "$brave_android_output-sign-result" ]
   args = [
-    rebase_path(_zipalign, root_out_dir),
-    rebase_path(_apksigner, root_out_dir),
-    rebase_path(_jarsigner, root_out_dir),
-  ]
-  args += [
+    "--zipalign-path=" + rebase_path(_zipalign, root_out_dir),
+    "--apksigner-path=" + rebase_path(_apksigner, root_out_dir),
+    "--jarsigner-path=" + rebase_path(_jarsigner, root_out_dir),
+    "--unsigned-apk-paths",
     rebase_path(target_sign_app_path, root_out_dir),
-    rebase_path("$brave_android_keystore_path", root_out_dir),
-    "$brave_android_keystore_password",
-    "$brave_android_key_password",
-    "$brave_android_keystore_name",
+
+    # Sign the final output file as well as there is no garantee that copy will
+    # happen after the sign. Ideally we should combine `brave`, `sign_app` and
+    # `sign_app_convert_aab_to_apk` into one action and do what we need in the
+    # script depending on the flags.
+    rebase_path(brave_android_output, root_out_dir),
+    "--key-path=$brave_android_keystore_path",
+    "--key-passwd=$brave_android_keystore_password",
+    "--prvt-key-passwd=$brave_android_key_password",
+    "--key-name=$brave_android_keystore_name",
   ]
+
+  # Add PKCS11 arguments if both provider and alias are defined
+  if (brave_android_pkcs11_provider != "" && brave_android_pkcs11_alias != "") {
+    args += [
+      "--pkcs11-provider=" + brave_android_pkcs11_provider,
+      "--pkcs11-alias=" + brave_android_pkcs11_alias,
+    ]
+  }
+}
+
+# Some configurations need mapping file name adjustment to match
+# previous filename on CI.
+needs_mapping_rename =
+    enable_proguard_obfuscation && !is_java_debug && !is_debug
+
+if (needs_mapping_rename) {
+  copy("brave_mappings") {
+    visibility = [ ":*" ]
+    deps = []
+    sources = []
+    outputs = []
+
+    if (target_android_output_format == "aab") {
+      deps += [ "//chrome/android:chrome_public_bundle__dex" ]
+      if (target_cpu == "arm64" || target_cpu == "x64") {
+        sources += [ "$root_out_dir/apks/ChromePublic.aab.mapping" ]
+        outputs += [ "$root_out_dir/apks/MonochromePublic64.aab.mapping" ]
+      } else {
+        sources += [ "$root_out_dir/apks/ChromePublic.aab.mapping" ]
+        outputs += [ "$root_out_dir/apks/MonochromePublic.aab.mapping" ]
+      }
+    } else {
+      deps += [ "//chrome/android:chrome_public_apk__final_dex" ]
+      sources += [ "$root_out_dir/apks/ChromePublic.apk.mapping" ]
+      outputs += [ "$root_out_dir/apks/MonochromePublic.apk.mapping" ]
+    }
+  }
 }
 
 copy("brave") {
   visibility = [ "*" ]
   deps = []
   sources = []
-  if (target_cpu == "arm64" || target_cpu == "x64") {
-    if (target_android_output_format == "aab") {
-      deps += [ "//chrome/android:monochrome_64_public_bundle" ]
-      sources += [ "$root_out_dir/apks/MonochromePublic64.aab" ]
-    } else {
-      # There is no 64-bit apk target for Mono
-      deps += [ "//chrome/android:monochrome_64_32_public_apk" ]
-      sources += [ "$root_out_dir/apks/MonochromePublic.apk" ]
-    }
-  } else {
-    if (target_android_base == "mono") {
-      if (target_android_output_format == "aab") {
-        deps += [ "//chrome/android:monochrome_public_bundle" ]
-        sources += [ "$root_out_dir/apks/MonochromePublic.aab" ]
-      } else {
-        deps += [ "//chrome/android:monochrome_public_apk" ]
-        sources += [ "$root_out_dir/apks/MonochromePublic.apk" ]
-      }
-    } else {
-      deps += [ "//chrome/android:chrome_public_apk" ]
-      sources += [ "$root_out_dir/apks/ChromePublic.apk" ]
-    }
+
+  if (needs_mapping_rename) {
+    deps += [ ":brave_mappings" ]
   }
+
+  if (target_android_output_format == "aab") {
+    deps += [ "//chrome/android:chrome_public_bundle" ]
+    sources += [ "$root_out_dir/apks/ChromePublic.aab" ]
+  } else {
+    deps += [ "//chrome/android:chrome_public_apk" ]
+    sources += [ "$root_out_dir/apks/ChromePublic.apk" ]
+  }
+
   outputs = [ brave_android_output ]
 }
 
@@ -198,50 +219,23 @@ java_strings_grd("android_brave_strings_grd") {
   ]
 }
 
-brave_xml_preprocessor("brave_java_xml_preprocess_resources") {
-  sources = brave_java_preprocess_xml_sources
-  modules = brave_java_preprocess_module_sources
-}
-
 generate_jni("jni_headers") {
   sources = [
-    "//brave/android/java/org/chromium/chrome/browser/BraveFeatureUtil.java",
-    "//brave/android/java/org/chromium/chrome/browser/BraveLocalState.java",
-    "//brave/android/java/org/chromium/chrome/browser/BraveRelaunchUtils.java",
-    "//brave/android/java/org/chromium/chrome/browser/BraveRewardsNativeWorker.java",
-    "//brave/android/java/org/chromium/chrome/browser/BraveSyncWorker.java",
-    "//brave/android/java/org/chromium/chrome/browser/app/BraveActivity.java",
-    "//brave/android/java/org/chromium/chrome/browser/bookmarks/BraveBookmarkBridge.java",
-    "//brave/android/java/org/chromium/chrome/browser/brave_leo/BraveLeoMojomHelper.java",
     "//brave/android/java/org/chromium/chrome/browser/brave_leo/BraveLeoSettingsLauncherHelper.java",
-    "//brave/android/java/org/chromium/chrome/browser/brave_leo/BraveLeoUtils.java",
-    "//brave/android/java/org/chromium/chrome/browser/brave_news/BraveNewsControllerFactory.java",
-    "//brave/android/java/org/chromium/chrome/browser/crypto_wallet/AssetRatioServiceFactory.java",
-    "//brave/android/java/org/chromium/chrome/browser/crypto_wallet/BlockchainRegistryFactory.java",
-    "//brave/android/java/org/chromium/chrome/browser/crypto_wallet/BraveWalletProviderDelegateImplHelper.java",
-    "//brave/android/java/org/chromium/chrome/browser/crypto_wallet/BraveWalletServiceFactory.java",
-    "//brave/android/java/org/chromium/chrome/browser/crypto_wallet/SwapServiceFactory.java",
-    "//brave/android/java/org/chromium/chrome/browser/crypto_wallet/fragments/dapps/ConnectAccountFragment.java",
-    "//brave/android/java/org/chromium/chrome/browser/crypto_wallet/permission/BraveDappPermissionPromptDialog.java",
-    "//brave/android/java/org/chromium/chrome/browser/crypto_wallet/util/WalletDataFilesInstallerUtil.java",
-    "//brave/android/java/org/chromium/chrome/browser/crypto_wallet/util/WalletNativeUtils.java",
     "//brave/android/java/org/chromium/chrome/browser/day_zero/DayZeroHelper.java",
     "//brave/android/java/org/chromium/chrome/browser/informers/BraveSyncAccountDeletedInformer.java",
-    "//brave/android/java/org/chromium/chrome/browser/misc_metrics/MiscAndroidMetricsFactory.java",
-    "//brave/android/java/org/chromium/chrome/browser/notifications/BraveNotificationPlatformBridge.java",
     "//brave/android/java/org/chromium/chrome/browser/notifications/channels/BraveSiteChannelsManagerBridge.java",
-    "//brave/android/java/org/chromium/chrome/browser/ntp_background_images/NTPBackgroundImagesBridge.java",
-    "//brave/android/java/org/chromium/chrome/browser/playlist/PlaylistServiceFactoryAndroid.java",
     "//brave/android/java/org/chromium/chrome/browser/preferences/BravePrefServiceBridge.java",
-    "//brave/android/java/org/chromium/chrome/browser/preferences/website/BraveShieldsContentSettings.java",
-    "//brave/android/java/org/chromium/chrome/browser/settings/developer/BraveQAPreferences.java",
-    "//brave/android/java/org/chromium/chrome/browser/shields/FilterListServiceFactory.java",
-    "//brave/android/java/org/chromium/chrome/browser/shields/UrlSanitizerServiceFactory.java",
-    "//brave/android/java/org/chromium/chrome/browser/signin/BraveSigninManager.java",
-    "//brave/android/java/org/chromium/chrome/browser/speedreader/BraveSpeedReaderUtils.java",
-    "//brave/android/java/org/chromium/chrome/browser/sync/BraveSyncDevices.java",
-    "//brave/android/java/org/chromium/chrome/browser/vpn/BraveVpnNativeWorker.java",
+    "//brave/android/java/org/chromium/chrome/browser/util/TabUtils.java",
   ]
 
-  public_deps = [ "//brave/android/java/org/chromium/chrome/browser/search_engines:jni_headers" ]
+  if (enable_brave_wallet) {
+    sources += [ "//brave/android/java/org/chromium/chrome/browser/crypto_wallet/util/WalletDataFilesInstallerUtil.java" ]
+  }
+
+  public_deps = [
+    "//brave/android/java/org/chromium/chrome/browser/search_engines:jni_headers",
+    "//brave/browser/signin/services/android:jni_headers",
+    "//chrome/android:chrome_jni_headers",
+  ]
 }

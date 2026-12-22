@@ -18,8 +18,8 @@ public class BraveAutocompleteMediatorClassAdapter extends BraveClassVisitor {
 
         redirectConstructor(sAutocompleteMediator, sBraveAutocompleteMediator);
 
-        deleteField(sBraveAutocompleteMediator, "mNativeInitialized");
-        makeProtectedField(sAutocompleteMediator, "mNativeInitialized");
+        makeProtectedField(sAutocompleteMediator, "mContext");
+        makeProtectedField(sAutocompleteMediator, "mDataProvider");
 
         deleteField(sBraveAutocompleteMediator, "mDropdownViewInfoListManager");
         makeProtectedField(sAutocompleteMediator, "mDropdownViewInfoListManager");

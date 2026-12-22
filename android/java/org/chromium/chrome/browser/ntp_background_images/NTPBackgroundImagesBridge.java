@@ -5,32 +5,22 @@
 
 package org.chromium.chrome.browser.ntp_background_images;
 
-import androidx.annotation.Nullable;
-
 import org.jni_zero.CalledByNative;
 import org.jni_zero.NativeMethods;
 
+import org.chromium.base.Callback;
 import org.chromium.base.ObserverList;
 import org.chromium.base.ThreadUtils;
-import org.chromium.chrome.browser.BraveRewardsNativeWorker;
 import org.chromium.chrome.browser.ntp_background_images.model.BackgroundImage;
 import org.chromium.chrome.browser.ntp_background_images.model.ImageCredit;
 import org.chromium.chrome.browser.ntp_background_images.model.NTPImage;
-import org.chromium.chrome.browser.ntp_background_images.model.TopSite;
 import org.chromium.chrome.browser.ntp_background_images.model.Wallpaper;
-import org.chromium.chrome.browser.ntp_background_images.util.NewTabPageListener;
-import org.chromium.chrome.browser.preferences.BravePrefServiceBridge;
 import org.chromium.chrome.browser.profiles.Profile;
-
-import java.util.ArrayList;
-import java.util.List;
 
 public class NTPBackgroundImagesBridge {
     private long mNativeNTPBackgroundImagesBridge;
     private final ObserverList<NTPBackgroundImageServiceObserver> mObservers =
             new ObserverList<NTPBackgroundImageServiceObserver>();
-    private static List<TopSite> mTopSites = new ArrayList<>();
-    private static NewTabPageListener mNewTabPageListener;
 
     public abstract static class NTPBackgroundImageServiceObserver {
         public abstract void onUpdated();
@@ -69,78 +59,29 @@ public class NTPBackgroundImagesBridge {
         mObservers.removeObserver(observer);
     }
 
-    static public boolean enableSponsoredImages() {
-        BraveRewardsNativeWorker braveRewardsNativeWorker = BraveRewardsNativeWorker.getInstance();
-        return braveRewardsNativeWorker != null
-                && braveRewardsNativeWorker.isSupported()
-                && !BravePrefServiceBridge.getInstance().getSafetynetCheckFailed();
-    }
-
-    static public NTPBackgroundImagesBridge getInstance(Profile profile)  {
+    public static NTPBackgroundImagesBridge getInstance(Profile profile) {
         return NTPBackgroundImagesBridgeJni.get().getInstance(profile);
     }
 
-    @Nullable
-    public NTPImage getCurrentWallpaper() {
+    public void getCurrentWallpaper(boolean allowSponsoredContent, Callback<NTPImage> callback) {
         ThreadUtils.assertOnUiThread();
-        if (enableSponsoredImages()) {
-            return NTPBackgroundImagesBridgeJni.get().getCurrentWallpaper(
-                mNativeNTPBackgroundImagesBridge, NTPBackgroundImagesBridge.this);
-        } else {
-            return null;
-        }
-    }
-
-    public void registerPageView() {
-        NTPBackgroundImagesBridgeJni.get().registerPageView(
-                mNativeNTPBackgroundImagesBridge, NTPBackgroundImagesBridge.this);
+        NTPBackgroundImagesBridgeJni.get()
+                .getCurrentWallpaper(
+                        mNativeNTPBackgroundImagesBridge,
+                        NTPBackgroundImagesBridge.this,
+                        callback,
+                        allowSponsoredContent);
     }
 
     public void wallpaperLogoClicked(Wallpaper wallpaper) {
-        NTPBackgroundImagesBridgeJni.get().wallpaperLogoClicked(
-                mNativeNTPBackgroundImagesBridge, NTPBackgroundImagesBridge.this,
-                wallpaper.getCreativeInstanceId(),
-                wallpaper.getLogoDestinationUrl(), wallpaper.getWallpaperId());
-    }
-
-    public boolean isSuperReferral() {
-        return NTPBackgroundImagesBridgeJni.get().isSuperReferral(
-                mNativeNTPBackgroundImagesBridge, NTPBackgroundImagesBridge.this);
-    }
-
-    public String getSuperReferralThemeName() {
-        return NTPBackgroundImagesBridgeJni.get().getSuperReferralThemeName(
-                mNativeNTPBackgroundImagesBridge, NTPBackgroundImagesBridge.this);
-    }
-
-    public String getSuperReferralCode() {
-        return NTPBackgroundImagesBridgeJni.get().getSuperReferralCode(
-                mNativeNTPBackgroundImagesBridge, NTPBackgroundImagesBridge.this);
-    }
-
-    public void getTopSites() {
-        mTopSites.clear();
-        NTPBackgroundImagesBridgeJni.get().getTopSites(
-                mNativeNTPBackgroundImagesBridge, NTPBackgroundImagesBridge.this);
-    }
-
-    public String getReferralApiKey() {
-        return NTPBackgroundImagesBridgeJni.get().getReferralApiKey(
-                mNativeNTPBackgroundImagesBridge, NTPBackgroundImagesBridge.this);
-    }
-
-    public void setNewTabPageListener(NewTabPageListener newTabPageListener) {
-        mNewTabPageListener = newTabPageListener;
-    }
-
-    @CalledByNative
-    public static void loadTopSitesData(String name, String destinationUrl, String backgroundColor, String imagePath) {
-        mTopSites.add(new TopSite(name, destinationUrl, backgroundColor, imagePath));
-    }
-
-    @CalledByNative
-    public static void topSitesLoaded() {
-        mNewTabPageListener.updateTopSites(mTopSites);
+        NTPBackgroundImagesBridgeJni.get()
+                .wallpaperLogoClicked(
+                        mNativeNTPBackgroundImagesBridge,
+                        NTPBackgroundImagesBridge.this,
+                        wallpaper.getWallpaperId(),
+                        wallpaper.getCreativeInstanceId(),
+                        wallpaper.getLogoDestinationUrl(),
+                        wallpaper.metricType());
     }
 
     @CalledByNative
@@ -149,13 +90,29 @@ public class NTPBackgroundImagesBridge {
     }
 
     @CalledByNative
-    public static Wallpaper createBrandedWallpaper(String imagePath, int focalPointX,
-            int focalPointY, String logoPath, String logoDestinationUrl, String themeName,
-            boolean isSponsored, String creativeInstanceId, String wallpaperId) {
-        return new Wallpaper(imagePath, focalPointX, focalPointY,
-                             logoPath, logoDestinationUrl,
-                             themeName, isSponsored, creativeInstanceId,
-                             wallpaperId);
+    public static Wallpaper createNewTabTakeoverWallpaper(
+            String imagePath,
+            int focalPointX,
+            int focalPointY,
+            String logoPath,
+            String logoDestinationUrl,
+            boolean isSponsored,
+            String creativeInstanceId,
+            String wallpaperId,
+            boolean isRichMedia,
+            int metricType) {
+        // The metricType int value can be passed directly since @IntDef just validates the value
+        return new Wallpaper(
+                imagePath,
+                focalPointX,
+                focalPointY,
+                logoPath,
+                logoDestinationUrl,
+                isSponsored,
+                creativeInstanceId,
+                wallpaperId,
+                isRichMedia,
+                metricType);
     }
 
     @CalledByNative
@@ -168,23 +125,19 @@ public class NTPBackgroundImagesBridge {
     @NativeMethods
     interface Natives {
         NTPBackgroundImagesBridge getInstance(Profile profile);
-        NTPImage getCurrentWallpaper(
-                long nativeNTPBackgroundImagesBridge, NTPBackgroundImagesBridge caller);
-        void registerPageView(long nativeNTPBackgroundImagesBridge,
-                              NTPBackgroundImagesBridge caller);
-        void wallpaperLogoClicked(long nativeNTPBackgroundImagesBridge,
-                                  NTPBackgroundImagesBridge caller,
-                                  String creativeInstanceId,
-                                  String destinationUrl, String wallpaperId);
-        void getTopSites(long nativeNTPBackgroundImagesBridge,
-                              NTPBackgroundImagesBridge caller);
-        boolean isSuperReferral(long nativeNTPBackgroundImagesBridge,
-                              NTPBackgroundImagesBridge caller);
-        String getSuperReferralThemeName(long nativeNTPBackgroundImagesBridge,
-                              NTPBackgroundImagesBridge caller);
-        String getSuperReferralCode(long nativeNTPBackgroundImagesBridge,
-                              NTPBackgroundImagesBridge caller);
-        String getReferralApiKey(long nativeNTPBackgroundImagesBridge,
-                              NTPBackgroundImagesBridge caller);
+
+        void getCurrentWallpaper(
+                long nativeNTPBackgroundImagesBridge,
+                NTPBackgroundImagesBridge caller,
+                Callback<NTPImage> callback,
+                boolean allowSponsoredContent);
+
+        void wallpaperLogoClicked(
+                long nativeNTPBackgroundImagesBridge,
+                NTPBackgroundImagesBridge caller,
+                String wallpaperId,
+                String creativeInstanceId,
+                String destinationUrl,
+                int metricType);
     }
 }

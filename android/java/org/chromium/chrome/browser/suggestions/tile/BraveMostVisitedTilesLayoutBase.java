@@ -8,11 +8,16 @@ package org.chromium.chrome.browser.suggestions.tile;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.util.AttributeSet;
+import android.view.View;
+import android.view.View.MeasureSpec;
 import android.widget.GridLayout;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** The most visited tiles layout. */
-public class BraveMostVisitedTilesLayoutBase extends GridLayout {
-    private static int FIXED_COLUMNS_COUNT = 4;
+public class BraveMostVisitedTilesLayoutBase extends TilesLinearLayout {
+    private static final int FIXED_COLUMNS_COUNT = 4;
 
     private boolean mUseFixedLayout;
 
@@ -29,7 +34,8 @@ public class BraveMostVisitedTilesLayoutBase extends GridLayout {
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int childCount = getChildCount();
-        if (mUseFixedLayout && widthMeasureSpec > 0 && childCount > FIXED_COLUMNS_COUNT) {
+        int measuredWidth = MeasureSpec.getSize(widthMeasureSpec);
+        if (mUseFixedLayout && measuredWidth > 0 && childCount > FIXED_COLUMNS_COUNT) {
             int numColumns = FIXED_COLUMNS_COUNT;
             if (getColumnCount() < numColumns) {
                 setColumnCount(numColumns);
@@ -38,11 +44,21 @@ public class BraveMostVisitedTilesLayoutBase extends GridLayout {
             if (getRowCount() < numRows) {
                 setRowCount(numRows);
             }
-            int tileViewWidth = widthMeasureSpec / numColumns;
+
+            List<View> dividerList = new ArrayList<>();
+
+            int tileViewWidth = measuredWidth / numColumns;
             for (int i = 0; i < childCount; i++) {
-                SuggestionsTileView tileView = (SuggestionsTileView) getChildAt(i);
-                int row = i / numColumns;
-                int column = i % numColumns;
+                View tileView = getChildAt(i);
+
+                if (tileView instanceof SuggestionsTileVerticalDivider) {
+                    dividerList.add(tileView);
+                    continue;
+                }
+
+                int j = i - dividerList.size();
+                int row = j / numColumns;
+                int column = j % numColumns;
                 GridLayout.LayoutParams params =
                         new GridLayout.LayoutParams(
                                 GridLayout.spec(row, GridLayout.CENTER, 1),
@@ -50,8 +66,40 @@ public class BraveMostVisitedTilesLayoutBase extends GridLayout {
                 params.width = tileViewWidth;
                 updateViewLayout(tileView, params);
             }
+
+            // Add dividers after normal tiles, to make it look better
+            for (int i = 0; i < dividerList.size(); i++) {
+                int j = childCount - dividerList.size() + i;
+                int row = j / numColumns;
+                int column = j % numColumns;
+                GridLayout.LayoutParams params =
+                        new GridLayout.LayoutParams(
+                                GridLayout.spec(row, GridLayout.CENTER, 1),
+                                GridLayout.spec(column, GridLayout.CENTER, 1));
+                params.width = 0;
+                updateViewLayout(dividerList.get(i), params);
+            }
         }
 
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+    }
+
+    // The methods to be removed with bytecode
+    int getColumnCount() {
+        assert false;
+        return 0;
+    }
+
+    void setColumnCount(int columnCount) {
+        assert false;
+    }
+
+    int getRowCount() {
+        assert false;
+        return 0;
+    }
+
+    void setRowCount(int rowCount) {
+        assert false;
     }
 }

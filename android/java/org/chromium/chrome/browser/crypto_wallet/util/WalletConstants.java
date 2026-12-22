@@ -28,14 +28,14 @@ public final class WalletConstants {
 
     // Brave
     public static final String URL_SIGN_TRANSACTION_REQUEST =
-            "https://support.brave.com/hc/en-us/articles/4409513799693";
+            "https://support.brave.app/hc/en-us/articles/4409513799693";
 
     // NFT Auto Discovery
     public static final String NFT_DISCOVERY_LEARN_MORE_LINK =
             "https://github.com/brave/brave-browser/wiki/NFT-Discovery";
 
     public static final String WALLET_HELP_CENTER =
-            "https://support.brave.com/hc/en-us/categories/360001059151-Brave-Wallet";
+            "https://support.brave.app/hc/categories/360001062531-Wallet";
 
     // Regex
     public static final String REGX_ANY_ETH_ADDRESS = ".*(0x[a-fA-F0-9]{40}).*";
@@ -69,7 +69,8 @@ public final class WalletConstants {
                     BraveWalletConstants.MAINNET_CHAIN_ID,
                     BraveWalletConstants.SOLANA_MAINNET,
                     BraveWalletConstants.FILECOIN_MAINNET,
-                    BraveWalletConstants.BITCOIN_MAINNET);
+                    BraveWalletConstants.BITCOIN_MAINNET,
+                    BraveWalletConstants.Z_CASH_MAINNET);
 
     // Solana
     public static final String SOL = "SOL";
@@ -79,14 +80,26 @@ public final class WalletConstants {
     public static final String SOL_DAPP_NONCE_ACCOUNT = "nonce_account";
     public static final String SOL_DAPP_NEW_ACCOUNT = "new_account";
 
-    public static List<Integer> SOLANA_TRANSACTION_TYPES = Arrays.asList(
-            TransactionType.SOLANA_SYSTEM_TRANSFER, TransactionType.SOLANA_SPL_TOKEN_TRANSFER,
-            TransactionType.SOLANA_SPL_TOKEN_TRANSFER_WITH_ASSOCIATED_TOKEN_ACCOUNT_CREATION,
-            TransactionType.SOLANA_DAPP_SIGN_TRANSACTION,
-            TransactionType.SOLANA_DAPP_SIGN_AND_SEND_TRANSACTION, TransactionType.SOLANA_SWAP);
+    public static List<Integer> SOLANA_TRANSACTION_TYPES =
+            Arrays.asList(
+                    TransactionType.SOLANA_SYSTEM_TRANSFER,
+                    TransactionType.SOLANA_SPL_TOKEN_TRANSFER,
+                    TransactionType
+                            .SOLANA_SPL_TOKEN_TRANSFER_WITH_ASSOCIATED_TOKEN_ACCOUNT_CREATION,
+                    TransactionType.SOLANA_DAPP_SIGN_TRANSACTION,
+                    TransactionType.SOLANA_DAPP_SIGN_AND_SEND_TRANSACTION,
+                    TransactionType.SOLANA_SWAP);
+
+    /** Solana transfers of an SPL token, with or without the associated account creation. */
+    public static List<Integer> SOLANA_SPL_TRANSACTION_TYPES =
+            Arrays.asList(
+                    TransactionType.SOLANA_SPL_TOKEN_TRANSFER,
+                    TransactionType
+                            .SOLANA_SPL_TOKEN_TRANSFER_WITH_ASSOCIATED_TOKEN_ACCOUNT_CREATION);
 
     public static List<Integer> SOLANA_DAPPS_TRANSACTION_TYPES =
-            Arrays.asList(TransactionType.SOLANA_DAPP_SIGN_TRANSACTION,
+            Arrays.asList(
+                    TransactionType.SOLANA_DAPP_SIGN_TRANSACTION,
                     TransactionType.SOLANA_DAPP_SIGN_AND_SEND_TRANSACTION);
 
     // Solana instruction types
@@ -102,12 +115,12 @@ public final class WalletConstants {
     public static final Map<String, Integer> KNOWN_TEST_CHAINS_MAP =
             Map.of(
                     BraveWalletConstants.SEPOLIA_CHAIN_ID, CoinType.ETH, //
-                    BraveWalletConstants.LOCALHOST_CHAIN_ID, CoinType.ETH, //
                     BraveWalletConstants.SOLANA_TESTNET, CoinType.SOL, //
                     BraveWalletConstants.SOLANA_DEVNET, CoinType.SOL, //
                     BraveWalletConstants.FILECOIN_TESTNET, CoinType.FIL, //
                     BraveWalletConstants.FILECOIN_ETHEREUM_TESTNET_CHAIN_ID, CoinType.ETH, //
-                    BraveWalletConstants.BITCOIN_TESTNET, CoinType.BTC); //
+                    BraveWalletConstants.BITCOIN_TESTNET, CoinType.BTC, //
+                    BraveWalletConstants.Z_CASH_TESTNET, CoinType.ZEC); //
 
     public static final List<String> KNOWN_TEST_CHAIN_IDS =
             new ArrayList<>(KNOWN_TEST_CHAINS_MAP.keySet());

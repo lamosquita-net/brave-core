@@ -9,10 +9,10 @@ import android.content.Intent;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
+import org.chromium.chrome.browser.BraveConstants;
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.preferences.BravePrefServiceBridge;
 import org.chromium.chrome.browser.privacy.settings.BravePrivacySettings;
-import org.chromium.chrome.browser.util.BraveConstants;
 import org.chromium.components.external_intents.ExternalNavigationDelegate;
 import org.chromium.components.external_intents.ExternalNavigationHandler;
 import org.chromium.components.external_intents.ExternalNavigationHandler.OverrideUrlLoadingResult;
@@ -53,9 +53,7 @@ public class BraveExternalNavigationHandler extends ExternalNavigationHandler {
             GURL browserFallbackUrl,
             GURL intentTargetUrl) {
         boolean isYoutubeDomain =
-                intentTargetUrl != null
-                        ? intentTargetUrl.domainIs(BraveConstants.YOUTUBE_DOMAIN)
-                        : false;
+                intentTargetUrl != null && intentTargetUrl.domainIs(BraveConstants.YOUTUBE_DOMAIN);
         if ((isYoutubeDomain
                         && !BravePrefServiceBridge.getInstance().getPlayYTVideoInBrowserEnabled())
                 || (!isYoutubeDomain

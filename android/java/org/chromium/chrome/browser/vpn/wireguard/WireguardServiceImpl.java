@@ -5,6 +5,8 @@
 
 package org.chromium.chrome.browser.vpn.wireguard;
 
+import static org.chromium.build.NullUtil.assertNonNull;
+
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -14,7 +16,6 @@ import android.content.Intent;
 import android.os.Binder;
 import android.os.IBinder;
 
-import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.core.text.HtmlCompat;
 
@@ -27,6 +28,12 @@ import com.wireguard.config.Config;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.Log;
+import org.chromium.base.SplitCompatService;
+import org.chromium.base.task.PostTask;
+import org.chromium.base.task.TaskTraits;
+import org.chromium.build.annotations.Initializer;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.vpn.DisconnectVpnBroadcastReceiver;
@@ -36,16 +43,17 @@ import java.util.Calendar;
 import java.util.Timer;
 import java.util.TimerTask;
 
-public class WireguardServiceImpl
-        extends WireguardService.Impl implements TunnelModel.TunnelStateUpdateListener {
-    private Backend mBackend;
-    private TunnelModel mTunnelModel;
+@NullMarked
+public class WireguardServiceImpl extends SplitCompatService.Impl
+        implements TunnelModel.TunnelStateUpdateListener {
+    private static final String TAG = "WireguardService";
+    private @Nullable Backend mBackend;
+    private @Nullable TunnelModel mTunnelModel;
     private final IBinder mBinder = new LocalBinder();
-    private Timer mVpnStatisticsTimer;
-    private Timer mVpnRecordStatisticsTimer;
-    private Timer mRecordDaysUsedTimer;
+    private @Nullable Timer mVpnStatisticsTimer;
+    private @Nullable Timer mVpnRecordStatisticsTimer;
     private static final int BRAVE_VPN_NOTIFICATION_ID = 801;
-    private Context mContext = ContextUtils.getApplicationContext();
+    private final Context mContext = ContextUtils.getApplicationContext();
 
     class LocalBinder extends Binder {
         WireguardServiceImpl getService() {
@@ -59,22 +67,24 @@ public class WireguardServiceImpl
         return mBinder;
     }
 
+    @Nullable
     public TunnelModel getTunnelModel() {
         return mTunnelModel;
     }
 
+    @Initializer
     @Override
     public void onCreate() {
         super.onCreate();
         try {
             mBackend = new GoBackend(mContext);
         } catch (Exception e) {
-            Log.e("WireguardServiceImpl::onCreate", e.getMessage());
+            Log.e(TAG, "onCreate failed", e);
         }
     }
 
     @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
+    public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
         new Thread() {
             @Override
             public void run() {
@@ -92,6 +102,7 @@ public class WireguardServiceImpl
     private void startVpn() throws Exception {
         Config config = WireguardConfigUtils.loadConfig(mContext);
         mTunnelModel = TunnelModel.createTunnel(config, this);
+        assertNonNull(mBackend);
         mBackend.setState(mTunnelModel, Tunnel.State.UP, config);
         updateVpnStatisticsTimer();
         recordSessionTimes();
@@ -102,21 +113,27 @@ public class WireguardServiceImpl
         Intent disconnectVpnIntent = new Intent(mContext, DisconnectVpnBroadcastReceiver.class);
         disconnectVpnIntent.setAction(DisconnectVpnBroadcastReceiver.DISCONNECT_VPN_ACTION);
         PendingIntent disconnectVpnPendingIntent =
-                PendingIntent.getBroadcast(mContext, 0, disconnectVpnIntent,
+                PendingIntent.getBroadcast(
+                        mContext,
+                        0,
+                        disconnectVpnIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT
-                                | IntentUtils.getPendingIntentMutabilityFlag(true));
+                                | IntentUtils.getPendingIntentMutabilityFlag(false));
 
         NotificationCompat.Builder notificationBuilder =
                 new NotificationCompat.Builder(mContext, BraveActivity.CHANNEL_ID);
-        notificationBuilder.setSmallIcon(R.drawable.ic_vpn)
+        notificationBuilder
+                .setSmallIcon(R.drawable.ic_product_vpn)
                 .setAutoCancel(false)
                 .setContentTitle(
-                        String.format(mContext.getResources().getString(R.string.connected_to_host),
+                        String.format(
+                                mContext.getResources().getString(R.string.connected_to_host),
                                 BraveVpnPrefUtils.getHostnameDisplay()))
                 .setContentText(notificationText)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(notificationText))
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                .addAction(R.drawable.ic_vpn,
+                .addAction(
+                        R.drawable.ic_product_vpn,
                         mContext.getResources().getString(R.string.disconnect),
                         disconnectVpnPendingIntent)
                 .setOnlyAlertOnce(true);
@@ -202,13 +219,30 @@ public class WireguardServiceImpl
 
     @Override
     public void onDestroy() {
-        try {
-            mBackend.setState(mTunnelModel, Tunnel.State.DOWN, null);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        // Cancel timers first to stop any pending callbacks.
         cancelVpnStatisticsTimer();
         cancelVpnRecordStatisticsTimer();
+
+        // Capture references for the background task since member variables
+        // may become invalid after onDestroy returns.
+        assertNonNull(mBackend);
+        assertNonNull(mTunnelModel);
+        final Backend backend = mBackend;
+        final TunnelModel tunnelModel = mTunnelModel;
+
+        // Offload the potentially blocking tunnel shutdown to a background thread.
+        // This prevents ForegroundServiceDidNotStopInTimeException on Android 14+
+        // which enforces strict timeouts for dataSync foreground services.
+        PostTask.postTask(
+                TaskTraits.BEST_EFFORT_MAY_BLOCK,
+                () -> {
+                    try {
+                        backend.setState(tunnelModel, Tunnel.State.DOWN, null);
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error shutting down tunnel", e);
+                    }
+                });
+
         super.onDestroy();
     }
 

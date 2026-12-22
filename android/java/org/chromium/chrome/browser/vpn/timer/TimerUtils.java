@@ -16,7 +16,7 @@ import java.util.Calendar;
 import java.util.Date;
 
 public class TimerUtils {
-    private static int sVpnActionRequestCode = 1001;
+    private static final int sVpnActionRequestCode = 1001;
 
     public static void scheduleVpnAction(Context context, int minutes) {
         Intent vpnActionIntent = new Intent(context, TimerVpnActionReceiver.class);
@@ -25,7 +25,7 @@ public class TimerUtils {
                         context,
                         sVpnActionRequestCode,
                         vpnActionIntent,
-                        0 | IntentUtils.getPendingIntentMutabilityFlag(true));
+                        0 | IntentUtils.getPendingIntentMutabilityFlag(false));
         Calendar calendar = Calendar.getInstance();
         calendar.setTimeInMillis(System.currentTimeMillis());
         calendar.add(Calendar.MINUTE, minutes);
@@ -43,7 +43,7 @@ public class TimerUtils {
                         context,
                         sVpnActionRequestCode,
                         vpnActionIntent,
-                        0 | IntentUtils.getPendingIntentMutabilityFlag(true));
+                        0 | IntentUtils.getPendingIntentMutabilityFlag(false));
 
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         assert alarmManager != null;

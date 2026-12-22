@@ -6,10 +6,16 @@
 package org.chromium.chrome.browser.bookmarks;
 
 import android.content.Context;
+import android.view.View;
 
 import org.chromium.base.supplier.OneshotSupplier;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.bookmarks.BookmarkModel.BookmarkDeleteObserver;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.bookmarks.BookmarkId;
-import org.chromium.components.browser_ui.widget.dragreorder.DragReorderableRecyclerViewAdapter;
+import org.chromium.components.browser_ui.widget.dragreorder.DragTouchHandler;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectableListLayout;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectableListToolbar.SearchDelegate;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
@@ -17,16 +23,18 @@ import org.chromium.ui.modaldialog.ModalDialogManager;
 
 import java.util.function.BooleanSupplier;
 
+@NullMarked
 class BraveBookmarkToolbarCoordinator extends BookmarkToolbarCoordinator {
     // Overridden Chromium's BookmarkToolbarCoordinator.mToolbar
-    private BookmarkToolbar mToolbar;
+    private @Nullable BookmarkToolbar mToolbar;
 
     BraveBookmarkToolbarCoordinator(
             Context context,
+            Profile profile,
             SelectableListLayout<BookmarkId> selectableListLayout,
             SelectionDelegate<BookmarkId> selectionDelegate,
             SearchDelegate searchDelegate,
-            DragReorderableRecyclerViewAdapter dragReorderableRecyclerViewAdapter,
+            DragTouchHandler dragTouchHandler,
             boolean isDialogUi,
             OneshotSupplier<BookmarkDelegate> bookmarkDelegateSupplier,
             BookmarkModel bookmarkModel,
@@ -34,14 +42,18 @@ class BraveBookmarkToolbarCoordinator extends BookmarkToolbarCoordinator {
             BookmarkUiPrefs bookmarkUiPrefs,
             ModalDialogManager modalDialogManager,
             Runnable endSearchRunnable,
-            BookmarkMoveSnackbarManager bookmarkMoveSnackbarManager,
-            BooleanSupplier incognitoEnabledSupplier) {
+            BooleanSupplier incognitoEnabledSupplier,
+            BookmarkManagerOpener bookmarkManagerOpener,
+            SnackbarManager snackbarManager,
+            View nextFocusableView,
+            @Nullable BookmarkDeleteObserver bookmarkDeleteObserver) {
         super(
                 context,
+                profile,
                 selectableListLayout,
                 selectionDelegate,
                 searchDelegate,
-                dragReorderableRecyclerViewAdapter,
+                dragTouchHandler,
                 isDialogUi,
                 bookmarkDelegateSupplier,
                 bookmarkModel,
@@ -49,10 +61,13 @@ class BraveBookmarkToolbarCoordinator extends BookmarkToolbarCoordinator {
                 bookmarkUiPrefs,
                 modalDialogManager,
                 endSearchRunnable,
-                bookmarkMoveSnackbarManager,
-                incognitoEnabledSupplier);
+                incognitoEnabledSupplier,
+                bookmarkManagerOpener,
+                snackbarManager,
+                nextFocusableView,
+                bookmarkDeleteObserver);
 
-        if (mToolbar instanceof BraveBookmarkToolbar) {
+        if (mToolbar != null && mToolbar instanceof BraveBookmarkToolbar) {
             ((BraveBookmarkToolbar) mToolbar).setBraveBookmarkDelegate(bookmarkDelegateSupplier);
         }
     }

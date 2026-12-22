@@ -5,8 +5,8 @@
 
 package org.chromium.chrome.browser.suggestions.tile;
 
-import android.content.res.Resources;
-import android.view.ViewStub;
+import android.content.Context;
+import android.view.View;
 
 import androidx.annotation.Nullable;
 
@@ -16,36 +16,53 @@ import org.chromium.ui.modelutil.PropertyModel;
 
 public class BraveMostVisitedTilesMediator extends MostVisitedTilesMediator {
     private TileGroup mTileGroup;
+    private final UiConfig mUiConfig;
 
     public BraveMostVisitedTilesMediator(
-            Resources resources,
+            Context context,
             UiConfig uiConfig,
-            MostVisitedTilesLayout mvTilesLayout,
-            ViewStub noMvPlaceholderStub,
+            View mvTilesContainerLayout,
             TileRenderer renderer,
             PropertyModel propertyModel,
             boolean isTablet,
             @Nullable Runnable snapshotTileGridChangedRunnable,
             @Nullable Runnable tileCountChangedRunnable) {
         super(
-                resources,
+                context,
                 uiConfig,
-                mvTilesLayout,
-                noMvPlaceholderStub,
+                mvTilesContainerLayout,
                 renderer,
                 propertyModel,
                 isTablet,
                 snapshotTileGridChangedRunnable,
                 tileCountChangedRunnable);
+        mUiConfig = uiConfig;
     }
 
-    protected void updateTilePlaceholderVisibility() {
-        // This function is kept empty to avoid placeholder implementation
+    @Override
+    void updateMvtWidth(int totalWidth, int mvtWidth) {
+        // BraveNewTabPageLayout#initializeSiteSectionView detaches the tiles container from the
+        // NTP layout tree and reparents it as a RecyclerView item (see BraveNtpAdapter), which
+        // owns its width/margins from then on. Letting upstream's width/margin logic keep running
+        // here fights that ownership on every measure pass — with no `gravity="center_horizontal"`
+        // parent left to honor a WRAP_CONTENT width, and a different margin than the one
+        // BraveNtpAdapter applies — leaving the tile row mis-margined and never centered.
+    }
+
+    @Override
+    public void onConfigurationChanged() {
+        // Upstream never refreshes this UiConfig's cached display style on a config change
+        // (crbug.com/515150822). maybeSetPortraitIntervalPaddings() reads it the first time the
+        // tile row settles in portrait, which can be the first onConfigurationChanged after a
+        // rotation, so keep it fresh.
+        mUiConfig.updateDisplayStyle();
+        super.onConfigurationChanged();
     }
 
     @Override
     public void onTileDataChanged() {
         super.onTileDataChanged();
+        // Write the new tiles to shared preferences and update the GridView widget
         QuickActionSearchAndBookmarkWidgetProvider.DataManager.parseTilesAndWriteWidgetTiles(
                 mTileGroup.getTileSections().get(TileSectionType.PERSONALIZED));
     }
@@ -53,6 +70,7 @@ public class BraveMostVisitedTilesMediator extends MostVisitedTilesMediator {
     @Override
     public void onTileIconChanged(Tile tile) {
         super.onTileIconChanged(tile);
-        QuickActionSearchAndBookmarkWidgetProvider.updateTileIcon(tile);
+        // Notify the GridView widget to refresh its data when a tile icon changes
+        QuickActionSearchAndBookmarkWidgetProvider.notifyWidgetDataChanged();
     }
 }

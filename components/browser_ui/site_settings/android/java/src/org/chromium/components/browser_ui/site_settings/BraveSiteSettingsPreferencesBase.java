@@ -10,15 +10,17 @@ import android.os.Bundle;
 import androidx.preference.Preference;
 
 import org.chromium.components.browser_ui.settings.SettingsUtils;
+import org.chromium.components.browser_ui.settings.search.BaseSearchIndexProvider;
 
 import java.util.HashMap;
 
 public class BraveSiteSettingsPreferencesBase extends BaseSiteSettingsFragment {
     private static final String ADS_KEY = "ads";
     private static final String BACKGROUND_SYNC_KEY = "background_sync";
-    private static final String PLAY_YT_VIDEO_IN_BROWSER_KEY = "play_yt_video_in_browser";
-    private static final String DESKTOP_MODE_KEY = "desktop_mode";
     private static final String IDLE_DETECTION = "idle_detection";
+    private static final String PERMISSION_AUTOREVOCATION_KEY = "permission_autorevocation";
+    public static final String ETHEREUM_CONNECTED_SITES_KEY = "ethereum_connected_sites";
+    public static final String SOLANA_CONNECTED_SITES_KEY = "solana_connected_sites";
 
     private final HashMap<String, Preference> mRemovedPreferences = new HashMap<>();
 
@@ -33,6 +35,10 @@ public class BraveSiteSettingsPreferencesBase extends BaseSiteSettingsFragment {
         configureBravePreferences();
     }
 
+    public static final BaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =
+            new BaseSearchIndexProvider(
+                    SiteSettings.class.getName(), R.xml.brave_site_settings_preferences);
+
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {}
 
@@ -41,14 +47,16 @@ public class BraveSiteSettingsPreferencesBase extends BaseSiteSettingsFragment {
         super.onResume();
     }
 
-    /**
-     *  We need to override it to avoid NullPointerException in Chromium's child classes
-     */
+    /** We need to override it to avoid NullPointerException in Chromium's child classes */
+    // The cast mirrors the upstream PreferenceFragmentCompat#findPreference contract: callers
+    // request a specific Preference subtype via the type parameter, but mRemovedPreferences
+    // stores the erased Preference type, so the (T) cast is unverifiable at compile time.
+    @SuppressWarnings("unchecked")
     @Override
-    public Preference findPreference(CharSequence key) {
-        Preference result = super.findPreference(key);
+    public <T extends Preference> T findPreference(CharSequence key) {
+        T result = super.findPreference(key);
         if (result == null) {
-            result = mRemovedPreferences.get((String) key);
+            result = (T) mRemovedPreferences.get((String) key);
         }
         return result;
     }
@@ -65,5 +73,39 @@ public class BraveSiteSettingsPreferencesBase extends BaseSiteSettingsFragment {
         removePreferenceIfPresent(IDLE_DETECTION);
         removePreferenceIfPresent(ADS_KEY);
         removePreferenceIfPresent(BACKGROUND_SYNC_KEY);
+
+        // Hide Ethereum and Solana connected sites when wallet is disabled by policy.
+        if (isWalletDisabledByPolicy()) {
+            removePreferenceIfPresent(ETHEREUM_CONNECTED_SITES_KEY);
+            removePreferenceIfPresent(SOLANA_CONNECTED_SITES_KEY);
+        }
+
+        // We want to place these Settings at the bottom.
+        // See https://github.com/brave/brave-browser/issues/46547
+        // for the context
+        Preference prefPermissionAutorevocation =
+                getPreferenceScreen().findPreference(PERMISSION_AUTOREVOCATION_KEY);
+        assert prefPermissionAutorevocation != null
+                : "Remove the order adjustment if the prefs are removed from upstream";
+        if (prefPermissionAutorevocation != null) {
+            Preference prefSolanaConnectedSites =
+                    getPreferenceScreen().findPreference(SOLANA_CONNECTED_SITES_KEY);
+            // Solana preference may be removed if wallet is disabled by policy.
+            if (prefSolanaConnectedSites != null) {
+                int solanaConnectedSitesOrder = prefSolanaConnectedSites.getOrder();
+                prefPermissionAutorevocation.setOrder(solanaConnectedSitesOrder + 1);
+            }
+        }
+    }
+
+    private boolean isWalletDisabledByPolicy() {
+        if (!hasSiteSettingsDelegate()) {
+            return false;
+        }
+        SiteSettingsDelegate delegate = getSiteSettingsDelegate();
+        if (delegate instanceof BraveWalletSiteSettingsDelegate) {
+            return ((BraveWalletSiteSettingsDelegate) delegate).isWalletDisabledByPolicy();
+        }
+        return false;
     }
 }

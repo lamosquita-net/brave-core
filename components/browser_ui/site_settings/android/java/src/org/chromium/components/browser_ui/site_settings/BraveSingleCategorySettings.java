@@ -9,7 +9,6 @@ import android.os.Bundle;
 
 import org.chromium.base.BraveReflectionUtil;
 import org.chromium.build.annotations.UsedByReflection;
-import org.chromium.content_public.browser.BrowserContextHandle;
 
 @UsedByReflection("brave_site_settings_preferences.xml")
 public class BraveSingleCategorySettings extends BaseSiteSettingsFragment
@@ -19,47 +18,56 @@ public class BraveSingleCategorySettings extends BaseSiteSettingsFragment
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {}
 
-    public String getAddExceptionDialogMessage() {
-        BrowserContextHandle browserContextHandle =
-                getSiteSettingsDelegate().getBrowserContextHandle();
+    public int getAddExceptionDialogMessageResourceId() {
         int resource = 0;
-        SiteSettingsCategory mCategory = (SiteSettingsCategory) BraveReflectionUtil.getField(
-                SingleCategorySettings.class, "mCategory", this);
+        SiteSettingsCategory mCategory =
+                (SiteSettingsCategory)
+                        BraveReflectionUtil.getField(
+                                SingleCategorySettings.class, "mCategory", this);
 
         if (mCategory.getType() == SiteSettingsCategory.Type.AUTOPLAY) {
             resource = R.string.website_settings_add_site_description_autoplay;
         } else if (mCategory.getType() == SiteSettingsCategory.Type.BRAVE_GOOGLE_SIGN_IN) {
             resource = R.string.website_settings_google_sign_in_allow_exceptions;
         } else {
-            return (String)
+            return (int)
                     BraveReflectionUtil.invokeMethod(
-                            SingleCategorySettings.class, this, "getAddExceptionDialogMessage");
+                            SingleCategorySettings.class,
+                            this,
+                            "getAddExceptionDialogMessageResourceId");
         }
         assert resource > 0;
-        return getString(resource);
+        return resource;
     }
 
     public void resetList() {
         BraveReflectionUtil.invokeMethod(SingleCategorySettings.class, this, "resetList");
-        BrowserContextHandle browserContextHandle =
-                getSiteSettingsDelegate().getBrowserContextHandle();
         boolean exception = false;
-        SiteSettingsCategory mCategory = (SiteSettingsCategory) BraveReflectionUtil.getField(
-                SingleCategorySettings.class, "mCategory", this);
+        SiteSettingsCategory mCategory =
+                (SiteSettingsCategory)
+                        BraveReflectionUtil.getField(
+                                SingleCategorySettings.class, "mCategory", this);
 
         if (mCategory.getType() == SiteSettingsCategory.Type.AUTOPLAY
                 || mCategory.getType() == SiteSettingsCategory.Type.BRAVE_GOOGLE_SIGN_IN) {
             exception = true;
         }
         if (exception) {
-            getPreferenceScreen().addPreference(
-                    new AddExceptionPreference(getPreferenceManager().getContext(),
-                            ADD_EXCEPTION_KEY, getAddExceptionDialogMessage(), mCategory, this));
+            boolean enableAddExceptionButton = !mCategory.isManaged();
+            getPreferenceScreen()
+                    .addPreference(
+                            new AddExceptionPreference(
+                                    getPreferenceManager().getContext(),
+                                    ADD_EXCEPTION_KEY,
+                                    getString(getAddExceptionDialogMessageResourceId()),
+                                    enableAddExceptionButton,
+                                    mCategory,
+                                    this));
         }
     }
 
     @Override
     public void onAddSite(String primaryPattern, String secondaryPattern) {
-        assert (false);
+        assert false;
     }
 }

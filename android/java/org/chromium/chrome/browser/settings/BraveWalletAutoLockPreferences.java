@@ -26,9 +26,9 @@ import org.chromium.mojo.bindings.ConnectionErrorHandler;
 import org.chromium.mojo.system.MojoException;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 
-public class BraveWalletAutoLockPreferences
-        extends Preference implements Preference.OnPreferenceClickListener, ConnectionErrorHandler {
-    private String TAG = "BraveWalletAutoLockPreferences";
+public class BraveWalletAutoLockPreferences extends Preference
+        implements Preference.OnPreferenceClickListener, ConnectionErrorHandler {
+    private static final String TAG = "BraveWalletAutoLockP";
 
     public static final int WALLET_AUTOLOCK_DEFAULT_TIME = 5;
 
@@ -39,7 +39,7 @@ public class BraveWalletAutoLockPreferences
 
         setOnPreferenceClickListener(this);
 
-        InitKeyringService();
+        initKeyringService();
     }
 
     @Override
@@ -117,10 +117,10 @@ public class BraveWalletAutoLockPreferences
     public void onConnectionError(MojoException e) {
         mKeyringService.close();
         mKeyringService = null;
-        InitKeyringService();
+        initKeyringService();
     }
 
-    private void InitKeyringService() {
+    private void initKeyringService() {
         if (mKeyringService != null) {
             return;
         }

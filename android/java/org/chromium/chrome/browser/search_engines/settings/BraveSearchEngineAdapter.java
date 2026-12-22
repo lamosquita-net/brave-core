@@ -6,13 +6,14 @@
 package org.chromium.chrome.browser.search_engines.settings;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
-import org.chromium.base.ContextUtils;
+import org.chromium.base.BravePreferenceKeys;
 import org.chromium.base.Log;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.search_engines.R;
@@ -25,23 +26,36 @@ import java.util.List;
 public class BraveSearchEngineAdapter extends SearchEngineAdapter {
     private static final String TAG = "BraveSearchEngineAdapter";
 
-    public static final String PRIVATE_DSE_SHORTNAME = "private_dse_shortname";
-    public static final String STANDARD_DSE_SHORTNAME = "standard_dse_shortname";
+    public static final String PRIVATE_DSE_SHORTNAME = BravePreferenceKeys.PRIVATE_DSE_SHORTNAME;
+    public static final String STANDARD_DSE_SHORTNAME = BravePreferenceKeys.STANDARD_DSE_SHORTNAME;
 
     private Profile mProfile;
     private boolean mNeedUpdateActiveDSE;
 
-    public BraveSearchEngineAdapter(Context context, Profile profile) {
-        super(context, profile);
+    public BraveSearchEngineAdapter(
+            Context context, Profile profile, @Nullable Runnable siteSearchClickHandler) {
+        super(context, profile, siteSearchClickHandler);
     }
 
-    public static void setDSEPrefs(TemplateUrl templateUrl, Profile profile) {
-        SharedPreferences.Editor sharedPreferencesEditor =
-                ContextUtils.getAppSharedPreferences().edit();
-        sharedPreferencesEditor.putString(
-                profile.isOffTheRecord() ? PRIVATE_DSE_SHORTNAME : STANDARD_DSE_SHORTNAME,
-                templateUrl.getShortName());
-        sharedPreferencesEditor.apply();
+    public static void setDSEPrefs(String templateUrlShortName, Profile profile) {
+        ChromeSharedPreferences.getInstance()
+                .writeString(
+                        profile.isOffTheRecord() ? PRIVATE_DSE_SHORTNAME : STANDARD_DSE_SHORTNAME,
+                        templateUrlShortName);
+    }
+
+    // The private DSE short name is a Java-only pref. Read/write it without materializing the OTR
+    // profile: creating one CHECK-fails when incognito is disabled by policy. See
+    // OffTheRecordProfileImpl::Init in chrome/browser/profiles/off_the_record_profile_impl.cc.
+    public static void setPrivateDSEPrefs(String templateUrlShortName) {
+        ChromeSharedPreferences.getInstance()
+                .writeString(PRIVATE_DSE_SHORTNAME, templateUrlShortName);
+    }
+
+    // Java-only counterpart of getDSEShortName() for private mode: reads the same
+    // SharedPreferences entry without needing an OTR profile. Returns null if unset.
+    public static String getPrivateDSEShortName() {
+        return ChromeSharedPreferences.getInstance().readString(PRIVATE_DSE_SHORTNAME, null);
     }
 
     public static void updateActiveDSE(Profile profile, TemplateUrlService templateUrlServiceArg) {
@@ -59,7 +73,7 @@ public class BraveSearchEngineAdapter extends SearchEngineAdapter {
         if (templateUrlService != null) {
             templateUrlService.setSearchEngine(keyword);
         } else {
-            setDSEPrefs(templateUrl, profile);
+            setDSEPrefs(templateUrl.getShortName(), profile);
         }
     }
 
@@ -84,14 +98,16 @@ public class BraveSearchEngineAdapter extends SearchEngineAdapter {
             // overwrite.
             if (BraveSearchEnginePrefHelper.getInstance().getFetchSEFromNative()) {
                 // Set it for normal tab only
-                setDSEPrefs(dseTemplateUrl, ProfileManager.getLastUsedRegularProfile());
+                setDSEPrefs(
+                        dseTemplateUrl.getShortName(), ProfileManager.getLastUsedRegularProfile());
                 BraveSearchEnginePrefHelper.getInstance().setFetchSEFromNative(false);
             }
         }
 
-        return ContextUtils.getAppSharedPreferences().getString(
-                profile.isOffTheRecord() ? PRIVATE_DSE_SHORTNAME : STANDARD_DSE_SHORTNAME,
-                defaultSearchEngineName);
+        return ChromeSharedPreferences.getInstance()
+                .readString(
+                        profile.isOffTheRecord() ? PRIVATE_DSE_SHORTNAME : STANDARD_DSE_SHORTNAME,
+                        defaultSearchEngineName);
     }
 
     public static TemplateUrl getTemplateUrlByShortName(
@@ -156,8 +172,18 @@ public class BraveSearchEngineAdapter extends SearchEngineAdapter {
             return;
         }
 
-        TemplateUrl templateUrl = (TemplateUrl) getItem((int) view.getTag());
-        setDSEPrefs(templateUrl, mProfile);
+        int position = (int) view.getTag();
+
+        if (getItemViewType(position) == ViewType.SITE_SEARCH_SETTINGS) {
+            // Super class already processed it, see
+            // SearchEngineAdapter.onClick.
+            return;
+        }
+
+        TemplateUrlSnapshot templateUrlSnapshot = getItem(position);
+        setDSEPrefs(templateUrlSnapshot.getShortName(), mProfile);
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(BravePreferenceKeys.DEFAULT_SEARCH_ENGINE_CHANGED, true);
     }
 
     // TemplateUrlService.LoadListener
@@ -166,7 +192,7 @@ public class BraveSearchEngineAdapter extends SearchEngineAdapter {
     public void onTemplateUrlServiceLoaded() {
         // It is necessary to ensure user's selection is updated on first entering private setting
         // but it causes updateActiveDSE() to be called twice (once here and
-        // once from SearchEngineTabModelSelectorObserver)
+        // once from lambda at BraveSearchEngineUtils.initializeBraveSearchEngineStates)
         if (mNeedUpdateActiveDSE) {
             mNeedUpdateActiveDSE = false;
             updateActiveDSE(mProfile, null);

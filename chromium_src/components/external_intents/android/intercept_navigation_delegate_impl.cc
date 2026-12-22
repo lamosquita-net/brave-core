@@ -10,6 +10,7 @@
 #include "brave/components/constants/pref_names.h"
 #include "components/external_intents/android/jni_headers/InterceptNavigationDelegateImpl_jni.h"
 #include "components/navigation_interception/intercept_navigation_delegate.h"
+#include "components/navigation_interception/intercept_navigation_throttle.h"
 #include "components/prefs/pref_service.h"
 #include "components/user_prefs/user_prefs.h"
 #include "content/public/browser/browser_context.h"
@@ -21,15 +22,20 @@
 #define JNI_InterceptNavigationDelegateImpl_AssociateWithWebContents        \
   JNI_InterceptNavigationDelegateImpl_AssociateWithWebContents_ChromiumImpl \
       [[maybe_unused]]
-
-#include "src/components/external_intents/android/intercept_navigation_delegate_impl.cc"
-
+// Suppress DEFINE_JNI in included file - we call it ourselves at the end
+#pragma push_macro("DEFINE_JNI")
+#undef DEFINE_JNI
+#define DEFINE_JNI(...)
+#include <components/external_intents/android/intercept_navigation_delegate_impl.cc>
+#undef DEFINE_JNI
+#pragma pop_macro("DEFINE_JNI")
 #undef JNI_InterceptNavigationDelegateImpl_AssociateWithWebContents
 
 namespace external_intents {
 namespace {
 
 using navigation_interception::InterceptNavigationDelegate;
+using navigation_interception::InterceptNavigationThrottle;
 
 class BraveInterceptNavigationDelegate : public InterceptNavigationDelegate {
  public:
@@ -40,23 +46,24 @@ class BraveInterceptNavigationDelegate : public InterceptNavigationDelegate {
     pref_service_ = pref_service;
   }
 
-  bool ShouldIgnoreNavigation(
-      content::NavigationHandle* navigation_handle) override {
+  void ShouldIgnoreNavigation(
+      content::NavigationHandle* navigation_handle,
+      bool should_run_async,
+      InterceptNavigationThrottle::ResultCallback result_callback) override {
     if (ShouldPlayVideoInBrowser(GURL(base::EscapeExternalHandlerValue(
-            navigation_handle->GetURL().spec()))))
-      return false;
+            navigation_handle->GetURL().spec())))) {
+      std::move(result_callback).Run(false);
+      return;
+    }
 
     return InterceptNavigationDelegate::ShouldIgnoreNavigation(
-        navigation_handle);
+        navigation_handle, should_run_async, std::move(result_callback));
   }
 
  private:
   bool ShouldPlayVideoInBrowser(const GURL& url) {
-    if (!pref_service_) {
-      NOTREACHED();
-    }
-
-    if (!pref_service_->GetBoolean(kPlayYTVideoInBrowserEnabled)) {
+    if (!pref_service_ ||
+        !pref_service_->GetBoolean(kPlayYTVideoInBrowserEnabled)) {
       return false;
     }
 
@@ -75,8 +82,8 @@ class BraveInterceptNavigationDelegate : public InterceptNavigationDelegate {
 
 static void JNI_InterceptNavigationDelegateImpl_AssociateWithWebContents(
     JNIEnv* env,
-    const base::android::JavaParamRef<jobject>& jdelegate,
-    const base::android::JavaParamRef<jobject>& jweb_contents) {
+    const base::android::JavaRef<jobject>& jdelegate,
+    const base::android::JavaRef<jobject>& jweb_contents) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
@@ -88,3 +95,5 @@ static void JNI_InterceptNavigationDelegateImpl_AssociateWithWebContents(
 }
 
 }  // namespace external_intents
+
+DEFINE_JNI(InterceptNavigationDelegateImpl)

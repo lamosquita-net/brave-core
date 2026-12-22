@@ -5,24 +5,91 @@
 
 package org.chromium.chrome.browser.settings;
 
-import android.content.SharedPreferences;
+import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.ContextUtils;
+import org.chromium.base.BravePreferenceKeys;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
+import org.chromium.chrome.browser.onboarding.OnboardingPrefManager;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.search_engines.settings.BraveSearchEngineAdapter;
+import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
-import org.chromium.chrome.browser.widget.quickactionsearchandbookmark.QuickActionSearchAndBookmarkWidgetProvider;
 import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.components.search_engines.TemplateUrlService;
 
 public class BraveSearchEngineUtils {
+    private static final String NOT_INITIALIZED = "notInitialized";
+
+    /**
+     * Applies Brave's default search engine the first time a regular profile is created, so that
+     * entry points which never start BraveActivity, such as the search widget, use the same engine
+     * as the browser. Does nothing once the DSE has been initialized, leaving later changes alone.
+     */
+    public static void initializeOnProfileAdded(@Nullable final Profile profile) {
+        if (profile == null || profile.isOffTheRecord()) {
+            return;
+        }
+        if (!NOT_INITIALIZED.equals(
+                ChromeSharedPreferences.getInstance()
+                        .readString(
+                                BraveSearchEngineAdapter.STANDARD_DSE_SHORTNAME,
+                                NOT_INITIALIZED))) {
+            return;
+        }
+        initializeBraveSearchEngineStates(profile);
+    }
+
+    /**
+     * Sets Brave Search as the default for an install that came from the EEA Search Choice Screen.
+     * The install referrer resolves asynchronously, so this can run after the DSE was already
+     * initialized from the country default, which would otherwise ignore the user's choice.
+     */
+    public static void applySearchChoiceScreenDefault(@Nullable final Profile profile) {
+        if (profile == null) {
+            return;
+        }
+        if (ChromeSharedPreferences.getInstance()
+                .readBoolean(BravePreferenceKeys.DEFAULT_SEARCH_ENGINE_CHANGED, false)) {
+            // The referrer fetch is retried on later launches when it fails, for example when the
+            // Play Store service is unavailable. By then the user may have picked an engine, and
+            // that selection outranks the one made on the Search Choice Screen.
+            return;
+        }
+        final TemplateUrlService templateUrlService =
+                TemplateUrlServiceFactory.getForProfile(profile);
+        templateUrlService.runWhenLoaded(
+                () -> {
+                    TemplateUrl braveTemplateUrl =
+                            getTemplateUrlByShortName(profile, OnboardingPrefManager.BRAVE);
+                    if (braveTemplateUrl == null) {
+                        return;
+                    }
+                    setDSEPrefs(braveTemplateUrl, profile);
+                    setPrivateDSEPrefs(braveTemplateUrl);
+                    updateActiveDSE(profile, templateUrlService);
+                });
+    }
+
     public static void initializeBraveSearchEngineStates(TabModelSelector tabModelSelector) {
-        // There is no point in creating service for OTR profile in advance since they change
-        // It will be initialized in SearchEngineTabModelSelectorObserver when called on an OTR
-        // profile
-        tabModelSelector.addObserver(new SearchEngineTabModelSelectorObserver());
+        tabModelSelector
+                .getCurrentTabModelSupplier()
+                .addSyncObserverAndPostIfNonNull(
+                        (@Nullable TabModel newModel) -> {
+                            if (newModel == null) {
+                                return;
+                            }
+
+                            if (newModel.getProfile().isOffTheRecord()) {
+                                BraveSearchEngineUtils.initializeBraveSearchEngineStates(
+                                        newModel.getProfile());
+                            } else {
+                                BraveSearchEngineUtils.updateActiveDSE(newModel.getProfile(), null);
+                            }
+                        });
 
         // For first-run initialization, it needs default TemplateUrl,
         // so do it after TemplateUrlService is loaded to get it if it isn't loaded yet.
@@ -54,20 +121,28 @@ public class BraveSearchEngineUtils {
     private static void initializeDSEPrefs(Profile profile) {
         // At first run, we should set initial default prefs to each standard/private DSE prefs.
         // Those pref values will be used until user change DES options explicitly.
-        final String notInitialized = "notInitialized";
-        if (notInitialized.equals(ContextUtils.getAppSharedPreferences().getString(
-                    BraveSearchEngineAdapter.STANDARD_DSE_SHORTNAME, notInitialized))) {
+        SharedPreferencesManager sharedPreferences = ChromeSharedPreferences.getInstance();
+        if (NOT_INITIALIZED.equals(
+                sharedPreferences.readString(
+                        BraveSearchEngineAdapter.STANDARD_DSE_SHORTNAME, NOT_INITIALIZED))) {
             final TemplateUrlService templateUrlService =
                     TemplateUrlServiceFactory.getForProfile(profile);
 
-            TemplateUrl templateUrl = templateUrlService.getDefaultSearchEngineTemplateUrl();
-            SharedPreferences.Editor sharedPreferencesEditor =
-                    ContextUtils.getAppSharedPreferences().edit();
-            sharedPreferencesEditor.putString(
-                    BraveSearchEngineAdapter.STANDARD_DSE_SHORTNAME, templateUrl.getShortName());
-            sharedPreferencesEditor.putString(
-                    BraveSearchEngineAdapter.PRIVATE_DSE_SHORTNAME, templateUrl.getShortName());
-            sharedPreferencesEditor.apply();
+            String defaultSearchEngineName;
+
+            // If install originated from Search Choice Screen, set Brave Search as default
+            if (sharedPreferences.readBoolean(
+                    BravePreferenceKeys.SEARCH_CHOICE_SCREEN_INSTALL, false)) {
+                defaultSearchEngineName = OnboardingPrefManager.BRAVE;
+            } else {
+                TemplateUrl templateUrl = templateUrlService.getDefaultSearchEngineTemplateUrl();
+                defaultSearchEngineName = templateUrl.getShortName();
+            }
+
+            sharedPreferences.writeString(
+                    BraveSearchEngineAdapter.STANDARD_DSE_SHORTNAME, defaultSearchEngineName);
+            sharedPreferences.writeString(
+                    BraveSearchEngineAdapter.PRIVATE_DSE_SHORTNAME, defaultSearchEngineName);
         }
     }
 
@@ -81,15 +156,20 @@ public class BraveSearchEngineUtils {
 
         initializeDSEPrefs(profile);
         updateActiveDSE(profile, templateUrlService);
-        QuickActionSearchAndBookmarkWidgetProvider.initializeDelegate();
     }
 
     public static void setDSEPrefs(TemplateUrl templateUrl, Profile profile) {
-        BraveSearchEngineAdapter.setDSEPrefs(templateUrl, profile);
-        if (!profile.isOffTheRecord() && templateUrl != null) {
-            QuickActionSearchAndBookmarkWidgetProvider.updateSearchEngine(
-                    templateUrl.getShortName());
-        }
+        BraveSearchEngineAdapter.setDSEPrefs(templateUrl.getShortName(), profile);
+    }
+
+    // Private-mode DSE accessors that avoid creating the OTR profile, see
+    // BraveSearchEngineAdapter.setPrivateDSEPrefs().
+    public static void setPrivateDSEPrefs(TemplateUrl templateUrl) {
+        BraveSearchEngineAdapter.setPrivateDSEPrefs(templateUrl.getShortName());
+    }
+
+    public static String getPrivateDSEShortName() {
+        return BraveSearchEngineAdapter.getPrivateDSEShortName();
     }
 
     public static void updateActiveDSE(Profile profile, TemplateUrlService templateUrlServiceArg) {
@@ -102,5 +182,10 @@ public class BraveSearchEngineUtils {
 
     public static TemplateUrl getTemplateUrlByShortName(Profile profile, String name) {
         return BraveSearchEngineAdapter.getTemplateUrlByShortName(profile, name, null);
+    }
+
+    @VisibleForTesting
+    static void initializeDSEPrefsForTesting(Profile profile) {
+        initializeDSEPrefs(profile);
     }
 }

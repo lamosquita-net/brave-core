@@ -5,42 +5,40 @@
 
 package org.chromium.chrome.browser.settings;
 
-import android.content.SharedPreferences;
-import android.os.Bundle;
-import android.text.SpannableString;
+import static org.chromium.build.NullUtil.assertNonNull;
+import static org.chromium.build.NullUtil.assumeNonNull;
 
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
+import android.os.Bundle;
+
 import androidx.preference.Preference;
 import androidx.recyclerview.widget.RecyclerView;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.brave_wallet.mojom.DefaultWallet;
 import org.chromium.brave_wallet.mojom.KeyringService;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.app.domain.WalletModel;
 import org.chromium.chrome.browser.crypto_wallet.BraveWalletServiceFactory;
 import org.chromium.chrome.browser.crypto_wallet.util.WalletConstants;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.util.TabUtils;
 import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.settings.SettingsUtils;
-import org.chromium.components.browser_ui.settings.TextMessagePreference;
+import org.chromium.components.browser_ui.settings.search.BaseSearchIndexProvider;
 import org.chromium.mojo.bindings.ConnectionErrorHandler;
 import org.chromium.mojo.system.MojoException;
-import org.chromium.ui.text.NoUnderlineClickableSpan;
-import org.chromium.ui.text.SpanApplier;
 
+@NullMarked
 public class BraveWalletPreferences extends BravePreferenceFragment
         implements ConnectionErrorHandler, Preference.OnPreferenceChangeListener {
     private static final String TAG = "WalletPreferences";
     private static final String PREF_BRAVE_WALLET_AUTOLOCK = "pref_brave_wallet_autolock";
-
-    /**
-     * @noinspection unused
-     */
-    private static final String PREF_BRAVE_WALLET_RESET = "pref_brave_wallet_reset";
 
     private static final String BRAVE_WALLET_WEB3_NOTIFICATION_SWITCH = "web3_notifications_switch";
     private static final String BRAVE_WALLET_WEB3_NFT_DISCOVERY_SWITCH =
@@ -54,19 +52,23 @@ public class BraveWalletPreferences extends BravePreferenceFragment
     private static final String PREF_DEFAULT_ETHEREUM_WALLET = "default_ethereum_wallet";
     private static final String PREF_DEFAULT_SOLANA_WALLET = "default_solana_wallet";
 
+    private static final String PREF_BRAVE_WALLET_RESET = "pref_brave_wallet_reset";
+
     private BraveDialogPreference mDefaultEthereumWallet;
     private BraveDialogPreference mDefaultSolanaWallet;
     private BraveWalletAutoLockPreferences mPrefAutolock;
     private ChromeSwitchPreference mWeb3NotificationsSwitch;
-    private ChromeSwitchPreference mWeb3NftDiscoverySwitch;
+    private @Nullable ChromeSwitchPreference mWeb3NftDiscoverySwitch;
 
-    private KeyringService mKeyringService;
-    private WalletModel mWalletModel;
+    private @Nullable KeyringService mKeyringService;
+    private @Nullable WalletModel mWalletModel;
+
+    private final SettableMonotonicObservableSupplier<String> mPageTitle =
+            ObservableSuppliers.createMonotonic();
 
     public static boolean getPrefWeb3NotificationsEnabled() {
-        SharedPreferences sharedPreferences = ContextUtils.getAppSharedPreferences();
-
-        return sharedPreferences.getBoolean(PREF_BRAVE_WALLET_WEB3_NOTIFICATIONS, true);
+        return ChromeSharedPreferences.getInstance()
+                .readBoolean(PREF_BRAVE_WALLET_WEB3_NOTIFICATIONS, true);
     }
 
     @Override
@@ -78,8 +80,14 @@ public class BraveWalletPreferences extends BravePreferenceFragment
             Log.e(TAG, "onCreatePreferences", e);
         }
 
-        requireActivity().setTitle(R.string.brave_ui_brave_wallet);
+        mPageTitle.set(getString(R.string.brave_ui_brave_wallet));
         SettingsUtils.addPreferencesFromResource(this, R.xml.brave_wallet_preferences);
+
+        BraveWalletResetPreference braveWalletResetPreference =
+                findPreference(PREF_BRAVE_WALLET_RESET);
+        if (braveWalletResetPreference != null) {
+            braveWalletResetPreference.setProfile(getProfile());
+        }
 
         setUpNftDiscoveryPreference();
         mDefaultEthereumWallet = findPreference(PREF_DEFAULT_ETHEREUM_WALLET);
@@ -120,8 +128,18 @@ public class BraveWalletPreferences extends BravePreferenceFragment
         initKeyringService();
     }
 
+    @Override
+    public MonotonicObservableSupplier<String> getPageTitle() {
+        return mPageTitle;
+    }
+
+    @Override
+    public String getMainMenuKey() {
+        return "brave_wallet";
+    }
+
     private void setupDefaultWalletPreference(
-            @NonNull final BraveDialogPreference walletPreference,
+            final BraveDialogPreference walletPreference,
             @DefaultWallet.EnumType final Integer defaultWallet) {
         walletPreference.setEnabled(true);
         if (defaultWallet == DefaultWallet.BRAVE_WALLET_PREFER_EXTENSION) {
@@ -140,7 +158,7 @@ public class BraveWalletPreferences extends BravePreferenceFragment
     }
 
     @Override
-    public void onDisplayPreferenceDialog(@NonNull Preference preference) {
+    public void onDisplayPreferenceDialog(Preference preference) {
         if (preference instanceof BraveDialogPreference) {
             BravePreferenceDialogFragment dialogFragment =
                     BravePreferenceDialogFragment.newInstance(preference);
@@ -159,32 +177,26 @@ public class BraveWalletPreferences extends BravePreferenceFragment
     private void setUpNftDiscoveryPreference() {
         if (mWalletModel == null) return;
         mWeb3NftDiscoverySwitch = findPreference(BRAVE_WALLET_WEB3_NFT_DISCOVERY_SWITCH);
+        assertNonNull(mWeb3NftDiscoverySwitch);
         mWalletModel
                 .getCryptoModel()
                 .isNftDiscoveryEnabled(
                         isNftDiscoveryEnabled ->
-                                mWeb3NftDiscoverySwitch.setChecked(isNftDiscoveryEnabled));
+                                assumeNonNull(mWeb3NftDiscoverySwitch)
+                                        .setChecked(isNftDiscoveryEnabled));
         mWeb3NftDiscoverySwitch.setOnPreferenceChangeListener(this);
 
-        TextMessagePreference learnMorePreference =
+        BraveInlineTextButtonPreference learnMorePreference =
                 findPreference(BRAVE_WALLET_WEB3_NFT_DISCOVERY_LEARN_MORE);
         if (learnMorePreference != null) {
-            SpannableString learnMoreDesc =
-                    SpanApplier.applySpans(
-                            getString(R.string.settings_enable_nft_discovery_desc),
-                            new SpanApplier.SpanInfo(
-                                    "<LINK_1>",
-                                    "</LINK_1>",
-                                    new NoUnderlineClickableSpan(
-                                            requireContext(),
-                                            R.color.brave_link,
-                                            result -> {
-                                                TabUtils.openUrlInCustomTab(
-                                                        requireContext(),
-                                                        WalletConstants
-                                                                .NFT_DISCOVERY_LEARN_MORE_LINK);
-                                            })));
-            learnMorePreference.setSummary(learnMoreDesc);
+            learnMorePreference.setTextButtonTitle(
+                    getString(R.string.settings_enable_nft_discovery_desc));
+            learnMorePreference.setOnPreferenceClickListener(
+                    preference -> {
+                        TabUtils.openUrlInCustomTab(
+                                requireContext(), WalletConstants.NFT_DISCOVERY_LEARN_MORE_LINK);
+                        return true;
+                    });
         }
     }
 
@@ -204,7 +216,7 @@ public class BraveWalletPreferences extends BravePreferenceFragment
 
     @Override
     public void onConnectionError(MojoException e) {
-        mKeyringService.close();
+        assumeNonNull(mKeyringService).close();
         mKeyringService = null;
         initKeyringService();
     }
@@ -237,14 +249,12 @@ public class BraveWalletPreferences extends BravePreferenceFragment
     }
 
     public void setPrefWeb3NotificationsEnabled(boolean enabled) {
-        SharedPreferences sharedPreferences = ContextUtils.getAppSharedPreferences();
-        SharedPreferences.Editor sharedPreferencesEditor = sharedPreferences.edit();
-        sharedPreferencesEditor.putBoolean(PREF_BRAVE_WALLET_WEB3_NOTIFICATIONS, enabled);
-        sharedPreferencesEditor.apply();
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(PREF_BRAVE_WALLET_WEB3_NOTIFICATIONS, enabled);
     }
 
     @Override
-    public boolean onPreferenceChange(@NonNull Preference preference, Object object) {
+    public boolean onPreferenceChange(Preference preference, Object object) {
         String key = preference.getKey();
         if (PREF_DEFAULT_ETHEREUM_WALLET.equals(key) && mWalletModel != null) {
             @DefaultWallet.EnumType
@@ -272,4 +282,8 @@ public class BraveWalletPreferences extends BravePreferenceFragment
             return DefaultWallet.NONE;
         }
     }
+
+    public static final BaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =
+            new BaseSearchIndexProvider(
+                    BraveWalletPreferences.class.getName(), R.xml.brave_wallet_preferences);
 }

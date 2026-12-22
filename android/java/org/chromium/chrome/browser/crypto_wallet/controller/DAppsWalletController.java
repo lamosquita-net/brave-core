@@ -18,13 +18,11 @@ import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 
 import org.chromium.base.Log;
-import org.chromium.base.supplier.ObservableSupplier;
-import org.chromium.brave_wallet.mojom.AssetRatioService;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.brave_wallet.mojom.BraveWalletService;
 import org.chromium.brave_wallet.mojom.JsonRpcService;
 import org.chromium.brave_wallet.mojom.KeyringService;
 import org.chromium.chrome.browser.app.BraveActivity;
-import org.chromium.chrome.browser.crypto_wallet.AssetRatioServiceFactory;
 import org.chromium.chrome.browser.crypto_wallet.BraveWalletServiceFactory;
 import org.chromium.chrome.browser.crypto_wallet.modal.BraveWalletPanel;
 import org.chromium.chrome.browser.crypto_wallet.modal.DAppsDialog;
@@ -43,7 +41,6 @@ public class DAppsWalletController implements ConnectionErrorHandler {
     private FullscreenManager mFullscreenManager;
     private final Context mContext;
     private final View mAnchorViewHost;
-    private AssetRatioService mAssetRatioService;
     private KeyringService mKeyringService;
     private BraveWalletService mBraveWalletService;
     protected JsonRpcService mJsonRpcService;
@@ -51,6 +48,11 @@ public class DAppsWalletController implements ConnectionErrorHandler {
     private DAppsDialog mDAppsDialog;
     private BraveWalletPanel mBraveWalletPanel;
     private DialogInterface.OnDismissListener mOnDismissListener;
+    // True while refreshVisibleWalletPopup rebuilds the popup in place. The rebuild dismisses the
+    // current popup first, which would otherwise notify mOnDismissListener that the popup closed
+    // for
+    // good (the host drops its reference to this controller). See refreshVisibleWalletPopup.
+    private boolean mRebuildingPopup;
     private final AppCompatActivity mActivity;
     @Nullable private final GURL mVisibleUrl;
 
@@ -81,7 +83,7 @@ public class DAppsWalletController implements ConnectionErrorHandler {
                 };
         mDialogOrPanelDismissListener =
                 dialog -> {
-                    if (mOnDismissListener != null) {
+                    if (!mRebuildingPopup && mOnDismissListener != null) {
                         mOnDismissListener.onDismiss(dialog);
                     }
                     DAppsWalletController.this.cleanUp();
@@ -90,7 +92,7 @@ public class DAppsWalletController implements ConnectionErrorHandler {
             BraveActivity activity = BraveActivity.getBraveActivity();
             webContents = activity.getCurrentWebContents();
 
-            ObservableSupplier<BrowserControlsManager> managerSupplier =
+            MonotonicObservableSupplier<BrowserControlsManager> managerSupplier =
                     activity.getBrowserControlsManagerSupplier();
             mFullscreenManager = managerSupplier.get().getFullscreenManager();
         } catch (BraveActivity.BraveActivityNotFoundException | NullPointerException e) {
@@ -113,25 +115,52 @@ public class DAppsWalletController implements ConnectionErrorHandler {
     }
 
     public void showWalletPanel() {
-        initAssetRatioService();
         initKeyringService();
         initJsonRpcService();
         initBraveWalletService();
         if (Utils.shouldShowCryptoOnboarding()) {
             showOnBoardingOrUnlock();
         } else {
-            mKeyringService.isLocked(isLocked -> {
-                if (isLocked) {
-                    showOnBoardingOrUnlock();
-                } else {
-                    boolean isFoundPendingDAppsTx = false;
-                    // TODO: check if pending dapps transaction are available and implement an
-                    // action accrodingly
-                    if (!isFoundPendingDAppsTx) {
-                        createAndShowWalletPanel();
-                    }
-                }
-            });
+            mKeyringService.isLocked(
+                    isLocked -> {
+                        if (isLocked) {
+                            showOnBoardingOrUnlock();
+                        } else {
+                            boolean isFoundPendingDAppsTx = false;
+                            // TODO: check if pending dapps transaction are available and implement
+                            // an action accrodingly
+                            if (!isFoundPendingDAppsTx) {
+                                createAndShowWalletPanel();
+                            }
+                        }
+                    });
+        }
+    }
+
+    /**
+     * Re-creates the currently visible wallet popup, if any, by dismissing it and showing the same
+     * kind again: the onboarding/unlock {@link DAppsDialog} or the {@link BraveWalletPanel}.
+     * Because the popup is rebuilt, it re-reads state that only takes effect when it is (re)shown,
+     * such as the dialog's TOP/BOTTOM placement or the panel's anchor, expand button and
+     * orientation-based width. Does nothing when neither is showing.
+     */
+    public void refreshVisibleWalletPopup() {
+        // The rebuild below dismisses the current popup, which synchronously fires
+        // mDialogOrPanelDismissListener. Left unguarded that tells the host the popup closed for
+        // good and it drops its reference to this controller, so subsequent rotations can no longer
+        // reach us and the popup is never refreshed again. Guard the rebuild so the internal
+        // dismiss does not propagate to mOnDismissListener.
+        mRebuildingPopup = true;
+        try {
+            if (isShowingDialog()) {
+                dismiss();
+                showOnBoardingOrUnlock();
+            } else if (isShowingPanel()) {
+                dismiss();
+                showWalletPanel();
+            }
+        } finally {
+            mRebuildingPopup = false;
         }
     }
 
@@ -141,7 +170,7 @@ public class DAppsWalletController implements ConnectionErrorHandler {
         mBraveWalletPanel =
                 new BraveWalletPanel(
                         mAnchorViewHost, mDialogOrPanelDismissListener, showExpandButton);
-        mBraveWalletPanel.showLikePopDownMenu();
+        mBraveWalletPanel.showLikeMenu();
         setupLifeCycleUpdater();
     }
 
@@ -151,7 +180,7 @@ public class DAppsWalletController implements ConnectionErrorHandler {
 
     private void showOnBoardingOrUnlock() {
         int dialogStyle = DAppsDialog.DAppsDialogStyle.BOTTOM;
-        if (mFullscreenManager != null && mFullscreenManager.getPersistentFullscreenMode()
+        if ((mFullscreenManager != null && mFullscreenManager.getPersistentFullscreenMode())
                 || shouldShowNotificationAtTop(mActivity)) {
             dialogStyle = DAppsDialog.DAppsDialogStyle.TOP;
         }
@@ -174,11 +203,6 @@ public class DAppsWalletController implements ConnectionErrorHandler {
             mBraveWalletService.close();
             mBraveWalletService = null;
         }
-        if (mAssetRatioService != null) {
-            mAssetRatioService.close();
-            mAssetRatioService = null;
-        }
-        initAssetRatioService();
         initKeyringService();
         initJsonRpcService();
         initBraveWalletService();
@@ -232,13 +256,6 @@ public class DAppsWalletController implements ConnectionErrorHandler {
         mBraveWalletService = BraveWalletServiceFactory.getInstance().getBraveWalletService(this);
     }
 
-    private void initAssetRatioService() {
-        if (mAssetRatioService != null) {
-            return;
-        }
-        mAssetRatioService = AssetRatioServiceFactory.getInstance().getAssetRatioService(this);
-    }
-
     private void cleanUp() {
         if (mKeyringService != null) {
             mKeyringService.close();
@@ -252,10 +269,6 @@ public class DAppsWalletController implements ConnectionErrorHandler {
             mBraveWalletService.close();
             mBraveWalletService = null;
         }
-        if (mAssetRatioService != null) {
-            mAssetRatioService.close();
-            mAssetRatioService = null;
-        }
         if (mActivity != null) {
             mActivity.getLifecycle().removeObserver(mDefaultLifecycleObserver);
         }
@@ -263,6 +276,6 @@ public class DAppsWalletController implements ConnectionErrorHandler {
 
     private boolean shouldShowNotificationAtTop(Context context) {
         return ConfigurationUtils.isTablet(context)
-                || !BottomToolbarConfiguration.isBottomToolbarEnabled();
+                || !BottomToolbarConfiguration.isBraveBottomControlsEnabled();
     }
 }

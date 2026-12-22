@@ -10,52 +10,54 @@ package org.chromium.chrome.browser.omnibox.suggestions;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.annotation.Px;
 
 import org.chromium.base.BraveFeatureList;
 import org.chromium.base.BravePreferenceKeys;
-import org.chromium.base.supplier.Supplier;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.omnibox.OmniboxPrefManager;
 import org.chromium.chrome.browser.omnibox.UrlBarEditingTextStateProvider;
-import org.chromium.chrome.browser.omnibox.styles.OmniboxImageSupplier;
+import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.omnibox.suggestions.basic.BasicSuggestionProcessor.BookmarkState;
 import org.chromium.chrome.browser.omnibox.suggestions.brave_leo.BraveLeoSuggestionProcessor;
 import org.chromium.chrome.browser.omnibox.suggestions.brave_search.BraveSearchBannerProcessor;
+import org.chromium.chrome.browser.preferences.BravePref;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.settings.BraveSearchEngineAdapter;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.components.omnibox.AutocompleteInput;
 import org.chromium.components.omnibox.AutocompleteResult;
 import org.chromium.components.omnibox.GroupsProto.GroupConfig;
-import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.omnibox.action.OmniboxActionDelegate;
 import org.chromium.components.omnibox.suggestions.OmniboxSuggestionUiType;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.modelutil.PropertyModel;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
+import java.util.function.Supplier;
 
 class BraveDropdownItemViewInfoListBuilder extends DropdownItemViewInfoListBuilder {
     private @Nullable BraveSearchBannerProcessor mBraveSearchBannerProcessor;
     private @Nullable BraveLeoSuggestionProcessor mBraveLeoSuggestionProcessor;
     private UrlBarEditingTextStateProvider mUrlBarEditingTextProvider;
-    private @NonNull Supplier<Tab> mActivityTabSupplier;
+    private final @NonNull Supplier<Tab> mActivityTabSupplier;
     private static final List<String> sBraveSearchEngineDefaultRegions =
             Arrays.asList("CA", "DE", "FR", "GB", "US", "AT", "ES", "MX");
-    @Px
-    private static final int DROPDOWN_HEIGHT_UNKNOWN = -1;
-    private static final int DEFAULT_SIZE_OF_VISIBLE_GROUP = 5;
-    private Context mContext;
     private AutocompleteDelegate mAutocompleteDelegate;
     private BraveLeoAutocompleteDelegate mLeoAutocompleteDelegate;
-    private @NonNull Optional<OmniboxImageSupplier> mImageSupplier;
+    private @Nullable Profile mProfile;
 
     BraveDropdownItemViewInfoListBuilder(
-            @NonNull Supplier<Tab> tabSupplier, BookmarkState bookmarkState) {
-        super(tabSupplier, bookmarkState);
+            Supplier<@Nullable Tab> tabSupplier,
+            BookmarkState bookmarkState,
+            MonotonicObservableSupplier<@ControlsPosition Integer> toolbarPositionSupplier,
+            OmniboxResourceProvider resourceProvider) {
+        super(tabSupplier, bookmarkState, toolbarPositionSupplier, resourceProvider);
 
         mActivityTabSupplier = tabSupplier;
     }
@@ -69,11 +71,19 @@ class BraveDropdownItemViewInfoListBuilder extends DropdownItemViewInfoListBuild
     }
 
     @Override
+    void setProfile(Profile profile) {
+        super.setProfile(profile);
+        mProfile = profile;
+    }
+
+    @Override
     void initDefaultProcessors(
-            Context context, SuggestionHost host, UrlBarEditingTextStateProvider textProvider) {
-        mContext = context;
+            Context context,
+            SuggestionHost host,
+            UrlBarEditingTextStateProvider textProvider,
+            OmniboxActionDelegate actionDelegate) {
         mUrlBarEditingTextProvider = textProvider;
-        super.initDefaultProcessors(context, host, textProvider);
+        super.initDefaultProcessors(context, host, textProvider, actionDelegate);
         if (host instanceof BraveSuggestionHost) {
             mBraveSearchBannerProcessor =
                     new BraveSearchBannerProcessor(
@@ -81,18 +91,10 @@ class BraveDropdownItemViewInfoListBuilder extends DropdownItemViewInfoListBuild
                             (BraveSuggestionHost) host,
                             textProvider,
                             mAutocompleteDelegate);
-            mImageSupplier =
-                    OmniboxFeatures.isLowMemoryDevice()
-                            ? Optional.empty()
-                            : Optional.of(new OmniboxImageSupplier(context));
-            mBraveLeoSuggestionProcessor =
-                    new BraveLeoSuggestionProcessor(
-                            context,
-                            host,
-                            textProvider,
-                            mImageSupplier,
-                            mLeoAutocompleteDelegate,
-                            mActivityTabSupplier);
+            AutocompleteUIContext uiContext =
+                    createUIContext(context, host, textProvider, actionDelegate);
+            mBraveLeoSuggestionProcessor = new BraveLeoSuggestionProcessor(uiContext);
+            mBraveLeoSuggestionProcessor.setBraveLeoAutocompleteDelegate(mLeoAutocompleteDelegate);
         }
     }
 
@@ -121,28 +123,45 @@ class BraveDropdownItemViewInfoListBuilder extends DropdownItemViewInfoListBuild
 
     @Override
     @NonNull
-    List<DropdownItemViewInfo> buildDropdownViewInfoList(AutocompleteResult autocompleteResult) {
+    List<DropdownItemViewInfo> buildDropdownViewInfoList(
+            AutocompleteInput input, AutocompleteResult autocompleteResult) {
         mBraveSearchBannerProcessor.onSuggestionsReceived();
         mBraveLeoSuggestionProcessor.onSuggestionsReceived();
         List<DropdownItemViewInfo> viewInfoList =
-                super.buildDropdownViewInfoList(autocompleteResult);
+                super.buildDropdownViewInfoList(input, autocompleteResult);
 
         // We want to show Leo auto suggestion even if the whole auto complete feature
         // is disabled
         Tab tab = mActivityTabSupplier.get();
-        boolean autocompleteEnabled =
-                tab != null
-                        ? mLeoAutocompleteDelegate.isAutoCompleteEnabled(tab.getWebContents())
-                        : true;
-        if (!autocompleteEnabled) {
+        boolean autocompleteEnabled;
+        if (tab != null) {
+            autocompleteEnabled =
+                    mLeoAutocompleteDelegate.isAutoCompleteEnabled(tab.getWebContents());
+        } else {
+            // The search widget launches SearchActivity without a tab, so use the profile
+            // pushed in via setProfile to honor the "Show browser suggestions" preference.
+            // If the profile hasn't been pushed in yet (e.g. cold start from the widget after
+            // a force-stop), suppress suggestions until we can read the pref.
+            autocompleteEnabled =
+                    mProfile != null
+                            && UserPrefs.get(mProfile).getBoolean(BravePref.AUTOCOMPLETE_ENABLED);
+        }
+        if (!autocompleteEnabled && viewInfoList.size() > 0) {
+            DropdownItemViewInfo firstObj = viewInfoList.get(0);
             viewInfoList.clear();
+            if (firstObj.processor != null
+                    && (firstObj.processor.getViewTypeId()
+                                    == OmniboxSuggestionUiType.EDIT_URL_SUGGESTION
+                            || firstObj.processor.getViewTypeId()
+                                    == OmniboxSuggestionUiType.CLIPBOARD_SUGGESTION)) {
+                viewInfoList.add(firstObj);
+            }
         }
 
         if (isBraveLeoEnabled()
                 && !mUrlBarEditingTextProvider.getTextWithoutAutocomplete().isEmpty()) {
             final PropertyModel leoModel = mBraveLeoSuggestionProcessor.createModel();
             mBraveLeoSuggestionProcessor.populateModel(leoModel);
-            var newMatches = autocompleteResult.getSuggestionsList();
 
             GroupConfig config;
             int tileNavSuggestPosition = getTileNavSuggestPosition(viewInfoList);
@@ -161,19 +180,32 @@ class BraveDropdownItemViewInfoListBuilder extends DropdownItemViewInfoListBuild
 
             // Handle rounded corners for leo and previous item.
             if (viewInfoList.size() > 0) {
-                viewInfoList
-                        .get(viewInfoList.size() - 1)
-                        .model
-                        .set(DropdownCommonProperties.BG_BOTTOM_CORNER_ROUNDED, false);
-                viewInfoList
-                        .get(viewInfoList.size() - 1)
-                        .model
-                        .set(DropdownCommonProperties.SHOW_DIVIDER, true);
+                // Leo joins the same group below the previous last item, so that
+                // item must no longer round its bottom corners. Drop the bottom
+                // rounding from its positional mode while keeping any top rounding.
+                PropertyModel previousModel = viewInfoList.get(viewInfoList.size() - 1).model;
+                @SuggestionCommonProperties.PositionalMode
+                int previousMode = previousModel.get(SuggestionCommonProperties.BG_POSITIONAL_MODE);
+                if (previousMode == SuggestionCommonProperties.PositionalMode.SINGLE) {
+                    previousModel.set(
+                            SuggestionCommonProperties.BG_POSITIONAL_MODE,
+                            SuggestionCommonProperties.PositionalMode.TOP);
+                } else if (previousMode == SuggestionCommonProperties.PositionalMode.BOTTOM) {
+                    previousModel.set(
+                            SuggestionCommonProperties.BG_POSITIONAL_MODE,
+                            SuggestionCommonProperties.PositionalMode.MIDDLE);
+                }
+                previousModel.set(SuggestionCommonProperties.SHOW_DIVIDER, true);
             }
 
-            leoModel.set(DropdownCommonProperties.BG_TOP_CORNER_ROUNDED, viewInfoList.size() == 0);
-            leoModel.set(DropdownCommonProperties.BG_BOTTOM_CORNER_ROUNDED, true);
-            leoModel.set(DropdownCommonProperties.SHOW_DIVIDER, false);
+            // Leo is the last item of the group, and also the first when nothing
+            // sits above it.
+            leoModel.set(
+                    SuggestionCommonProperties.BG_POSITIONAL_MODE,
+                    viewInfoList.size() == 0
+                            ? SuggestionCommonProperties.PositionalMode.SINGLE
+                            : SuggestionCommonProperties.PositionalMode.BOTTOM);
+            leoModel.set(SuggestionCommonProperties.SHOW_DIVIDER, false);
 
             viewInfoList.add(
                     tileNavSuggestPosition,
@@ -192,10 +224,10 @@ class BraveDropdownItemViewInfoListBuilder extends DropdownItemViewInfoListBuild
 
     private boolean isBraveLeoEnabled() {
         Tab tab = mActivityTabSupplier.get();
-        if (mLeoAutocompleteDelegate != null
-                && mLeoAutocompleteDelegate.isLeoEnabled()
-                && tab != null
+        if (tab != null
                 && !tab.isIncognito()
+                && mLeoAutocompleteDelegate != null
+                && mLeoAutocompleteDelegate.isLeoEnabled()
                 && ChromeSharedPreferences.getInstance()
                         .readBoolean(BravePreferenceKeys.BRAVE_LEO_AUTOCOMPLETE, true)) {
             return true;
@@ -206,11 +238,11 @@ class BraveDropdownItemViewInfoListBuilder extends DropdownItemViewInfoListBuild
 
     private boolean isBraveSearchPromoBanner() {
         Tab activeTab = mActivityTabSupplier.get();
-        if (ChromeFeatureList.isEnabled(BraveFeatureList.BRAVE_SEARCH_OMNIBOX_BANNER)
+        if (activeTab != null
+                && !activeTab.isIncognito()
+                && ChromeFeatureList.isEnabled(BraveFeatureList.BRAVE_SEARCH_OMNIBOX_BANNER)
                 && mUrlBarEditingTextProvider != null
                 && mUrlBarEditingTextProvider.getTextWithoutAutocomplete().length() > 0
-                && activeTab != null
-                && !activeTab.isIncognito()
                 && sBraveSearchEngineDefaultRegions.contains(Locale.getDefault().getCountry())
                 && !BraveSearchEngineAdapter.getDSEShortName(
                                 Profile.fromWebContents(activeTab.getWebContents()), false, null)
@@ -231,5 +263,17 @@ class BraveDropdownItemViewInfoListBuilder extends DropdownItemViewInfoListBuild
         } else {
             return false;
         }
+    }
+
+    @SuppressWarnings("UnusedVariable")
+    private AutocompleteUIContext createUIContext(
+            Context context,
+            SuggestionHost host,
+            UrlBarEditingTextStateProvider textProvider,
+            OmniboxActionDelegate actionDelegate) {
+        assert false
+                : "This method will be deleted in bytecode. Method from the parent class will be"
+                        + " used instead.";
+        return null;
     }
 }

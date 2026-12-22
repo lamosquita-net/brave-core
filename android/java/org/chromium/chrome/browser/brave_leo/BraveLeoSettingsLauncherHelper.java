@@ -7,21 +7,22 @@ package org.chromium.chrome.browser.brave_leo;
 
 import android.app.Activity;
 import android.content.Context;
+import android.view.inputmethod.InputMethodManager;
 
 import org.jni_zero.CalledByNative;
 
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.BraveLeoPreferences;
-import org.chromium.chrome.browser.settings.SettingsLauncherImpl;
+import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.util.TabUtils;
-import org.chromium.components.browser_ui.settings.SettingsLauncher;
+import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
 
 /** Launches Brave Leo settings page or subscription. */
 public class BraveLeoSettingsLauncherHelper {
     private static final String ACCOUNT_PAGE_URL = "https://account.brave.com/";
-    private static SettingsLauncher sLauncher;
+    private static SettingsNavigation sLauncher;
 
     @CalledByNative
     private static void showBraveLeoSettings(WebContents webContents) {
@@ -29,7 +30,7 @@ public class BraveLeoSettingsLauncherHelper {
         if (context == null) {
             return;
         }
-        getLauncher().launchSettingsActivity(context, BraveLeoPreferences.class);
+        getLauncher().startSettings(context, BraveLeoPreferences.class);
     }
 
     @CalledByNative
@@ -52,11 +53,27 @@ public class BraveLeoSettingsLauncherHelper {
     }
 
     @CalledByNative
-    private static void handleVoiceRecognition(
-            WebContents chatWindowWebContents, WebContents contextWebContents) {
+    private static void handleVoiceRecognition(WebContents webContents, String conversationUuid) {
         new BraveLeoVoiceRecognitionHandler(
-                        chatWindowWebContents.getTopLevelNativeWindow(), contextWebContents)
+                        webContents.getTopLevelNativeWindow(), webContents, conversationUuid)
                 .startVoiceRecognition();
+    }
+
+    @CalledByNative
+    private static void handleShowSoftKeyboard(WebContents webContents) {
+        WindowAndroid windowAndroid = webContents.getTopLevelNativeWindow();
+        if (windowAndroid == null || windowAndroid.getActivity() == null) {
+            return;
+        }
+        Activity activity = windowAndroid.getActivity().get();
+        if (activity == null
+                || activity.getWindow() == null
+                || activity.getWindow().getCurrentFocus() == null) {
+            return;
+        }
+        InputMethodManager imm =
+                (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+        imm.showSoftInput(activity.getWindow().getCurrentFocus(), 0);
     }
 
     @CalledByNative
@@ -72,7 +89,7 @@ public class BraveLeoSettingsLauncherHelper {
         activity.finish();
     }
 
-    private static SettingsLauncher getLauncher() {
-        return sLauncher != null ? sLauncher : new SettingsLauncherImpl();
+    private static SettingsNavigation getLauncher() {
+        return sLauncher != null ? sLauncher : SettingsNavigationFactory.createSettingsNavigation();
     }
 }

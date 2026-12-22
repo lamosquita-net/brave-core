@@ -22,25 +22,31 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.chrome.R;
-import org.chromium.components.browser_ui.settings.FragmentSettingsLauncher;
-import org.chromium.components.browser_ui.settings.SettingsLauncher;
+import org.chromium.components.browser_ui.settings.FragmentSettingsNavigation;
+import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.settings.SettingsUtils;
+import org.chromium.components.browser_ui.settings.search.BaseSearchIndexProvider;
 
 public class BraveWalletNetworksPreferenceFragment extends BravePreferenceFragment
-        implements FragmentSettingsLauncher, BraveWalletAddNetworksFragment.Listener {
+        implements FragmentSettingsNavigation, BraveWalletAddNetworksFragment.Listener {
     // Preference key from R.xml.brave_wallet_networks_preference.
     private static final String PREF_BRAVE_WALLET_NETWORKS_ADD = "pref_brave_wallet_networks_add";
 
-    // SettingsLauncher injected from main Settings Activity.
-    private SettingsLauncher mSettingsLauncher;
+    // SettingsNavigation injected from main Settings Activity.
+    private SettingsNavigation mSettingsLauncher;
     private ActivityResultLauncher<Intent> mAddNetworkActivityResultLauncher;
+    private final SettableMonotonicObservableSupplier<String> mPageTitle =
+            ObservableSuppliers.createMonotonic();
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        requireActivity().setTitle(R.string.brave_wallet_networks_title);
+        mPageTitle.set(getString(R.string.brave_wallet_networks_title));
 
         // Pass {@code ActivityResultRegistry} reference explicitly to avoid crash
         // https://github.com/brave/brave-browser/issues/31882
@@ -60,6 +66,11 @@ public class BraveWalletNetworksPreferenceFragment extends BravePreferenceFragme
     }
 
     @Override
+    public MonotonicObservableSupplier<String> getPageTitle() {
+        return mPageTitle;
+    }
+
+    @Override
     public void onCreatePreferences(@Nullable Bundle savedInstanceState, String rootKey) {
         SettingsUtils.addPreferencesFromResource(this, R.xml.brave_wallet_networks_preference);
 
@@ -67,6 +78,7 @@ public class BraveWalletNetworksPreferenceFragment extends BravePreferenceFragme
                 findPreference(PREF_BRAVE_WALLET_NETWORKS_ADD);
         if (braveWalletNetworksPreference != null) {
             braveWalletNetworksPreference.setListener(this);
+            braveWalletNetworksPreference.setPreferenceFragment(this);
         }
     }
 
@@ -85,15 +97,12 @@ public class BraveWalletNetworksPreferenceFragment extends BravePreferenceFragme
     @NonNull
     @Override
     public RecyclerView.LayoutManager onCreateLayoutManager() {
-        final LinearLayoutManager linearLayoutManager =
-                new LinearLayoutManager(requireContext()) {
-                    @Override
-                    public boolean canScrollVertically() {
-                        return false;
-                    }
-                };
-
-        return linearLayoutManager;
+        return new LinearLayoutManager(requireContext()) {
+            @Override
+            public boolean canScrollVertically() {
+                return false;
+            }
+        };
     }
 
     @Override
@@ -109,7 +118,7 @@ public class BraveWalletNetworksPreferenceFragment extends BravePreferenceFragme
     }
 
     @Override
-    public void setSettingsLauncher(SettingsLauncher settingsLauncher) {
+    public void setSettingsNavigation(SettingsNavigation settingsLauncher) {
         mSettingsLauncher = settingsLauncher;
     }
 
@@ -123,6 +132,13 @@ public class BraveWalletNetworksPreferenceFragment extends BravePreferenceFragme
         launchIntent(chainId, activeNetwork);
     }
 
+    // This fragment displays a dynamic network list widget; there are no static preferences to
+    // index.
+    public static final BaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =
+            new BaseSearchIndexProvider(
+                    BraveWalletNetworksPreferenceFragment.class.getName(),
+                    BaseSearchIndexProvider.INDEX_OPT_OUT);
+
     private void launchIntent(@Nullable final String chainId, boolean activeNetwork) {
         final Bundle fragmentArgs;
         if (chainId != null) {
@@ -133,7 +149,7 @@ public class BraveWalletNetworksPreferenceFragment extends BravePreferenceFragme
             fragmentArgs = null;
         }
         Intent intent =
-                mSettingsLauncher.createSettingsActivityIntent(
+                mSettingsLauncher.createSettingsIntent(
                         requireContext(), BraveWalletAddNetworksFragment.class, fragmentArgs);
         mAddNetworkActivityResultLauncher.launch(intent);
     }
