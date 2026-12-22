@@ -528,6 +528,13 @@ const util = {
 
       console.log('copy Android app icons and app resources')
       Object.entries(copyAndroidResourceMapping).map(([sourcePath, destPaths]) => {
+        // FlyWeb A1: as the fileMap loop above, skip a source the tree does not have. The 1.98.63
+        // Android layer has no res_template, nor the toolbar, safe_browsing, tab_ui, omnibox,
+        // incognito and hub resources this map still lists.
+        if (!fs.existsSync(sourcePath)) {
+          console.warn(`Warning: ${sourcePath} not found, not copied to ${destPaths}`)
+          return
+        }
         let androidSourceFiles = []
         if (fs.statSync(sourcePath).isDirectory()) {
           androidSourceFiles = util.walkSync(sourcePath)
