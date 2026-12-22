@@ -10,7 +10,6 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.app.BraveActivity.BraveActivityNotFoundException;
-import org.chromium.chrome.browser.notifications.BraveOnboardingNotification;
 import org.chromium.chrome.browser.notifications.retention.RetentionNotificationUtil;
 
 import java.util.Calendar;
@@ -139,10 +138,7 @@ public class OnboardingPrefManager {
     }
 
     public void onboardingNotification() {
-        if (!isOnboardingNotificationShown()) {
-            BraveOnboardingNotification.showOnboardingNotification();
-            setOnboardingNotificationShown(true);
-        }
+        // FlyWeb A1: no "This is your first ad" notification (see BraveOnboardingNotification).
     }
 
     public boolean isFromNotification() {

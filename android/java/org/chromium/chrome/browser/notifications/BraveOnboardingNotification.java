@@ -7,22 +7,17 @@
 
 package org.chromium.chrome.browser.notifications;
 
-import android.app.Notification;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
-import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.notifications.retention.RetentionNotificationPublisher;
 import org.chromium.chrome.browser.notifications.retention.RetentionNotificationUtil;
 import org.chromium.components.browser_ui.notifications.NotificationManagerProxyImpl;
-import org.chromium.components.browser_ui.notifications.NotificationMetadata;
-import org.chromium.components.browser_ui.notifications.NotificationWrapper;
 import org.chromium.components.browser_ui.notifications.PendingIntentProvider;
 
 import java.util.Locale;
@@ -42,27 +37,8 @@ public class BraveOnboardingNotification extends BroadcastReceiver {
     private static final String COUNTRY_CODE_FR = "fr_FR";
 
     public static void showOnboardingNotification() {
-        Context context = ContextUtils.getApplicationContext();
-        if (context == null) return;
-        NotificationManagerProxyImpl notificationManager = new NotificationManagerProxyImpl();
-
-        NotificationBuilderBase notificationBuilder =
-                new BraveNotificationBuilder(context)
-                        .setTitle(context.getString(R.string.brave_ui_brave_rewards))
-                        .setBody(context.getString(R.string.this_is_your_first_ad))
-                        .setSmallIconId(R.drawable.ic_chrome)
-                        .setDefaults(Notification.DEFAULT_ALL)
-                        .setContentIntent(getDeepLinkIntent(context))
-                        .setOrigin(getNotificationUrl());
-
-        NotificationWrapper notification =
-                notificationBuilder.build(
-                        new NotificationMetadata(
-                                NotificationUmaTracker.SystemNotificationType
-                                        .UNKNOWN /* Underlying code doesn't track UNKNOWN */,
-                                BRAVE_ONBOARDING_NOTIFICATION_TAG /* notificationTag */,
-                                BRAVE_ONBOARDING_NOTIFICATION_ID /* notificationId */));
-        notificationManager.notify(notification);
+        // FlyWeb A1: no Brave Rewards, so no "This is your first ad" notification pointing at
+        // brave.com/my-first-ad. Nothing calls this in FlyWeb; it stays empty in case that changes.
     }
 
     public static PendingIntentProvider getDeepLinkIntent(Context context) {

@@ -767,15 +767,21 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
             return;
         }
 
+        // FlyWeb A1: desktop's shield outline instead of the Brave lion. Green with Shields up,
+        // red with Shields down, and the neutral icon color where Shields does not act (no tab,
+        // internal and local pages).
         if (tab == null) {
-            mBraveShieldsButton.setImageResource(
-                    R.drawable.ic_social_brave_monochrome_favicon_fullheight_color);
+            mBraveShieldsButton.setImageResource(R.drawable.ic_flyweb_shields_inactive);
             return;
         }
-        mBraveShieldsButton.setImageResource(
-                isShieldsOnForTab(tab)
-                        ? R.drawable.ic_social_brave_release_favicon_fullheight_color
-                        : R.drawable.ic_social_brave_monochrome_favicon_fullheight_color);
+        if (!isValidProtocolForShields(tab.getUrl().getScheme())) {
+            mBraveShieldsButton.setImageResource(R.drawable.ic_flyweb_shields_inactive);
+        } else {
+            mBraveShieldsButton.setImageResource(
+                    isShieldsOnForTab(tab)
+                            ? R.drawable.ic_flyweb_shields_up
+                            : R.drawable.ic_flyweb_shields_down);
+        }
 
         if (mRewardsLayout == null) return;
         // FlyWeb: no rewards; the rewards button stays hidden.

@@ -445,3 +445,21 @@ pisaban ficheros de chromium con versiones viejas. Se quitan 15 de brave-core y,
   `default_text_color_on_accent1_list.xml`.
 - **Se queda** `brave_radio_button_with_description_right.xml`: es de un objetivo propio de brave
   (`components/browser_ui/widget/android`). Solo se quita la copia a chromium, que lo duplicaba.
+
+**Sin restos visibles de Brave (parche 12, COORDINACIÓN-67, 22-12).**
+- **Botón de Escudos:** el león deja paso al contorno de escudo del escritorio (`ico-escudo.svg` de FlyWeb, el mismo
+  trazado que `flyweb_shields.icon`):
+  - verde con los Escudos arriba y rojo con los Escudos abajo, con los colores del escritorio para campo claro y,
+    en modo noche, para campo oscuro;
+  - neutro donde los Escudos no actúan (sin pestaña, páginas internas y locales).
+  - Cambia en `brave_toolbar.xml`, `brave_custom_tabs_toolbar.xml` y `BraveToolbarLayoutImpl`. A diferencia del
+    escritorio, el escudo no lleva la cuenta dentro.
+- **Tutorial:** fuera el de la nueva pestaña en brave.com (`brave.com/ja/android-ntp-tutorial`), que
+  `HighlightDialogFragment` abría al acabar el recorrido si el país era Japón.
+- **Primer anuncio:** fuera el aviso «This is your first ad» de Recompensas (`BraveOnboardingNotification`, que
+  apuntaba a `brave.com/my-first-ad`). Ya no lo llamaba nada; la función queda vacía y se quita la llamada muerta de
+  `OnboardingPrefManager`.
+- **Siguen con el león**, y no son de los Escudos:
+  - la nueva pestaña privada (`new_tab_page_incognito.xml`);
+  - los buscadores rápidos, para Brave Search;
+  - el favicon de las páginas internas en la lista de pestañas.

@@ -24,18 +24,15 @@ import androidx.fragment.app.FragmentManager;
 import androidx.viewpager.widget.ViewPager;
 
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.BraveConstants;
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.brave_stats.BraveStatsUtil;
 import org.chromium.chrome.browser.onboarding.OnboardingPrefManager;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 
 public class HighlightDialogFragment extends DialogFragment {
     public static final String TAG_FRAGMENT = "HIGHLIGHT_FRAG";
-    private static final String NTP_TUTORIAL_PAGE = "https://brave.com/ja/android-ntp-tutorial";
 
     public interface HighlightDialogListener {
         void onNextPage();
@@ -203,10 +200,7 @@ public class HighlightDialogFragment extends DialogFragment {
             };
 
     private void checkAndOpenNtpPage() {
-        String countryCode = Locale.getDefault().getCountry();
-        if (((BraveActivity) getActivity()) != null
-                && countryCode.equals(BraveConstants.JAPAN_COUNTRY_CODE)) {
-            ((BraveActivity) getActivity()).openNewOrSelectExistingTab(NTP_TUTORIAL_PAGE);
-        }
+        // FlyWeb A1: Brave opened its new tab page tutorial on brave.com here (Japan only); FlyWeb
+        // has no such page.
     }
 }
