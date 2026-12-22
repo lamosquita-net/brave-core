@@ -139,4 +139,11 @@ constexpr base::FeatureParam<int>
     kAdblockOverrideRegexDiscardPolicyDiscardUnusedSec{
         &kAdblockOverrideRegexDiscardPolicy, "discard_unused_sec", 180};
 
+// FlyWeb A1: Android only, for brave-core 1.98.63's Android layer.
+#if BUILDFLAG(IS_ANDROID)
+BASE_FEATURE(kBlockAllCookiesToggle, base::FEATURE_DISABLED_BY_DEFAULT);
+// PENDING: FlyWeb has no element picker yet, so it stays off.
+BASE_FEATURE(kBraveShieldsElementPicker, base::FEATURE_DISABLED_BY_DEFAULT);
+#endif  // BUILDFLAG(IS_ANDROID)
+
 }  // namespace brave_shields::features

@@ -509,9 +509,17 @@ source_set("ui") {
     "//url",
   ]
 
+  # FlyWeb A1: dependencias de escritorio que el porte (7939f2cb9a) puso sin condición.
+  if (is_android) {
+    deps -= [
+      "//chrome/browser/ui/webui/top_chrome",
+    ]
+  }
+
   if (is_linux) {
     sources += [
       "views/brave_views_delegate_linux.cc",
+
       "views/brave_views_delegate_linux.h",
     ]
 

@@ -1,8 +1,8 @@
 diff --git a/chrome/app/theme/BUILD.gn b/chrome/app/theme/BUILD.gn
-index 05627a44d0fec2963be170297cd7371ead146bbd..7554295a457bf68792493496f57124f099560585 100644
+index 361f09f7fd3aaf2b391dac51b3f2f85c4277e4b0..4ea272f1a686922c4970e92d0251931894a6912c 100644
 --- a/chrome/app/theme/BUILD.gn
 +++ b/chrome/app/theme/BUILD.gn
-@@ -21,6 +21,7 @@ grit("theme_resources") {
+@@ -70,6 +70,7 @@ grit("webui_theme_resources") {
      ":chrome_unscaled_resources",
      "//ui/resources",
    ]
@@ -10,11 +10,12 @@ index 05627a44d0fec2963be170297cd7371ead146bbd..7554295a457bf68792493496f57124f0
  
    output_dir = "$root_gen_dir/chrome"
  }
-@@ -32,6 +33,7 @@ grit("chrome_unscaled_resources") {
+@@ -81,6 +82,8 @@ grit("chrome_unscaled_resources") {
      "grit/chrome_unscaled_resources.h",
      "chrome_unscaled_resources.pak",
    ]
-+  deps = [] if (!is_android) { deps += ["//brave/app/theme:brave_unscaled_resources"] }
++  if (!is_android) { deps = ["//brave/app/theme:brave_unscaled_resources"] }  # FlyWeb A1: en Android se quedan las deps de chromium, como en 1.98.63
++
  
    output_dir = "$root_gen_dir/chrome"
  }

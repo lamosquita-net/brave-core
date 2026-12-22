@@ -13,7 +13,9 @@ if (is_android) {
   brave_browser_url_sanitizer_sources += [ "//brave/browser/url_sanitizer/android/url_sanitizer_service_factory_android.cc" ]
 
   brave_browser_url_sanitizer_deps += [
-    "//brave/build/android:jni_headers",
+    # FlyWeb A1: the JNI header now comes from //brave/browser/url_sanitizer/android (1.98.63).
+    "//brave/browser/url_sanitizer/android:jni_headers",
     "//mojo/public/cpp/bindings",
+
   ]
 }

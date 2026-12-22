@@ -12,8 +12,12 @@ namespace feed {
 
 OVERRIDE_FEATURE_DEFAULT_STATES({{
 #if BUILDFLAG(IS_ANDROID)
+    // FlyWeb A1: kFeedContainment and kAndroidOpenIncognitoAsWindow off, as in brave-core 1.98.63.
+    {kAndroidOpenIncognitoAsWindow, base::FEATURE_DISABLED_BY_DEFAULT},
+    {kFeedContainment, base::FEATURE_DISABLED_BY_DEFAULT},
     {kInterestFeedV2, base::FEATURE_DISABLED_BY_DEFAULT},
 #endif
+
 }});
 
 }  // namespace feed

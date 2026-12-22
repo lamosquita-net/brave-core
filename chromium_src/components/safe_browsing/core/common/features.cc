@@ -17,6 +17,14 @@ OVERRIDE_FEATURE_DEFAULT_STATES({{
     {kGooglePlayProtectInApkTelemetry, base::FEATURE_DISABLED_BY_DEFAULT},
     // Telemetry about notifications sent to Google.
     {kNotificationTelemetry, base::FEATURE_DISABLED_BY_DEFAULT},
+#if BUILDFLAG(IS_ANDROID)
+    // FlyWeb A1: no Google "Enhanced protection" synced across devices. On
+    // Android this shows an "Enhanced protection is off / Turn on" message
+    // whenever the Safe Browsing pref changes (it does on the first run),
+    // stacked under other messages such as "Save password?".
+    {kEsbAsASyncedSetting, base::FEATURE_DISABLED_BY_DEFAULT},
+#endif
 }});
+
 
 }  // namespace safe_browsing

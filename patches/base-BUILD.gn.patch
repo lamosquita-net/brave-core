@@ -1,5 +1,5 @@
 diff --git a/base/BUILD.gn b/base/BUILD.gn
-index 9569528f10db05a50e9f5f37ae6eb7828a3f9077..d815a97c1b6a189b7d91e0a1e126fd00ca2d9c79 100644
+index 9569528f10db05a50e9f5f37ae6eb7828a3f9077..ea915606333b945d9b74cb71478a90955bc2df0b 100644
 --- a/base/BUILD.gn
 +++ b/base/BUILD.gn
 @@ -5242,6 +5242,7 @@ if (is_android) {
@@ -18,11 +18,3 @@ index 9569528f10db05a50e9f5f37ae6eb7828a3f9077..d815a97c1b6a189b7d91e0a1e126fd00
    }
  
    android_library("flagged_apis_java") {
-@@ -6007,6 +6009,7 @@ if (is_android) {
-     sources = [
-       "android/java/src/org/chromium/base/cached_flags/ValuesReturned.java",
-     ]
-+    sources += brave_base_cached_flags_java_sources
-   }
- 
-   android_library("holder_java") {

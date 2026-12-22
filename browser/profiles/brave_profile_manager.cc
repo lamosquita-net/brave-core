@@ -60,12 +60,22 @@ void BraveProfileManager::InitProfileUserPrefs(Profile* profile) {
   brave::SetDefaultSearchVersion(profile, profile->IsNewProfile());
   brave::SetDefaultThirdPartyCookieBlockValue(profile);
   perf::MaybeEnableBraveFeatureForPerfTesting(profile);
+#if !BUILDFLAG(IS_ANDROID)
   brave::MigrateHttpsUpgradeSettings(profile);
+#endif
 }
 
 void BraveProfileManager::DoFinalInitForServices(Profile* profile,
                                                  bool go_off_the_record) {
+#if BUILDFLAG(IS_ANDROID)
+  // FlyWeb A1: on Android, HostContentSettingsMap pulls in TemplateURLService,
+  // SearchEngineChoiceService and the IdentityManager, so this migration must
+  // run after ProfileImpl's CHECK(!IdentityManagerFactory::GetForProfileIfExists)
+  // (as brave-core 1.98.63 does). Desktop keeps it in InitProfileUserPrefs.
+  brave::MigrateHttpsUpgradeSettings(profile);
+#endif
   ProfileManager::DoFinalInitForServices(profile, go_off_the_record);
+
   if (!do_final_services_init_)
     return;
 #if !BUILDFLAG(USE_GCM_FROM_PLATFORM)

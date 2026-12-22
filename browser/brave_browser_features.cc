@@ -46,4 +46,21 @@ const base::FeatureParam<std::string> kBraveDayZeroExperimentVariant{
     /*name=*/"variant",
     /*default_value=*/""};
 
+// FlyWeb A1: from brave-core 1.98.63 (Android only).
+#if BUILDFLAG(IS_ANDROID)
+// Dynamic colors default when the user has not chosen (Android 12+).
+BASE_FEATURE(kBraveAndroidDynamicColorsByDefault,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+// Show a refreshed NTP after the app has been idle for a while.
+BASE_FEATURE(kBraveFreshNtpAfterIdleExperiment,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+const base::FeatureParam<std::string> kBraveFreshNtpAfterIdleExperimentVariant{
+    &kBraveFreshNtpAfterIdleExperiment, /*name=*/"variant",
+    /*default_value=*/"B"};
+// Let users add, edit and remove their own search engines.
+BASE_FEATURE(kBraveCustomSearchEngines, base::FEATURE_ENABLED_BY_DEFAULT);
+// Brave's replacement "Tabs and tab groups" settings screen.
+BASE_FEATURE(kBraveAndroidTabGroupsSettings, base::FEATURE_DISABLED_BY_DEFAULT);
+#endif  // BUILDFLAG(IS_ANDROID)
+
 }  // namespace features

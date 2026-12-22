@@ -30,12 +30,15 @@ group("grdp") {
     ":leo_web_components",
     ":static_grdp",
   ]
-  if (include_polymer) {
+  if (include_polymer || is_android) {
     public_deps += [ ":build_grdp" ]
   }
 }
 
-if (include_polymer) {
+# FlyWeb A1: on Android only br_shared_vars.css is built (FlyWeb's orange),
+# because //ui/webui/resources/cr_elements/cr_shared_vars.css imports it there
+# too. Desktop builds exactly what it did before.
+if (include_polymer || is_android) {
   build_webui("build") {
     grd_prefix = "brave"
 
@@ -62,6 +65,16 @@ if (include_polymer) {
           "cr_elements/$cr_override/$cr_override.ts",
         ]
       }
+    } else {
+      # FlyWeb A1: on Android the WebUI bundles still map cr-button and
+      # cr-toggle to these Lit overrides, so build them (no Polymer needed).
+      ts_files = []
+      foreach(cr_override, brave_override_cr_elements) {
+        ts_files += [
+          "cr_elements/$cr_override/$cr_override.html.ts",
+          "cr_elements/$cr_override/$cr_override.ts",
+        ]
+      }
     }
 
     if (include_polymer) {
@@ -70,9 +83,15 @@ if (include_polymer) {
         "br_elements/br_shared_vars.css",
         "page_specific/settings/br_settings_shared.css",
       ]
+    } else {
+      css_files = [ "br_elements/br_shared_vars.css" ]
     }
 
-    html_to_wrapper_template = "detect"
+
+    if (include_polymer) {
+      html_to_wrapper_template = "detect"
+    }
+
 
     # FlyWeb: the Polymer overrides (polymer_overriding.ts, br_toolbar) are
     # untyped (@ts-nocheck) and would fail Chromium 156's type-aware ESLint
@@ -92,7 +111,11 @@ if (include_polymer) {
         "//third_party/polymer/v3_0:library",
       ]
       webui_context_type = "trusted"
+    } else {
+      ts_deps += [ "//third_party/lit/v3_0:build_ts" ]
+      webui_context_type = "trusted"
     }
+
   }
 }
 
@@ -422,6 +445,13 @@ flyweb_icons = [
   "product-brave-color.svg",
   "product-brave-monochrome.svg",
 ]
+
+if (is_android) {
+  # FlyWeb A1: leo c5f9c8f7 (brave-core 1.98.63) no longer ships this icon and
+  # nothing uses it. Android only, so the desktop gn output does not change.
+  leo_icons -= [ "social-dribbble.svg" ]
+}
+
 
 generate_grd("icons_grdp") {
   grd_prefix = "brave_icons"

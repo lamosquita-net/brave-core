@@ -1,0 +1,24 @@
+# Copyright (c) 2026 FlyWeb. All rights reserved.
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this file,
+# You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# FlyWeb A1: the Android layer of brave-core 1.98.63 imports the buildflags of
+# components FlyWeb has removed (ads, rewards, wallet, email aliases, Web
+# Discovery, webcompat reporter, AI chat, P3A, VPN, playlist). Those components
+# are gone, so their flags are fixed to off here. See brave/android/FLYWEB-QUITADO.md.
+
+enable_brave_ads = false
+enable_brave_rewards = false
+enable_brave_wallet = false
+enable_brave_wallet_dev_cmd_line_unlock = false
+enable_snap = false
+enable_email_aliases = false
+enable_web_discovery_native = false
+enable_web_discovery = false
+webcompat_report_api_endpoint = "https://flyweb.invalid"
+is_brave_origin_branded = false
+enable_ai_chat = false
+brave_p3a_enabled = false
+enable_brave_vpn = false
+enable_playlist = false

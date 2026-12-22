@@ -213,6 +213,46 @@ void EphemeralStorageService::RemoveObserver(
   observer_list_.RemoveObserver(observer);
 }
 
+#if BUILDFLAG(IS_ANDROID)
+// FlyWeb A1: see the header. Uses the same primitives as the desktop flow
+// (CleanupFirstPartyStorageArea / ScheduleFirstPartyStorageAreasCleanupOnStartup).
+void EphemeralStorageService::CleanupTLDFirstPartyStorage(const GURL& url) {
+  if (!base::FeatureList::IsEnabled(
+          net::features::kBraveForgetFirstPartyStorage) &&
+      !base::FeatureList::IsEnabled(
+          net::features::kThirdPartyStoragePartitioning)) {
+    return;
+  }
+  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
+    return;
+  }
+  const std::string ephemeral_domain = net::URLToEphemeralStorageDomain(url);
+  if (ephemeral_domain.empty()) {
+    return;
+  }
+  const GURL first_party_url(GetFirstPartyStorageURL(ephemeral_domain));
+  // Only when "forget first party storage" is on for this site.
+  if (host_content_settings_map_->GetContentSetting(
+          first_party_url, first_party_url,
+          ContentSettingsType::BRAVE_REMEMBER_1P_STORAGE) !=
+      CONTENT_SETTING_BLOCK) {
+    return;
+  }
+  DVLOG(1) << __func__ << " " << ephemeral_domain;
+  first_party_storage_areas_to_cleanup_on_startup_.EraseValue(
+      base::Value(first_party_url.spec()));
+  CleanupFirstPartyStorageArea(ephemeral_domain);
+}
+
+void EphemeralStorageService::TriggerCurrentAppStateNotification() {
+  if (base::FeatureList::IsEnabled(
+          net::features::kBraveForgetFirstPartyStorage) &&
+      !context_->IsOffTheRecord()) {
+    ScheduleFirstPartyStorageAreasCleanupOnStartup();
+  }
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 void EphemeralStorageService::FirstPartyStorageAreaInUse(
     const std::string& ephemeral_domain) {
   if (!base::FeatureList::IsEnabled(

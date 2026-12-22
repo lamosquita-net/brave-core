@@ -13,8 +13,6 @@
 #include "base/compiler_specific.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/scoped_observation.h"
-#include "brave/components/ntp_background_images/browser/ntp_background_images_service.h"
 #include "components/keyed_service/content/browser_context_keyed_service_factory.h"
 #include "components/keyed_service/core/keyed_service.h"
 
@@ -23,18 +21,12 @@ class Profile;
 namespace base {
 template <typename T>
 class NoDestructor;
-class DictValue;
 }  // namespace base
 
-namespace ntp_background_images {
-struct NTPBackgroundImagesData;
-struct NTPSponsoredContentData;
-class ViewCounterService;
-}  // namespace ntp_background_images
-
-class NTPBackgroundImagesBridge
-    : public ntp_background_images::NTPBackgroundImagesService::Observer,
-      public KeyedService {
+// FlyWeb A1: FlyWeb has no NTPBackgroundImagesService (no Brave photo
+// wallpapers, no sponsored images / new tab takeover: ads are removed), so this
+// bridge only keeps the JNI surface of 1.98.63.
+class NTPBackgroundImagesBridge : public KeyedService {
  public:
   explicit NTPBackgroundImagesBridge(Profile* profile);
   NTPBackgroundImagesBridge(const NTPBackgroundImagesBridge&) = delete;
@@ -57,29 +49,8 @@ class NTPBackgroundImagesBridge
   base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
 
  private:
-  void GetCurrentWallpaperCallback(
-      base::android::ScopedJavaGlobalRef<jobject> callback,
-      std::optional<base::DictValue> data);
-  void OnBackgroundImagesDataDidUpdate(
-      ntp_background_images::NTPBackgroundImagesData* data) override;
-  void DeprecatedOnSponsoredContentDidUpdate(
-      ntp_background_images::NTPSponsoredContentData* data) override;
-
-  base::android::ScopedJavaLocalRef<jobject> CreateWallpaper(
-      const base::DictValue& data);
-  base::android::ScopedJavaLocalRef<jobject> CreateNewTabTakeoverWallpaper(
-      const base::DictValue& data);
-
   raw_ptr<Profile> profile_ = nullptr;
-  raw_ptr<ntp_background_images::ViewCounterService> view_counter_service_ =
-      nullptr;
-  base::ScopedObservation<
-      ntp_background_images::NTPBackgroundImagesService,
-      ntp_background_images::NTPBackgroundImagesService::Observer>
-      ntp_background_images_service_observation_{this};
   base::android::ScopedJavaGlobalRef<jobject> java_object_;
-
-  base::WeakPtrFactory<NTPBackgroundImagesBridge> weak_ptr_factory_{this};
 };
 
 namespace ntp_background_images {

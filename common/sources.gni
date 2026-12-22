@@ -24,12 +24,11 @@ brave_chrome_common_deps = [
 
 brave_chrome_common_public_deps = [ "//brave/components/constants" ]
 
+# FlyWeb A1: as in brave-core 1.98.63 (the importer moved to user_data_importer).
 if (is_android) {
-  brave_chrome_common_sources += [
-    "//chrome/common/importer/imported_bookmark_entry.cc",
-    "//chrome/common/importer/imported_bookmark_entry.h",
-  ]
+  brave_chrome_common_deps += [ "//components/user_data_importer/common" ]
 }
+
 
 if (!is_android && !is_ios) {
   brave_chrome_common_deps += [ "//brave/common/importer" ]
