@@ -46,9 +46,10 @@ public class BraveAdaptiveToolbarStatePredictor
             case AdaptiveToolbarButtonVariant.DOWNLOADS:
                 return true;
             case AdaptiveToolbarButtonVariant.LEO:
-                return ChromeFeatureList.isEnabled(BraveFeatureList.AI_CHAT);
             case AdaptiveToolbarButtonVariant.WALLET:
-                return true;
+                // FlyWeb: there is no Leo or wallet.
+                return false;
+
         }
 
         return BraveAdaptiveToolbarStatePredictorDummySuper.isValidSegment(variant);

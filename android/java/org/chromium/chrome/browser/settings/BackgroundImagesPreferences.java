@@ -23,7 +23,6 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.BraveRelaunchUtils;
-import org.chromium.chrome.browser.BraveRewardsPolicy;
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.ntp.BraveFreshNtpHelper;
 import org.chromium.chrome.browser.ntp.NtpUtil;
@@ -36,8 +35,6 @@ import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.settings.SettingsUtils;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 import org.chromium.components.user_prefs.UserPrefs;
-import org.chromium.misc_metrics.mojom.MiscAndroidMetrics;
-import org.chromium.misc_metrics.mojom.OpeningScreenSwitchType;
 
 /** Fragment to keep track of all the display related preferences. */
 @NullMarked
@@ -101,7 +98,8 @@ public class BackgroundImagesPreferences extends BravePreferenceFragment
                             .getBoolean(BravePref.NEW_TAB_PAGE_SHOW_BACKGROUND_IMAGE));
             mShowBackgroundImagesPref.setOnPreferenceChangeListener(this);
         }
-        boolean rewardsDisabledByPolicy = BraveRewardsPolicy.isDisabledByPolicy(getProfile());
+        // FlyWeb: no rewards or ads; sponsored images are always hidden.
+        boolean rewardsDisabledByPolicy = true;
         mShowSponsoredContentPref =
                 (ChromeSwitchPreference) findPreference(PREF_SHOW_SPONSORED_CONTENT);
         if (mShowSponsoredContentPref != null && rewardsDisabledByPolicy) {
@@ -110,8 +108,7 @@ public class BackgroundImagesPreferences extends BravePreferenceFragment
             mShowSponsoredContentPref.setEnabled(
                     UserPrefs.get(getProfile())
                             .getBoolean(BravePref.NEW_TAB_PAGE_SHOW_BACKGROUND_IMAGE));
-            mShowSponsoredContentPref.setChecked(
-                    UserPrefs.get(getProfile()).getBoolean(BravePref.SPONSORED_ENABLED));
+            // FlyWeb: no sponsored images (Brave Ads); the row stays hidden.
             mShowSponsoredContentPref.setOnPreferenceChangeListener(this);
         }
         mLearnMorePreference =
@@ -220,9 +217,7 @@ public class BackgroundImagesPreferences extends BravePreferenceFragment
             UserPrefs.get(getProfile())
                     .setBoolean(BravePref.NEW_TAB_PAGE_SHOW_BACKGROUND_IMAGE, (boolean) newValue);
             BraveRelaunchUtils.askForRelaunch(getActivity());
-        } else if (PREF_SHOW_SPONSORED_CONTENT.equals(key)) {
-            UserPrefs.get(getProfile()).setBoolean(BravePref.SPONSORED_ENABLED, (boolean) newValue);
-            BraveRelaunchUtils.askForRelaunch(getActivity());
+        // FlyWeb: no sponsored images (Brave Ads).
         } else if (PREF_SHOW_TOP_SITES.equals(key)) {
             NtpUtil.setDisplayTopSites((boolean) newValue);
             if (mTopSitesDisplayModePref != null) {
@@ -248,31 +243,7 @@ public class BackgroundImagesPreferences extends BravePreferenceFragment
     }
 
     private void recordOpeningScreenSwitch(int previousOption, int newOption) {
-        try {
-            MiscAndroidMetrics metrics = BraveActivity.getBraveActivity().getMiscAndroidMetrics();
-            if (metrics == null) return;
-
-            boolean previousIsInactivity =
-                    previousOption
-                            == BravePreferenceKeys
-                                    .BRAVE_OPENING_SCREEN_OPTION_NEW_TAB_AFTER_INACTIVITY;
-            boolean newIsInactivity =
-                    newOption
-                            == BravePreferenceKeys
-                                    .BRAVE_OPENING_SCREEN_OPTION_NEW_TAB_AFTER_INACTIVITY;
-
-            int switchType;
-            if (previousIsInactivity && !newIsInactivity) {
-                switchType = OpeningScreenSwitchType.FROM_INACTIVITY;
-            } else if (!previousIsInactivity && newIsInactivity) {
-                switchType = OpeningScreenSwitchType.TO_INACTIVITY;
-            } else {
-                switchType = OpeningScreenSwitchType.OTHER;
-            }
-            metrics.recordOpeningScreenSettingSwitch(switchType);
-        } catch (BraveActivity.BraveActivityNotFoundException e) {
-            Log.e(TAG, "recordOpeningScreenSwitch " + e);
-        }
+        // FlyWeb: no misc_metrics.
     }
 
     public static final ChromeBaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =
@@ -284,12 +255,9 @@ public class BackgroundImagesPreferences extends BravePreferenceFragment
                 public void updateDynamicPreferences(
                         Context context, SettingsIndexData indexData, Profile profile) {
                     String frag = BackgroundImagesPreferences.class.getName();
-                    // Sponsored images and their "learn more" link are hidden when Brave Rewards
-                    // is disabled by policy, mirroring onActivityCreated().
-                    if (BraveRewardsPolicy.isDisabledByPolicy(profile)) {
-                        indexData.removeEntryForKey(frag, PREF_SHOW_SPONSORED_CONTENT);
-                        indexData.removeEntryForKey(frag, PREF_SPONSORED_CONTENT_LEARN_MORE);
-                    }
+                    // FlyWeb: no rewards or ads; sponsored images are always hidden.
+                    indexData.removeEntryForKey(frag, PREF_SHOW_SPONSORED_CONTENT);
+                    indexData.removeEntryForKey(frag, PREF_SPONSORED_CONTENT_LEARN_MORE);
                     // The opening-screen section (PREF_OPENING_SCREEN_CATEGORY) is shown only when
                     // the Fresh NTP feature is enabled with a non-"A" variant, but it needs no
                     // handling here: the PreferenceCategory itself is never indexed, and its single

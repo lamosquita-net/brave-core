@@ -9,6 +9,7 @@
 #include <string>
 
 #include "base/feature_list.h"
+#include "build/build_config.h"
 #include "base/metrics/field_trial_params.h"
 
 namespace brave_shields {
@@ -29,6 +30,11 @@ BASE_DECLARE_FEATURE(kBraveDomainBlock1PES);
 BASE_DECLARE_FEATURE(kBraveExtensionNetworkBlocking);
 BASE_DECLARE_FEATURE(kBraveReduceLanguage);
 BASE_DECLARE_FEATURE(kBraveShredFeature);
+// FlyWeb A1: read by brave-core 1.98.63's Android layer.
+#if BUILDFLAG(IS_ANDROID)
+BASE_DECLARE_FEATURE(kBlockAllCookiesToggle);
+BASE_DECLARE_FEATURE(kBraveShieldsElementPicker);
+#endif
 BASE_DECLARE_FEATURE(kBraveShowStrictFingerprintingMode);
 BASE_DECLARE_FEATURE(kCosmeticFilteringExtraPerfMetrics);
 BASE_DECLARE_FEATURE(kCosmeticFilteringJsPerformance);

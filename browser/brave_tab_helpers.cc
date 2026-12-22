@@ -29,9 +29,6 @@
 #include "net/base/features.h"
 #include "third_party/widevine/cdm/buildflags.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "brave/browser/android/preferences/background_video_playback_tab_helper.h"
-#endif
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "brave/browser/brave_shields/brave_shields_tab_helper.h"
@@ -57,8 +54,11 @@ void AttachTabHelpers(content::WebContents* web_contents) {
   brave_shields::BraveShieldsWebContentsObserver::CreateForWebContents(
       web_contents);
 #if BUILDFLAG(IS_ANDROID)
-  BackgroundVideoPlaybackTabHelper::CreateForWebContents(web_contents);
+  // FlyWeb: no YouTube script injector on Android (there is no
+  // script_injector component); background playback itself stays, via the
+  // kBraveBackgroundVideoPlayback switch in BraveBrowserMainParts.
 #else
+
   // Add tab helpers here unless they are intended for android too
   brave_shields::BraveShieldsTabHelper::CreateForWebContents(web_contents);
   BraveGeolocationPermissionTabHelper::CreateForWebContents(web_contents);

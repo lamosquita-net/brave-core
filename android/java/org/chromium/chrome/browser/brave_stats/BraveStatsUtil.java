@@ -29,7 +29,6 @@ import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.preferences.BravePrefServiceBridge;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
-import org.chromium.misc_metrics.mojom.MiscAndroidMetrics;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -111,10 +110,7 @@ public class BraveStatsUtil {
                     BraveStatsBottomSheetDialogFragment.newInstance();
             braveStatsBottomSheetDialogFragment.show(
                     activity.getSupportFragmentManager(), STATS_FRAGMENT_TAG);
-            MiscAndroidMetrics miscAndroidMetrics = activity.getMiscAndroidMetrics();
-            if (miscAndroidMetrics != null) {
-                miscAndroidMetrics.recordPrivacyHubView();
-            }
+            // FlyWeb: no misc_metrics.
         } catch (BraveActivity.BraveActivityNotFoundException e) {
             Log.e(TAG, "showBraveStats " + e);
         }

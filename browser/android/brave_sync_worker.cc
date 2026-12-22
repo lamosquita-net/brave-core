@@ -16,6 +16,7 @@
 #include "base/logging.h"
 #include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_split.h"
 #include "brave/components/brave_sync/brave_sync_prefs.h"
 #include "brave/components/brave_sync/crypto/crypto.h"
 #include "brave/components/brave_sync/qr_code_data.h"
@@ -524,8 +525,12 @@ JNI_BraveSyncWorker_GetSeedHexFromQrJson(
 static int JNI_BraveSyncWorker_GetWordsCount(
     JNIEnv* env,
     const base::android::JavaRef<jstring>& words) {
-  return TimeLimitedWords::GetWordsCount(
-      base::android::ConvertJavaStringToUTF8(words));
+  // FlyWeb A1: our TimeLimitedWords has no GetWordsCount(); count words the
+  // same way 1.98.63 does (SplitWords() in time_limited_words.cc).
+  return base::SplitString(base::android::ConvertJavaStringToUTF8(words),
+                           " \n\t", base::WhitespaceHandling::TRIM_WHITESPACE,
+                           base::SplitResult::SPLIT_WANT_NONEMPTY)
+      .size();
 }
 
 }  // namespace android

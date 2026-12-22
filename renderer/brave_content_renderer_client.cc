@@ -113,15 +113,9 @@ void BraveContentRendererClient::RenderFrameCreated(
     new brave_search::BraveSearchRenderFrameObserver(
         render_frame, content::ISOLATED_WORLD_ID_GLOBAL);
   }
-
-#if BUILDFLAG(IS_ANDROID)
-  if (brave_vpn::IsBraveVPNFeatureEnabled()
-  ) {
-    new brave_subscription::SubscriptionRenderFrameObserver(
-        render_frame, content::ISOLATED_WORLD_ID_GLOBAL);
-  }
-#endif
+  // FlyWeb: no Brave VPN subscription observer on Android (there is no VPN).
 }
+
 
 std::unique_ptr<media::KeySystemSupportRegistration>
 BraveContentRendererClient::GetSupportedKeySystems(

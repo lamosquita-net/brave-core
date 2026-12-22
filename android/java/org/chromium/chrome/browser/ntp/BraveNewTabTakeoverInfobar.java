@@ -148,27 +148,15 @@ public class BraveNewTabTakeoverInfobar {
     }
 
     private boolean shouldDisplayInfobar() {
-        if (BraveRewardsHelper.isRewardsEnabled()) {
-            return false;
-        }
-
-        PrefService prefService = UserPrefs.get(mProfile);
-        final int infobarDisplayCount =
-                prefService.getInteger(BravePref.NEW_TAB_TAKEOVER_INFOBAR_REMAINING_DISPLAY_COUNT);
-        return infobarDisplayCount > 0;
+        // FlyWeb: no Brave Ads, so the new tab takeover infobar never shows.
+        return false;
     }
 
     private void recordInfobarWasDisplayed() {
-        PrefService prefService = UserPrefs.get(mProfile);
-        final int infobarDisplayCount =
-                prefService.getInteger(BravePref.NEW_TAB_TAKEOVER_INFOBAR_REMAINING_DISPLAY_COUNT);
-        prefService.setInteger(
-                BravePref.NEW_TAB_TAKEOVER_INFOBAR_REMAINING_DISPLAY_COUNT,
-                infobarDisplayCount - 1);
+        // FlyWeb: no Brave Ads.
     }
 
     private void suppressInfobar() {
-        PrefService prefService = UserPrefs.get(mProfile);
-        prefService.setInteger(BravePref.NEW_TAB_TAKEOVER_INFOBAR_REMAINING_DISPLAY_COUNT, 0);
+        // FlyWeb: no Brave Ads.
     }
 }

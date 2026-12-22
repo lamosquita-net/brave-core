@@ -11,15 +11,13 @@ source_set("android") {
     "ntp_background_images_bridge.h",
   ]
 
+  # FlyWeb A1: no ads / referrals / stats deps and no
+  # //brave/browser/ntp_background target in FlyWeb; the bridge only keeps its
+  # JNI surface (see ntp_background_images_bridge.h).
   deps = [
     "//base",
-    "//brave/browser:browser_process",
-    "//brave/browser/ntp_background",
     "//brave/build/android:jni_headers",
-    "//brave/components/brave_ads/core/mojom",
-    "//brave/components/brave_referrals/browser",
-    "//brave/components/brave_stats/browser",
-    "//brave/components/ntp_background_images/browser",
+    "//chrome/android:jni_headers",
     "//chrome/browser/profiles:profile",
     "//components/keyed_service/content",
     "//content/public/browser",

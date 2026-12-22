@@ -30,9 +30,7 @@ import org.chromium.chrome.browser.BraveFeatureUtil;
 import org.chromium.chrome.browser.BraveLaunchIntentDispatcher;
 import org.chromium.chrome.browser.BraveLocalState;
 import org.chromium.chrome.browser.BraveRelaunchUtils;
-import org.chromium.chrome.browser.BraveRewardsPolicy;
 import org.chromium.chrome.browser.browsing_data.BraveClearBrowsingDataFragment;
-import org.chromium.chrome.browser.crypto_wallet.BraveWalletPolicy;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.metrics.ChangeMetricsReportingStateCalledFrom;
 import org.chromium.chrome.browser.metrics.UmaSessionStats;
@@ -47,13 +45,11 @@ import org.chromium.chrome.browser.safe_browsing.settings.NoGooglePlayServicesDi
 import org.chromium.chrome.browser.safety_hub.SafetyHubExpandablePreference;
 import org.chromium.chrome.browser.settings.BraveDialogPreference;
 import org.chromium.chrome.browser.settings.BravePreferenceDialogFragment;
-import org.chromium.chrome.browser.settings.BraveTextButtonPreference;
 import org.chromium.chrome.browser.settings.BraveWebrtcPolicyPreference;
 import org.chromium.chrome.browser.settings.search.ChromeBaseSearchIndexProvider;
 import org.chromium.chrome.browser.shields.FilterListServiceFactory;
 import org.chromium.chrome.browser.theme.BraveDynamicColors;
 import org.chromium.chrome.browser.util.TabUtils;
-import org.chromium.chrome.browser.webcompat_reporter.WebcompatReporterServiceFactory;
 import org.chromium.components.browser_ui.settings.ChromeBasePreference;
 import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.settings.SettingsUtils;
@@ -63,15 +59,12 @@ import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.gms.ChromiumPlayServicesAvailability;
 import org.chromium.ui.text.ChromeClickableSpan;
 import org.chromium.ui.text.SpanApplier;
-import org.chromium.webcompat_reporter.mojom.WebcompatReporterHandler;
 
 /** Fragment to keep track of the all the brave privacy related preferences. */
 @NullMarked
 public class BravePrivacySettings extends PrivacySettings {
     private static final String BLOCK_ALL_COOKIES_LEARN_MORE_LINK =
             "https://github.com/brave/brave-browser/wiki/Block-all-cookies-global-Shields-setting";
-    private static final String SPONSORED_ADS_LEARN_MORE_LINK =
-            "https://support.brave.app/hc/en-us/articles/48376231110413";
 
     // Chromium Prefs
     private static final String PREF_CAN_MAKE_PAYMENT = "can_make_payment";
@@ -232,7 +225,6 @@ public class BravePrivacySettings extends PrivacySettings {
     private @Nullable ChromeSwitchPreference mSendCrashReports;
     private @Nullable ChromeSwitchPreference mBraveStatsUsagePing;
     private @Nullable ChromeSwitchPreference mSponsoredAdsEnabled;
-    private @Nullable BraveTextButtonPreference mSponsoredAdsLearnMore;
     private ChromeSwitchPreference mBlockSwitchToAppNoticesPref;
     private PreferenceCategory mSocialBlockingCategory;
     private ChromeSwitchPreference mSocialBlockingGoogle;
@@ -246,7 +238,6 @@ public class BravePrivacySettings extends PrivacySettings {
     private ChromeSwitchPreference mClearBrowsingDataOnExit;
     private Preference mUstoppableDomains;
     private ChromeSwitchPreference mFingerprntLanguagePref;
-    private ChromeSwitchPreference mBraveShieldsSaveContactInfoPref;
     private @Nullable FilterListAndroidHandler mFilterListAndroidHandler;
 
     private void initFilterListAndroidHandler() {
@@ -374,9 +365,8 @@ public class BravePrivacySettings extends PrivacySettings {
                 (ChromeSwitchPreference) findPreference(PREF_FINGERPRINT_LANGUAGE);
         mFingerprntLanguagePref.setOnPreferenceChangeListener(this);
 
-        mBraveShieldsSaveContactInfoPref =
-                (ChromeSwitchPreference) findPreference(PREF_SHIELDS_SAVE_CONTACT_INFO);
-        mBraveShieldsSaveContactInfoPref.setOnPreferenceChangeListener(this);
+        // FlyWeb: no webcompat reporter, so no contact info to save for it.
+        removePreferenceIfPresent(PREF_SHIELDS_SAVE_CONTACT_INFO);
 
         mForgetFirstPartyStoragePref =
                 (ChromeSwitchPreference) findPreference(PREF_FORGET_FIRST_PARTY_STORAGE);
@@ -404,14 +394,9 @@ public class BravePrivacySettings extends PrivacySettings {
         mClearBrowsingDataOnExit = (ChromeSwitchPreference) findPreference(PREF_CLEAR_ON_EXIT);
         mClearBrowsingDataOnExit.setOnPreferenceChangeListener(this);
 
-        // Hide P3A setting if it's managed by policy
-        if (BraveLocalState.get().isManagedPreference(BravePref.P3A_ENABLED)) {
-            removePreferenceIfPresent(PREF_SEND_P3A);
-            mSendP3A = null;
-        } else {
-            mSendP3A = (ChromeSwitchPreference) findPreference(PREF_SEND_P3A);
-            mSendP3A.setOnPreferenceChangeListener(this);
-        }
+        // FlyWeb: no P3A.
+        removePreferenceIfPresent(PREF_SEND_P3A);
+        mSendP3A = null;
 
         // Hide crash reporting setting if it's disabled by policy
         if (!mPrivacyPrefManager.isUsageAndCrashReportingPermittedByPolicy()) {
@@ -422,36 +407,15 @@ public class BravePrivacySettings extends PrivacySettings {
             mSendCrashReports.setOnPreferenceChangeListener(this);
         }
 
-        // Hide stats usage ping setting if it's managed by policy
-        if (BraveLocalState.get().isManagedPreference(BravePref.STATS_REPORTING_ENABLED)) {
-            removePreferenceIfPresent(PREF_BRAVE_STATS_USAGE_PING);
-            mBraveStatsUsagePing = null;
-        } else {
-            mBraveStatsUsagePing =
-                    (ChromeSwitchPreference) findPreference(PREF_BRAVE_STATS_USAGE_PING);
-            mBraveStatsUsagePing.setOnPreferenceChangeListener(this);
-        }
+        // FlyWeb: no Brave usage ping (its local state pref is not registered,
+        // as on desktop); the row is removed.
+        removePreferenceIfPresent(PREF_BRAVE_STATS_USAGE_PING);
+        mBraveStatsUsagePing = null;
 
-        // Hide Sponsored Ads setting if Brave Rewards is disabled by policy
-        if (BraveRewardsPolicy.isDisabledByPolicy(getProfile())) {
-            removePreferenceIfPresent(PREF_SPONSORED_ADS_ENABLED);
-            removePreferenceIfPresent(PREF_SPONSORED_ADS_LEARN_MORE);
-            mSponsoredAdsEnabled = null;
-            mSponsoredAdsLearnMore = null;
-        } else {
-            mSponsoredAdsEnabled =
-                    (ChromeSwitchPreference) findPreference(PREF_SPONSORED_ADS_ENABLED);
-            mSponsoredAdsEnabled.setOnPreferenceChangeListener(this);
-            mSponsoredAdsLearnMore =
-                    (BraveTextButtonPreference) findPreference(PREF_SPONSORED_ADS_LEARN_MORE);
-            mSponsoredAdsLearnMore.setTitle(R.string.sponsored_ads_learn_more);
-            mSponsoredAdsLearnMore.setOnPreferenceClickListener(
-                    preference -> {
-                        TabUtils.openUrlInCustomTab(
-                                requireContext(), SPONSORED_ADS_LEARN_MORE_LINK);
-                        return true;
-                    });
-        }
+        // FlyWeb: no rewards or ads, so no sponsored ads setting.
+        removePreferenceIfPresent(PREF_SPONSORED_ADS_ENABLED);
+        removePreferenceIfPresent(PREF_SPONSORED_ADS_LEARN_MORE);
+        mSponsoredAdsEnabled = null;
 
         mSocialBlockingCategory =
                 (PreferenceCategory) findPreference(PREF_BRAVE_SOCIAL_BLOCKING_SECTION);
@@ -506,12 +470,10 @@ public class BravePrivacySettings extends PrivacySettings {
         removePreferenceIfPresent(PREF_PRIVACY_GUIDE);
         removePreferenceIfPresent(PREF_PASSWORD_LEAK_DETECTION);
 
-        // Hide decentralized DNS settings when wallet is disabled by policy
-        if (BraveWalletPolicy.isDisabledByPolicy(getProfile())) {
-            removePreferenceIfPresent(PREF_UNSTOPPABLE_DOMAINS);
-            removePreferenceIfPresent(PREF_ENS);
-            removePreferenceIfPresent(PREF_SNS);
-        }
+        // FlyWeb: no decentralized DNS settings.
+        removePreferenceIfPresent(PREF_UNSTOPPABLE_DOMAINS);
+        removePreferenceIfPresent(PREF_ENS);
+        removePreferenceIfPresent(PREF_SNS);
 
         if (!ChromeFeatureList.isEnabled(BraveFeatureList.BRAVE_ANDROID_SAFE_BROWSING)) {
             removePreferenceIfPresent(PREF_SAFE_BROWSING);
@@ -636,8 +598,6 @@ public class BravePrivacySettings extends PrivacySettings {
         } else if (PREF_FINGERPRINT_LANGUAGE.equals(key)) {
             UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
                     .setBoolean(BravePref.REDUCE_LANGUAGE_ENABLED, (boolean) newValue);
-        } else if (PREF_SHIELDS_SAVE_CONTACT_INFO.equals(key)) {
-            handleShieldsSaveContactInfo((boolean) newValue);
         } else if (PREF_BLOCK_CROSS_SITE_COOKIES.equals(key)) {
             mBlockCrosssiteCookies.setVisibleEntry(
                     0,
@@ -678,28 +638,25 @@ public class BravePrivacySettings extends PrivacySettings {
         } else if (PREF_CLOSE_TABS_ON_EXIT.equals(key)) {
             preferencesManager.writeBoolean(
                     BravePreferenceKeys.BRAVE_CLOSE_TABS_ON_EXIT, (boolean) newValue);
-        } else if (PREF_SEND_P3A.equals(key)) {
-            BraveLocalState.get().setBoolean(BravePref.P3A_ENABLED, (boolean) newValue);
-            BraveLocalState.commitPendingWrite();
+        // FlyWeb: no P3A.
         } else if (PREF_SEND_CRASH_REPORTS.equals(key)) {
             UmaSessionStats.changeMetricsReportingState(
                     (boolean) newValue, ChangeMetricsReportingStateCalledFrom.UI_SETTINGS);
-        } else if (PREF_BRAVE_STATS_USAGE_PING.equals(key)) {
-            BraveLocalState.get().setBoolean(BravePref.STATS_REPORTING_ENABLED, (boolean) newValue);
-        } else if (PREF_SPONSORED_ADS_ENABLED.equals(key)) {
-            UserPrefs.get(getProfile()).setBoolean(BravePref.SPONSORED_ENABLED, (boolean) newValue);
+        // FlyWeb: no usage ping.
+        // FlyWeb: no sponsored images (Brave Ads).
         } else if (PREF_SOCIAL_BLOCKING_GOOGLE.equals(key)) {
             UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
                     .setBoolean(BravePref.GOOGLE_LOGIN_CONTROL_TYPE, (boolean) newValue);
         } else if (PREF_SOCIAL_BLOCKING_FACEBOOK.equals(key)) {
-            BraveLocalState.get().setBoolean(BravePref.FB_EMBED_CONTROL_TYPE, (boolean) newValue);
+            // FlyWeb: the embed prefs are profile prefs here (local state in 1.98.63).
+            UserPrefs.get(ProfileManager.getLastUsedRegularProfile()).setBoolean(BravePref.FB_EMBED_CONTROL_TYPE, (boolean) newValue);
             BraveLocalState.commitPendingWrite();
         } else if (PREF_SOCIAL_BLOCKING_TWITTER.equals(key)) {
-            BraveLocalState.get()
+            UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
                     .setBoolean(BravePref.TWITTER_EMBED_CONTROL_TYPE, (boolean) newValue);
             BraveLocalState.commitPendingWrite();
         } else if (PREF_SOCIAL_BLOCKING_LINKEDIN.equals(key)) {
-            BraveLocalState.get()
+            UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
                     .setBoolean(BravePref.LINKED_IN_EMBED_CONTROL_TYPE, (boolean) newValue);
             BraveLocalState.commitPendingWrite();
         } else if (PREF_CLEAR_ON_EXIT.equals(key)) {
@@ -742,18 +699,6 @@ public class BravePrivacySettings extends PrivacySettings {
         }
 
         return true;
-    }
-
-    private void handleShieldsSaveContactInfo(boolean value) {
-        WebcompatReporterHandler webcompatReporterHandler =
-                WebcompatReporterServiceFactory.getInstance()
-                        .getWebcompatReporterHandler(getProfile(), null);
-        assert webcompatReporterHandler != null
-                : "The service should always be available for original profile";
-        if (webcompatReporterHandler != null) {
-            webcompatReporterHandler.setContactInfoSaveFlag((boolean) value);
-            webcompatReporterHandler.close();
-        }
     }
 
     private void updateClearBrowsingFragment() {
@@ -880,7 +825,7 @@ public class BravePrivacySettings extends PrivacySettings {
             mSendP3A.setSummary(
                     getActivity().getResources().getString(R.string.send_p3a_analytics_summary));
 
-            mSendP3A.setChecked(BraveLocalState.get().getBoolean(BravePref.P3A_ENABLED));
+            // FlyWeb: no P3A; the row is removed from the screen.
         }
 
         if (mSendCrashReports != null) {
@@ -888,15 +833,9 @@ public class BravePrivacySettings extends PrivacySettings {
                     mPrivacyPrefManager.isUsageAndCrashReportingPermittedByUser());
         }
 
-        if (mBraveStatsUsagePing != null) {
-            mBraveStatsUsagePing.setChecked(
-                    BraveLocalState.get().getBoolean(BravePref.STATS_REPORTING_ENABLED));
-        }
+        // FlyWeb: no usage ping; the row is removed.
 
-        if (mSponsoredAdsEnabled != null) {
-            mSponsoredAdsEnabled.setChecked(
-                    UserPrefs.get(getProfile()).getBoolean(BravePref.SPONSORED_ENABLED));
-        }
+        // FlyWeb: no sponsored images (Brave Ads); the row is removed.
 
         mWebrtcPolicy.setSummary(
                 webrtcPolicyToString(BravePrefServiceBridge.getInstance().getWebrtcPolicy()));
@@ -929,15 +868,15 @@ public class BravePrivacySettings extends PrivacySettings {
         }
         if (mSocialBlockingFacebook != null) {
             mSocialBlockingFacebook.setChecked(
-                    BraveLocalState.get().getBoolean(BravePref.FB_EMBED_CONTROL_TYPE));
+                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile()).getBoolean(BravePref.FB_EMBED_CONTROL_TYPE));
         }
         if (mSocialBlockingTwitter != null) {
             mSocialBlockingTwitter.setChecked(
-                    BraveLocalState.get().getBoolean(BravePref.TWITTER_EMBED_CONTROL_TYPE));
+                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile()).getBoolean(BravePref.TWITTER_EMBED_CONTROL_TYPE));
         }
         if (mSocialBlockingLinkedin != null) {
             mSocialBlockingLinkedin.setChecked(
-                    BraveLocalState.get().getBoolean(BravePref.LINKED_IN_EMBED_CONTROL_TYPE));
+                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile()).getBoolean(BravePref.LINKED_IN_EMBED_CONTROL_TYPE));
         }
 
         if (mDeAmpPref != null) {
@@ -1057,26 +996,23 @@ public class BravePrivacySettings extends PrivacySettings {
                         indexData.removeEntryForKey(frag, PREF_HTTPS_UPGRADE);
                     }
 
+                    // FlyWeb: no decentralized DNS, P3A, webcompat reporter or sponsored ads.
+                    indexData.removeEntryForKey(frag, PREF_UNSTOPPABLE_DOMAINS);
+                    indexData.removeEntryForKey(frag, PREF_ENS);
+                    indexData.removeEntryForKey(frag, PREF_SNS);
+                    indexData.removeEntryForKey(frag, PREF_SEND_P3A);
+                    indexData.removeEntryForKey(frag, PREF_SHIELDS_SAVE_CONTACT_INFO);
+                    indexData.removeEntryForKey(frag, PREF_SPONSORED_ADS_ENABLED);
+                    indexData.removeEntryForKey(frag, PREF_SPONSORED_ADS_LEARN_MORE);
+
                     // Policy-based removals
-                    if (BraveWalletPolicy.isDisabledByPolicy(profile)) {
-                        indexData.removeEntryForKey(frag, PREF_UNSTOPPABLE_DOMAINS);
-                        indexData.removeEntryForKey(frag, PREF_ENS);
-                        indexData.removeEntryForKey(frag, PREF_SNS);
-                    }
-                    if (BraveLocalState.get().isManagedPreference(BravePref.P3A_ENABLED)) {
-                        indexData.removeEntryForKey(frag, PREF_SEND_P3A);
-                    }
                     if (!PrivacyPreferencesManagerImpl.getInstance()
                             .isUsageAndCrashReportingPermittedByPolicy()) {
                         indexData.removeEntryForKey(frag, PREF_SEND_CRASH_REPORTS);
                     }
-                    if (BraveLocalState.get()
-                            .isManagedPreference(BravePref.STATS_REPORTING_ENABLED)) {
-                        indexData.removeEntryForKey(frag, PREF_BRAVE_STATS_USAGE_PING);
-                    }
-                    if (BraveRewardsPolicy.isDisabledByPolicy(profile)) {
-                        indexData.removeEntryForKey(frag, PREF_SPONSORED_ADS_ENABLED);
-                    }
+                    // FlyWeb: no usage ping.
+                    indexData.removeEntryForKey(frag, PREF_BRAVE_STATS_USAGE_PING);
+
 
                     // Dynamic summaries for dialog prefs
                     String trackersPref = BraveShieldsContentSettings.getTrackersPref();

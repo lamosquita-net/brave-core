@@ -239,7 +239,7 @@ public class OnboardingStepAdapter
 
             mSendP3a = itemView.findViewById(R.id.send_p3a_reports);
             if (p3aManaged) {
-                mSendP3a.setVisibility(View.INVISIBLE);
+                hideP3a();
             } else {
                 mSendP3a.setChecked(p3aChecked);
                 mSendP3a.setOnCheckedChangeListener(
@@ -260,10 +260,19 @@ public class OnboardingStepAdapter
             }
 
             if (p3aManaged) {
-                mSendP3a.setVisibility(View.INVISIBLE);
+                hideP3a();
             } else {
                 mSendP3a.setVisibility(View.VISIBLE);
                 mSendP3a.setChecked(p3aChecked);
+            }
+        }
+
+        // FlyWeb: no P3A, so hide its title too, not only its checkbox.
+        private void hideP3a() {
+            mSendP3a.setVisibility(View.GONE);
+            View title = itemView.findViewById(R.id.send_p3a_reports_title);
+            if (title != null) {
+                title.setVisibility(View.GONE);
             }
         }
 

@@ -41,20 +41,14 @@ import org.chromium.brave.browser.customize_menu.CustomizeBraveMenu;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.BraveConfig;
 import org.chromium.chrome.browser.BraveConstants;
-import org.chromium.chrome.browser.BraveLocalState;
-import org.chromium.chrome.browser.brave_origin.BraveOriginDeepLinkHandler;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.metrics.ChangeMetricsReportingStateCalledFrom;
 import org.chromium.chrome.browser.metrics.UmaSessionStats;
 import org.chromium.chrome.browser.onboarding.OnboardingPrefManager;
-import org.chromium.chrome.browser.preferences.BravePref;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
 import org.chromium.chrome.browser.util.PackageUtils;
-import org.chromium.components.user_prefs.UserPrefs;
-import org.chromium.components.web_discovery.WebDiscoveryPrefs;
 import org.chromium.ui.text.ChromeClickableSpan;
 import org.chromium.ui.text.SpanApplier;
 import org.chromium.ui.text.SpanApplier.SpanInfo;
@@ -141,14 +135,8 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase
                                                         BravePreferenceKeys
                                                                 .BRAVE_DEFERRED_DEEPLINK_VPN,
                                                         true);
-                                    } else if (referrerUrl.equals(
-                                            BraveOriginDeepLinkHandler.PATH_TOKEN)) {
-                                        ChromeSharedPreferences.getInstance()
-                                                .writeBoolean(
-                                                        BravePreferenceKeys
-                                                                .BRAVE_DEFERRED_DEEPLINK_ORIGIN_PROMO, // presubmit: ignore-long-line
-                                                        true);
                                     }
+                                    // FlyWeb: no Brave Origin promo deep link.
                                 } catch (Exception e) {
                                     // Play Store may return a null bundle alongside an OK
                                     // response code, which makes ReferrerDetails throw.
@@ -170,11 +158,6 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase
                     @Override
                     public void onInstallReferrerServiceDisconnected() {}
                 });
-    }
-
-    private void enableWebDiscoverPreference() {
-        UserPrefs.get(assumeNonNull(getProfileProviderSupplier().get()).getOriginalProfile())
-                .setBoolean(BravePref.WEB_DISCOVERY_ENABLED, true);
     }
 
     private void finalStep() {
@@ -227,12 +210,8 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase
     }
 
     private boolean isWDPSettingAvailable() {
-        if (!BraveConfig.WEB_DISCOVERY_ENABLED) {
-            return false;
-        }
-        return !UserPrefs.get(
-                        assumeNonNull(getProfileProviderSupplier().get()).getOriginalProfile())
-                .isManagedPreference(WebDiscoveryPrefs.WEB_DISCOVERY_ENABLED);
+        // FlyWeb: no Web Discovery.
+        return false;
     }
 
     private void setMetricsReportingConsent(final boolean enabled, final boolean markAsShown) {
@@ -250,13 +229,7 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase
     }
 
     private void setP3aConsent(final boolean consent) {
-        try {
-            BraveLocalState.get().setBoolean(BravePref.P3A_ENABLED, consent);
-            BraveLocalState.get().setBoolean(BravePref.P3A_NOTICE_ACKNOWLEDGED, true);
-            BraveLocalState.commitPendingWrite();
-        } catch (Exception e) {
-            Log.e(TAG, "P3aOnboarding", e);
-        }
+        // FlyWeb: no P3A.
     }
 
     @Override
@@ -301,7 +274,8 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase
     public void finishNativeInitialization() {
         super.finishNativeInitialization();
 
-        mIsP3aManaged = BraveLocalState.get().isManagedPreference(BravePref.P3A_ENABLED);
+        // FlyWeb: no P3A; treat it as managed so its toggle is not offered.
+        mIsP3aManaged = true;
         mIsCrashReportingManaged =
                 !PrivacyPreferencesManagerImpl.getInstance()
                         .isUsageAndCrashReportingPermittedByPolicy();
@@ -387,8 +361,10 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase
     private boolean getCrashReportingPreference() {
         if (PackageUtils.isFirstInstall(this)
                 && !OnboardingPrefManager.getInstance().isP3aCrashReportingMessageShown()) {
-            setMetricsReportingConsent(true, true);
-            return true;
+            // FlyWeb: crash reports are off by default (as on desktop, where the
+            // pref defaults to false); they are never uploaded anyway.
+            setMetricsReportingConsent(false, true);
+            return false;
         }
 
         boolean isCrashReporting = false;
@@ -403,13 +379,8 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase
     }
 
     private boolean getP3aPreference() {
-        boolean isP3aEnabled = true;
-        try {
-            isP3aEnabled = BraveLocalState.get().getBoolean(BravePref.P3A_ENABLED);
-        } catch (Exception e) {
-            Log.e(TAG, "P3aOnboarding", e);
-        }
-        return isP3aEnabled;
+        // FlyWeb: no P3A.
+        return false;
     }
 
     private void showPagerAfterSplash() {
@@ -583,7 +554,7 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase
 
     @Override
     public void onWebDiscoverPreferenceEnabled() {
-        enableWebDiscoverPreference();
+        // FlyWeb: no Web Discovery.
     }
 
     @Override

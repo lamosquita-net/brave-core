@@ -32,7 +32,6 @@ import org.chromium.chrome.browser.ui.side_ui.SideUiStateProvider;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.widget.displaystyle.UiConfig;
 import org.chromium.components.search_engines.TemplateUrlService;
-import org.chromium.misc_metrics.mojom.MiscAndroidMetrics;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -138,10 +137,7 @@ public class BraveNewTabPageCoordinator extends NewTabPageCoordinator {
         @Override
         public void openMostVisitedItem(int windowDisposition, Tile tile) {
             if (mActivity instanceof BraveActivity braveActivity) {
-                MiscAndroidMetrics metrics = braveActivity.getMiscAndroidMetrics();
-                if (metrics != null) {
-                    metrics.recordTopSiteNavigation(tile.getSource() == TileSource.CUSTOM_LINKS);
-                }
+                // FlyWeb: no misc_metrics.
             }
             mDelegate.openMostVisitedItem(windowDisposition, tile);
         }

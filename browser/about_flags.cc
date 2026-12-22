@@ -34,8 +34,10 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "brave/browser/android/preferences/features.h"
 #include "brave/browser/android/safe_browsing/features.h"
+// FlyWeb A1: kBraveBackgroundVideoPlayback moved here in brave-core 1.98.63.
+#include "brave/browser/android/youtube_script_injector/features.h"
+
 #else
 #include "brave/components/commands/common/features.h"
 #endif

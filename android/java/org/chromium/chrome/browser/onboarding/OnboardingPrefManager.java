@@ -8,13 +8,10 @@ import android.content.SharedPreferences;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
-import org.chromium.chrome.browser.BraveAdsNativeHelper;
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.app.BraveActivity.BraveActivityNotFoundException;
 import org.chromium.chrome.browser.notifications.BraveOnboardingNotification;
 import org.chromium.chrome.browser.notifications.retention.RetentionNotificationUtil;
-import org.chromium.chrome.browser.profiles.ProfileManager;
-import org.chromium.misc_metrics.mojom.MiscAndroidMetrics;
 
 import java.util.Calendar;
 import java.util.Date;
@@ -117,10 +114,7 @@ public class OnboardingPrefManager {
         sharedPreferencesEditor.apply();
         try {
             BraveActivity activity = BraveActivity.getBraveActivity();
-            MiscAndroidMetrics miscAndroidMetrics = activity.getMiscAndroidMetrics();
-            if (miscAndroidMetrics != null) {
-                miscAndroidMetrics.recordPrivacyHubEnabledStatus(enabled);
-            }
+            // FlyWeb: no misc_metrics.
         } catch (BraveActivityNotFoundException e) {
             Log.e(TAG, "Could not report privacy hub enabled change to P3A: " + e);
         }
@@ -134,11 +128,6 @@ public class OnboardingPrefManager {
         SharedPreferences.Editor sharedPreferencesEditor = mSharedPreferences.edit();
         sharedPreferencesEditor.putBoolean(PREF_BRAVE_STATS_NOTIFICATION, enabled);
         sharedPreferencesEditor.apply();
-    }
-
-    public boolean isAdsAvailable() {
-        return BraveAdsNativeHelper.nativeIsSupportedRegion(
-                ProfileManager.getLastUsedRegularProfile());
     }
 
     public boolean isOnboardingNotificationShown() {

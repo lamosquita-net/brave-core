@@ -116,17 +116,7 @@ public class BraveManageSyncSettings extends ManageSyncSettings {
         if (prefAutofill != null) prefAutofill.setTitle(R.string.brave_sync_autofill);
 
         assertNonNull(mSyncTypeSwitchPreferencesMap);
-        if (ChromeFeatureList.isEnabled(BraveFeatureList.BRAVE_SYNC_AI_CHAT)) {
-            ChromeSwitchPreference syncAIChat =
-                    new ChromeSwitchPreference(getPreferenceManager().getContext(), null);
-            syncAIChat.setKey(PREF_SYNC_AI_CHAT);
-            syncAIChat.setTitle(R.string.brave_sync_ai_chat);
-            syncAIChat.setPersistent(false);
-            syncAIChat.setVisible(true);
-            getPreferenceScreen().addPreference(syncAIChat);
-
-            mSyncTypeSwitchPreferencesMap.put(UserSelectableType.AI_CHAT, syncAIChat);
-        }
+        // FlyWeb: there is no AI chat to sync (BraveSyncAIChat is not registered).
 
         mPrefSyncPasswords =
                 (ChromeSwitchPreference) findPreference(PREF_ACCOUNT_SECTION_PASSWORDS_TOGGLE);
@@ -355,12 +345,8 @@ public class BraveManageSyncSettings extends ManageSyncSettings {
 
                 @Override
                 public void updateDynamicPreferences(Context context, SettingsIndexData indexData) {
-                    if (ChromeFeatureList.isEnabled(BraveFeatureList.BRAVE_SYNC_AI_CHAT)) {
-                        indexData.addEntryForKey(
-                                ManageSyncSettings.class.getName(),
-                                PREF_SYNC_AI_CHAT,
-                                R.string.brave_sync_ai_chat);
-                    }
+                    // FlyWeb: there is no AI chat to sync.
                 }
+
             };
 }

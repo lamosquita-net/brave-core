@@ -7,12 +7,9 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:orderingFromXml="false">
-    <org.chromium.components.browser_ui.settings.ChromeBasePreference
-        android:key="brave_account"
-        android:order="1"
-        android:icon="@drawable/ic_social_brave_release_favicon_fullheight_color"
-        android:title="@string/settings_brave_account_row_title"/>
+    <!-- FlyWeb: no Brave Account row (origin/account removed; its strings are gone). -->
     <PreferenceCategory
+
         android:key="features_section"
         android:order="2"
         android:title="@string/prefs_section_features"/>

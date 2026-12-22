@@ -11,8 +11,10 @@ android_library("java") {
 
   deps = [
     "//base:base_java",
-    "//brave/components/url_sanitizer/core/common/mojom:mojom_java",
+    # FlyWeb A1: our mojom is still in url_sanitizer/common (1.98.63: core/common).
+    "//brave/components/url_sanitizer/common/mojom:mojom_java",
     "//chrome/browser/profiles/android:java",
+
     "//mojo/public/java:bindings_java",
     "//mojo/public/java:system_java",
     "//mojo/public/java/system:system_impl_java",

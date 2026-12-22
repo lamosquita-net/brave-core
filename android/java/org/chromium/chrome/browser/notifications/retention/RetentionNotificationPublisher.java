@@ -15,9 +15,7 @@ import android.content.Intent;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.task.AsyncTask;
-import org.chromium.chrome.browser.BraveRewardsNativeWorker;
 import org.chromium.chrome.browser.app.BraveActivity;
-import org.chromium.chrome.browser.brave_origin.BraveOriginSubscriptionPrefs;
 import org.chromium.chrome.browser.onboarding.OnboardingPrefManager;
 import org.chromium.chrome.browser.set_default_browser.BraveSetDefaultBrowserUtils;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -56,11 +54,7 @@ public class RetentionNotificationPublisher extends BroadcastReceiver {
                                         UrlConstants.NTP_URL, TabLaunchType.FROM_CHROME_UI);
                             }
                             break;
-                        case RetentionNotificationUtil.DAY_10:
-                        case RetentionNotificationUtil.DAY_30:
-                        case RetentionNotificationUtil.DAY_35:
-                            braveActivity.openRewardsPanel();
-                            break;
+                        // FlyWeb: no rewards (DAY_10/30/35 opened the rewards panel).
                         case RetentionNotificationUtil.DORMANT_USERS_DAY_14:
                         case RetentionNotificationUtil.DORMANT_USERS_DAY_25:
                         case RetentionNotificationUtil.DORMANT_USERS_DAY_40:
@@ -85,43 +79,18 @@ public class RetentionNotificationPublisher extends BroadcastReceiver {
                     case RetentionNotificationUtil.HOUR_3:
                     case RetentionNotificationUtil.HOUR_24:
                     case RetentionNotificationUtil.DAY_6:
-                        if (!BraveOriginSubscriptionPrefs.getIsCredentialSummaryActiveCached()) {
-                            createNotification(context, intent);
-                        }
+                        // FlyWeb: no Brave Origin subscription check.
+                        createNotification(context, intent);
                         break;
-                    case RetentionNotificationUtil.DAY_10:
-                    case RetentionNotificationUtil.DAY_30:
-                    case RetentionNotificationUtil.DAY_35:
-                        // Can't check for rewards code in background
-                        try {
-                            BraveRewardsNativeWorker rewardsNativeWorker =
-                                    BraveRewardsNativeWorker.getInstance();
-                            if (braveActivity != null
-                                    && rewardsNativeWorker != null
-                                    && !rewardsNativeWorker.isRewardsEnabled()
-                                    && rewardsNativeWorker.isSupported()) {
-                                createNotification(context, intent);
-                            }
-                        } catch (IllegalStateException exc) {
-                            // We can receive 'Browser hasn't finished initialization yet!' if
-                            // Profile.getLastUsedRegularProfile is called too early. Just ignore
-                            // it,
-                            // it's better comparing to crashing
-                        }
-                        break;
+                    // FlyWeb: no rewards (DAY_10/30/35 notifications are not shown).
                     case RetentionNotificationUtil.EVERY_SUNDAY:
-                        if (OnboardingPrefManager.getInstance().isBraveStatsNotificationEnabled()
-                                && !BraveOriginSubscriptionPrefs
-                                        .getIsCredentialSummaryActiveCached()) {
+                        if (OnboardingPrefManager.getInstance().isBraveStatsNotificationEnabled()) {
                             createNotification(context, intent);
                         }
                         break;
                     case RetentionNotificationUtil.DORMANT_USERS_DAY_14:
                     case RetentionNotificationUtil.DORMANT_USERS_DAY_25:
                     case RetentionNotificationUtil.DORMANT_USERS_DAY_40:
-                        if (BraveOriginSubscriptionPrefs.getIsCredentialSummaryActiveCached()) {
-                            break;
-                        }
                         if (System.currentTimeMillis()
                                         > OnboardingPrefManager.getInstance()
                                                 .getDormantUsersNotificationTime(notificationType)

@@ -13,14 +13,11 @@ import java.net.HttpURLConnection;
 
 @NullMarked
 public class BraveHttpURLConnectionFactoryImpl extends HttpURLConnectionFactoryImpl {
-    // Guid is intentionally zeroed so we couldn't identify our users
-    static final String CRASH_URL_STRING_TEMPLATE =
-            "https://cr.brave.com/?product=Brave_Android&version=%s&guid=00000000-0000-0000-0000-000000000000";
-
+    // FlyWeb: crash reports stay on the device and are never uploaded, as on
+    // desktop (empty Crashpad upload URL). No connection means MinidumpUploader
+    // fails the upload without sending anything.
     @Override
     public @Nullable HttpURLConnection createHttpURLConnection(String url) {
-        String version = VersionInfo.getProductVersion();
-        String braveUploadUrl = String.format(CRASH_URL_STRING_TEMPLATE, version);
-        return super.createHttpURLConnection(braveUploadUrl);
+        return null;
     }
 }

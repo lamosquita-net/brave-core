@@ -22,6 +22,7 @@
 #include "base/values.h"
 #include "brave/components/ephemeral_storage/ephemeral_storage_service_delegate.h"
 #include "brave/components/ephemeral_storage/ephemeral_storage_service_observer.h"
+#include "build/build_config.h"
 #include "components/content_settings/core/common/content_settings_pattern.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "content/public/browser/storage_partition_config.h"
@@ -81,6 +82,17 @@ class EphemeralStorageService : public KeyedService {
 
   void AddObserver(EphemeralStorageServiceObserver* observer);
   void RemoveObserver(EphemeralStorageServiceObserver* observer);
+
+#if BUILDFLAG(IS_ANDROID)
+  // FlyWeb A1: Android entry points used by BraveFirstPartyStorageCleanerUtils
+  // (brave-core 1.98.63 API, ported on top of FlyWeb's existing 1P storage
+  // cleanup). Cleans now the first party storage of |url|'s site if "forget
+  // first party storage" is on for it.
+  void CleanupTLDFirstPartyStorage(const GURL& url);
+  // On Android this service outlives app background/foreground cycles, so
+  // re-run the pending first party storage cleanup normally done on startup.
+  void TriggerCurrentAppStateNotification();
+#endif  // BUILDFLAG(IS_ANDROID)
 
  private:
   friend EphemeralStorageBrowserTest;

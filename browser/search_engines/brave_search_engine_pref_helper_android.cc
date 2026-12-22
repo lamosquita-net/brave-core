@@ -26,3 +26,6 @@ jboolean JNI_BraveSearchEnginePrefHelper_GetFetchSEFromNative(JNIEnv* env) {
   return GetOriginalProfile()->GetPrefs()->GetBoolean(
       brave_search::prefs::kFetchFromNative);
 }
+
+// FlyWeb A1: required by jni_zero to define the Java natives (as in 1.98.63).
+DEFINE_JNI(BraveSearchEnginePrefHelper)

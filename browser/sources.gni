@@ -233,6 +233,13 @@ if (enable_request_otr) {
 if (is_android) {
   brave_chrome_browser_sources += [
     "//brave/browser/android/brave_init_android.cc",
+
+    # FlyWeb A1: native side of PasswordUiView.java and
+    # BraveCosmeticFiltersUtils.java (as in 1.98.63).
+    "//brave/browser/android/cosmetic_filters/cosmetic_filters_utils.cc",
+    "//brave/browser/android/cosmetic_filters/cosmetic_filters_utils.h",
+    "//brave/browser/password_manager/android/password_ui_view_android.cc",
+    "//brave/browser/password_manager/android/password_ui_view_android.h",
     "//brave/browser/sync/brave_sync_devices_android.cc",
     "//brave/browser/sync/brave_sync_devices_android.h",
     "//chrome/browser/bookmarks/bookmark_html_writer.cc",
@@ -241,15 +248,44 @@ if (is_android) {
     "//chrome/browser/importer/profile_writer.h",
   ]
 
-  brave_chrome_browser_sources += brave_browser_misc_metrics_android_sources
+  # FlyWeb A1: sin misc_metrics (quitado en escritorio).
+
 
   brave_chrome_browser_deps += [
     "//brave/browser/android:android_browser_process",
+
+    # FlyWeb A1: tabs::TabFeatures for Android (as in 1.98.63).
+    "//brave/browser/android:tabs_impl",
+
+    # FlyWeb A1: links android/brave_domains_utils_android.cc
+    # (BraveDomainsUtils natives); nothing else pulls it in on Android.
+    "//brave/brave_domains",
     "//brave/browser/android/preferences",
     "//brave/browser/android/safe_browsing:buildflags",
+    "//brave/browser/android/youtube_script_injector:features",
+
+    # FlyWeb A1: native side of CredentialEditBridge.java (as in 1.98.63).
+    "//brave/browser/password_entry_edit/android",
+
     "//brave/build/android:jni_headers",
+
+    # FlyWeb A1: BraveMimeUtils (download_utils.cc override) and
+    # NTPBackgroundImagesBridge, as in 1.98.63.
+    "//brave/browser/download/android:jni_headers",
+    "//brave/browser/ntp_background/android",
     "//brave/components/brave_sync:sync_service_impl_helper",
     "//chrome/android:jni_headers",
+
+    # FlyWeb A1: deps of password_ui_view_android.cc (as in 1.98.63).
+    "//chrome/browser/affiliations",
+    "//chrome/browser/android:tabs_public",
+    "//chrome/browser/password_manager/android:password_manager_android",
+    "//chrome/browser/password_manager/factories",
+    "//chrome/browser/webdata_services",
+    "//components/password_manager/core/browser/export",
+    "//components/password_manager/core/browser/form_parsing",
+    "//components/password_manager/core/browser/import:importer",
+    "//components/password_manager/core/browser/leak_detection",
     "//components/sync_device_info",
   ]
 } else {
@@ -392,3 +428,11 @@ brave_chrome_browser_deps += brave_chromium_src_chrome_browser_deps
 brave_chrome_browser_deps += brave_chromium_src_chrome_browser_prefs_deps
 
 brave_chrome_browser_allow_circular_includes_from = [ "//brave/browser/ui" ]
+
+# FlyWeb A1: as in 1.98.63 (brave/browser/sources.gni, issue 41486).
+if (is_android) {
+  brave_chrome_browser_allow_circular_includes_from += [
+    "//brave/browser/android:android_browser_process",
+    "//brave/browser/android:tabs_impl",
+  ]
+}

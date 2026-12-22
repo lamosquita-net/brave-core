@@ -8,11 +8,11 @@
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "brave/browser/brave_shields/android/jni_headers/BraveFirstPartyStorageCleanerUtils_jni.h"
-#include "brave/browser/brave_shields/brave_shields_tab_helper.h"
 #include "brave/browser/ephemeral_storage/ephemeral_storage_service_factory.h"
-#include "brave/browser/ephemeral_storage/ephemeral_storage_tab_helper.h"
+#include "brave/components/ephemeral_storage/ephemeral_storage_service.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/profiles/profile.h"
+#include "content/public/browser/web_contents.h"
 
 namespace brave_shields {
 
@@ -32,14 +32,18 @@ static void JNI_BraveFirstPartyStorageCleanerUtils_CleanupTLDFirstPartyStorage(
     return;
   }
 
-  brave_shields::BraveShieldsTabHelper* brave_shields_tab_helper =
-      brave_shields::BraveShieldsTabHelper::GetOrCreateForWebContents(
-          web_contents);
-  if (!brave_shields_tab_helper) {
+  // FlyWeb A1: 1.98.63 goes through BraveShieldsTabHelper::
+  // EnforceSiteDataCleanup(); our tab helper has no access to the service, so
+  // call EphemeralStorageService directly (Android-only method).
+  auto* ephemeral_storage_service =
+      EphemeralStorageServiceFactory::GetForContext(
+          web_contents->GetBrowserContext());
+  if (!ephemeral_storage_service) {
     return;
   }
 
-  brave_shields_tab_helper->EnforceSiteDataCleanup();
+  ephemeral_storage_service->CleanupTLDFirstPartyStorage(
+      web_contents->GetLastCommittedURL());
 }
 
 static void
@@ -59,8 +63,10 @@ JNI_BraveFirstPartyStorageCleanerUtils_TriggerCurrentAppStateNotification(
     return;
   }
 
+  // FlyWeb A1: Android-only method of our EphemeralStorageService.
   ephemeral_storage_service->TriggerCurrentAppStateNotification();
 }
+
 
 }  // namespace brave_shields
 

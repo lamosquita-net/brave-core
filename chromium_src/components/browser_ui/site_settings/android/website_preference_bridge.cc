@@ -42,24 +42,10 @@ static void JNI_WebsitePreferenceBridge_ClearCookieData(
   JNI_WebsitePreferenceBridge_ClearCookieData_ChromiumImpl(
       env, jbrowser_context_handle, jorigin);
 
-  BrowserContext* browser_context = unwrap(jbrowser_context_handle);
-  const GURL url(ConvertJavaStringToUTF8(env, jorigin));
-
-  if (url.is_valid()) {
-    auto* settings_map = GetHostContentSettingsMap(browser_context);
-    settings_map->SetWebsiteSettingDefaultScope(
-        url, url, ContentSettingsType::BRAVE_SHIELDS_METADATA, base::Value());
-
-    // Clear both http and https on Android. For some reason, Android may pass
-    // http origin into this function even if the site is using https.
-    const bool is_http = url.SchemeIs(url::kHttpScheme);
-    const GURL additional_url(
-        base::StrCat({is_http ? url::kHttpsScheme : url::kHttpScheme,
-                      url::kStandardSchemeSeparator, url.host()}));
-    settings_map->SetWebsiteSettingDefaultScope(
-        additional_url, additional_url,
-        ContentSettingsType::BRAVE_SHIELDS_METADATA, base::Value());
-  }
+  // FlyWeb A1 PENDING: 1.98.63 also clears the per-site
+  // ContentSettingsType::BRAVE_SHIELDS_METADATA website setting here (http and
+  // https origins). FlyWeb's ContentSettingsType has no such type (it backs
+  // AutoShred in BraveShieldsSettingsService), so there is nothing to clear.
 }
 
 DEFINE_JNI(GeolocationSetting)

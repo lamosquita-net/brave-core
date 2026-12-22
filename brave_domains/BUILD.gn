@@ -16,6 +16,12 @@ source_set("brave_domains") {
     ":buildflags",
     "//base",
   ]
+
+  # FlyWeb A1: native side of BraveDomainsUtils.java (as in 1.98.63).
+  if (is_android) {
+    sources += [ "android/brave_domains_utils_android.cc" ]
+    deps += [ "//brave/brave_domains/android:jni_headers" ]
+  }
 }
 
 buildflag_header("buildflags") {

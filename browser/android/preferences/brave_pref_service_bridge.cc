@@ -9,10 +9,12 @@
 
 #include "base/android/jni_string.h"
 #include "brave/build/android/jni_headers/BravePrefServiceBridge_jni.h"
-#include "brave/components/brave_news/common/pref_names.h"
+
 #include "brave/components/brave_perf_predictor/common/pref_names.h"
-#include "brave/components/brave_rewards/core/pref_names.h"
-#include "brave/components/brave_shields/core/browser/brave_shields_utils.h"
+
+// FlyWeb A1: our shields utils live in content/browser.
+#include "brave/components/brave_shields/content/browser/brave_shields_util.h"
+
 #include "brave/components/brave_sync/brave_sync_prefs.h"
 #include "brave/components/constants/pref_names.h"
 #include "build/build_config.h"
@@ -81,7 +83,8 @@ void JNI_BravePrefServiceBridge_SetCookiesBlockType(
       GetOriginalProfile()->GetPrefs(),
       brave_shields::ControlTypeFromString(
           base::android::ConvertJavaStringToUTF8(env, type)),
-      GURL(), g_browser_process->local_state());
+      GURL());  // FlyWeb A1: our API has no local_state argument.
+
 }
 
 base::android::ScopedJavaLocalRef<jstring>
@@ -176,10 +179,8 @@ void JNI_BravePrefServiceBridge_SetOldHttpsUpgradesCount(
       count + profile->GetPrefs()->GetUint64(kHttpsUpgradesStat));
 }
 
-void JNI_BravePrefServiceBridge_ResetPromotionLastFetchStamp(JNIEnv* env) {
-  GetOriginalProfile()->GetPrefs()->SetUint64(
-      brave_rewards::prefs::kPromotionLastFetchStamp, 0);
-}
+// FlyWeb: there are no rewards; kept as a no-op for the Java declaration.
+void JNI_BravePrefServiceBridge_ResetPromotionLastFetchStamp(JNIEnv* env) {}
 
 jboolean JNI_BravePrefServiceBridge_GetBooleanForContentSetting(JNIEnv* env,
                                                                 jint type) {
@@ -207,25 +208,19 @@ void JNI_BravePrefServiceBridge_SetWebrtcPolicy(JNIEnv* env, jint policy) {
       GetWebRTCIPHandlingPreference((WebRTCIPHandlingPolicy)policy));
 }
 
-void JNI_BravePrefServiceBridge_SetNewsOptIn(JNIEnv* env, jboolean value) {
-  GetOriginalProfile()->GetPrefs()->SetBoolean(
-      brave_news::prefs::kBraveNewsOptedIn, value);
-}
+// FlyWeb: there is no Brave News; kept for the Java declarations, always off.
+void JNI_BravePrefServiceBridge_SetNewsOptIn(JNIEnv* env, jboolean value) {}
 
 jboolean JNI_BravePrefServiceBridge_GetNewsOptIn(JNIEnv* env) {
-  return GetOriginalProfile()->GetPrefs()->GetBoolean(
-      brave_news::prefs::kBraveNewsOptedIn);
+  return false;
 }
 
-void JNI_BravePrefServiceBridge_SetShowNews(JNIEnv* env, jboolean value) {
-  GetOriginalProfile()->GetPrefs()->SetBoolean(
-      brave_news::prefs::kNewTabPageShowToday, value);
-}
+void JNI_BravePrefServiceBridge_SetShowNews(JNIEnv* env, jboolean value) {}
 
 jboolean JNI_BravePrefServiceBridge_GetShowNews(JNIEnv* env) {
-  return GetOriginalProfile()->GetPrefs()->GetBoolean(
-      brave_news::prefs::kNewTabPageShowToday);
+  return false;
 }
+
 
 }  // namespace android
 }  // namespace chrome

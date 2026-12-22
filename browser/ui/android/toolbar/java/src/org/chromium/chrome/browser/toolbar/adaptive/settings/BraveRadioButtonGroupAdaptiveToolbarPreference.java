@@ -71,14 +71,16 @@ public class BraveRadioButtonGroupAdaptiveToolbarPreference
                 (RadioButtonWithDescription) holder.findViewById(R.id.adaptive_option_downloads);
         mBraveLeoButton =
                 (RadioButtonWithDescription) holder.findViewById(R.id.adaptive_option_brave_leo);
-        if (!sIsJunitTesting
-                && mBraveLeoButton != null
-                && (!ChromeFeatureList.isEnabled(BraveFeatureList.AI_CHAT)
-                        || sLeoDisabledByPolicy)) {
+        // FlyWeb: there is no Leo or wallet; hide both options.
+        if (mBraveLeoButton != null) {
             mBraveLeoButton.setVisibility(View.GONE);
         }
         mBraveWalletButton =
                 (RadioButtonWithDescription) holder.findViewById(R.id.adaptive_option_brave_wallet);
+        if (mBraveWalletButton != null) {
+            mBraveWalletButton.setVisibility(View.GONE);
+        }
+
 
         super.onBindViewHolder(holder);
 

@@ -21,7 +21,7 @@ import org.chromium.chrome.browser.omnibox.OmniboxPrefManager;
 import org.chromium.chrome.browser.omnibox.UrlBarEditingTextStateProvider;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.omnibox.suggestions.basic.BasicSuggestionProcessor.BookmarkState;
-import org.chromium.chrome.browser.omnibox.suggestions.brave_leo.BraveLeoSuggestionProcessor;
+
 import org.chromium.chrome.browser.omnibox.suggestions.brave_search.BraveSearchBannerProcessor;
 import org.chromium.chrome.browser.preferences.BravePref;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
@@ -43,7 +43,7 @@ import java.util.function.Supplier;
 
 class BraveDropdownItemViewInfoListBuilder extends DropdownItemViewInfoListBuilder {
     private @Nullable BraveSearchBannerProcessor mBraveSearchBannerProcessor;
-    private @Nullable BraveLeoSuggestionProcessor mBraveLeoSuggestionProcessor;
+
     private UrlBarEditingTextStateProvider mUrlBarEditingTextProvider;
     private final @NonNull Supplier<Tab> mActivityTabSupplier;
     private static final List<String> sBraveSearchEngineDefaultRegions =
@@ -93,8 +93,7 @@ class BraveDropdownItemViewInfoListBuilder extends DropdownItemViewInfoListBuild
                             mAutocompleteDelegate);
             AutocompleteUIContext uiContext =
                     createUIContext(context, host, textProvider, actionDelegate);
-            mBraveLeoSuggestionProcessor = new BraveLeoSuggestionProcessor(uiContext);
-            mBraveLeoSuggestionProcessor.setBraveLeoAutocompleteDelegate(mLeoAutocompleteDelegate);
+            // FlyWeb: no Leo suggestion row (there is no AI chat).
         }
     }
 
@@ -102,14 +101,12 @@ class BraveDropdownItemViewInfoListBuilder extends DropdownItemViewInfoListBuild
     void onOmniboxSessionStateChange(boolean activated) {
         super.onOmniboxSessionStateChange(activated);
         mBraveSearchBannerProcessor.onOmniboxSessionStateChange(activated);
-        mBraveLeoSuggestionProcessor.onOmniboxSessionStateChange(activated);
     }
 
     @Override
     void onNativeInitialized() {
         super.onNativeInitialized();
         mBraveSearchBannerProcessor.onNativeInitialized();
-        mBraveLeoSuggestionProcessor.onNativeInitialized();
     }
 
     private int getTileNavSuggestPosition(List<DropdownItemViewInfo> viewInfoList) {
@@ -126,7 +123,7 @@ class BraveDropdownItemViewInfoListBuilder extends DropdownItemViewInfoListBuild
     List<DropdownItemViewInfo> buildDropdownViewInfoList(
             AutocompleteInput input, AutocompleteResult autocompleteResult) {
         mBraveSearchBannerProcessor.onSuggestionsReceived();
-        mBraveLeoSuggestionProcessor.onSuggestionsReceived();
+
         List<DropdownItemViewInfo> viewInfoList =
                 super.buildDropdownViewInfoList(input, autocompleteResult);
 
@@ -158,59 +155,6 @@ class BraveDropdownItemViewInfoListBuilder extends DropdownItemViewInfoListBuild
             }
         }
 
-        if (isBraveLeoEnabled()
-                && !mUrlBarEditingTextProvider.getTextWithoutAutocomplete().isEmpty()) {
-            final PropertyModel leoModel = mBraveLeoSuggestionProcessor.createModel();
-            mBraveLeoSuggestionProcessor.populateModel(leoModel);
-
-            GroupConfig config;
-            int tileNavSuggestPosition = getTileNavSuggestPosition(viewInfoList);
-
-            // We would like to get Leo position above the most visited tiles
-            // and get into the same group as the item right above, if any exists.
-            // This way we will have a rounded corners around all the group
-            // including the suggestion
-            if (tileNavSuggestPosition > 0) {
-                DropdownItemViewInfo itemAbove = viewInfoList.get(tileNavSuggestPosition - 1);
-                config = itemAbove.groupConfig;
-            } else {
-                // There is no any item above nav suggest tiles, so use the default
-                config = GroupConfig.getDefaultInstance();
-            }
-
-            // Handle rounded corners for leo and previous item.
-            if (viewInfoList.size() > 0) {
-                // Leo joins the same group below the previous last item, so that
-                // item must no longer round its bottom corners. Drop the bottom
-                // rounding from its positional mode while keeping any top rounding.
-                PropertyModel previousModel = viewInfoList.get(viewInfoList.size() - 1).model;
-                @SuggestionCommonProperties.PositionalMode
-                int previousMode = previousModel.get(SuggestionCommonProperties.BG_POSITIONAL_MODE);
-                if (previousMode == SuggestionCommonProperties.PositionalMode.SINGLE) {
-                    previousModel.set(
-                            SuggestionCommonProperties.BG_POSITIONAL_MODE,
-                            SuggestionCommonProperties.PositionalMode.TOP);
-                } else if (previousMode == SuggestionCommonProperties.PositionalMode.BOTTOM) {
-                    previousModel.set(
-                            SuggestionCommonProperties.BG_POSITIONAL_MODE,
-                            SuggestionCommonProperties.PositionalMode.MIDDLE);
-                }
-                previousModel.set(SuggestionCommonProperties.SHOW_DIVIDER, true);
-            }
-
-            // Leo is the last item of the group, and also the first when nothing
-            // sits above it.
-            leoModel.set(
-                    SuggestionCommonProperties.BG_POSITIONAL_MODE,
-                    viewInfoList.size() == 0
-                            ? SuggestionCommonProperties.PositionalMode.SINGLE
-                            : SuggestionCommonProperties.PositionalMode.BOTTOM);
-            leoModel.set(SuggestionCommonProperties.SHOW_DIVIDER, false);
-
-            viewInfoList.add(
-                    tileNavSuggestPosition,
-                    new DropdownItemViewInfo(mBraveLeoSuggestionProcessor, leoModel, config));
-        }
         if (isBraveSearchPromoBanner() && autocompleteEnabled) {
             final PropertyModel model = mBraveSearchBannerProcessor.createModel();
             mBraveSearchBannerProcessor.populateModel(model);
@@ -222,25 +166,14 @@ class BraveDropdownItemViewInfoListBuilder extends DropdownItemViewInfoListBuild
         return viewInfoList;
     }
 
-    private boolean isBraveLeoEnabled() {
-        Tab tab = mActivityTabSupplier.get();
-        if (tab != null
-                && !tab.isIncognito()
-                && mLeoAutocompleteDelegate != null
-                && mLeoAutocompleteDelegate.isLeoEnabled()
-                && ChromeSharedPreferences.getInstance()
-                        .readBoolean(BravePreferenceKeys.BRAVE_LEO_AUTOCOMPLETE, true)) {
-            return true;
-        }
-
-        return false;
-    }
-
     private boolean isBraveSearchPromoBanner() {
         Tab activeTab = mActivityTabSupplier.get();
         if (activeTab != null
                 && !activeTab.isIncognito()
-                && ChromeFeatureList.isEnabled(BraveFeatureList.BRAVE_SEARCH_OMNIBOX_BANNER)
+                // FlyWeb: no Brave Search promo banner (BraveSearchOmniboxBanner is
+                // not registered).
+                && false
+
                 && mUrlBarEditingTextProvider != null
                 && mUrlBarEditingTextProvider.getTextWithoutAutocomplete().length() > 0
                 && sBraveSearchEngineDefaultRegions.contains(Locale.getDefault().getCountry())

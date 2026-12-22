@@ -5,24 +5,17 @@
 
 #include "brave/browser/android/cosmetic_filters/cosmetic_filters_utils.h"
 
-#include "brave/browser/cosmetic_filters/cosmetic_filters_tab_helper.h"
 #include "chrome/android/chrome_jni_headers/BraveCosmeticFiltersUtils_jni.h"
-#include "chrome/browser/android/tab_android.h"
 
 namespace cosmetic_filters {
 
 static jboolean JNI_BraveCosmeticFiltersUtils_LaunchContentPickerForWebContent(
     JNIEnv* env,
     const base::android::JavaRef<jobject>& tab) {
-  TabAndroid* tab_android = TabAndroid::GetNativeTab(env, tab);
-  content::WebContents* web_contents = tab_android->web_contents();
-  if (!web_contents) {
-    return false;
-  }
-
-  CosmeticFiltersTabHelper::LaunchContentPicker(web_contents);
-
-  return true;
+  // FlyWeb A1 PENDING: CosmeticFiltersTabHelper::LaunchContentPicker (element
+  // picker / element blocker) does not exist in FlyWeb's brave-core; report
+  // that the picker was not launched.
+  return false;
 }
 
 void ShowCustomFilterSettings() {

@@ -74,11 +74,10 @@ public class BraveSiteSettingsPreferencesBase extends BaseSiteSettingsFragment {
         removePreferenceIfPresent(ADS_KEY);
         removePreferenceIfPresent(BACKGROUND_SYNC_KEY);
 
-        // Hide Ethereum and Solana connected sites when wallet is disabled by policy.
-        if (isWalletDisabledByPolicy()) {
-            removePreferenceIfPresent(ETHEREUM_CONNECTED_SITES_KEY);
-            removePreferenceIfPresent(SOLANA_CONNECTED_SITES_KEY);
-        }
+        // FlyWeb: there is no wallet, so the Ethereum and Solana connected
+        // sites are always hidden.
+        removePreferenceIfPresent(ETHEREUM_CONNECTED_SITES_KEY);
+        removePreferenceIfPresent(SOLANA_CONNECTED_SITES_KEY);
 
         // We want to place these Settings at the bottom.
         // See https://github.com/brave/brave-browser/issues/46547
@@ -97,15 +96,5 @@ public class BraveSiteSettingsPreferencesBase extends BaseSiteSettingsFragment {
             }
         }
     }
-
-    private boolean isWalletDisabledByPolicy() {
-        if (!hasSiteSettingsDelegate()) {
-            return false;
-        }
-        SiteSettingsDelegate delegate = getSiteSettingsDelegate();
-        if (delegate instanceof BraveWalletSiteSettingsDelegate) {
-            return ((BraveWalletSiteSettingsDelegate) delegate).isWalletDisabledByPolicy();
-        }
-        return false;
-    }
 }
+

@@ -7,6 +7,9 @@
 #include "extensions/buildflags/buildflags.h"
 
 #if BUILDFLAG(IS_ANDROID)
+// FlyWeb A1: content::WebContents is used below (GetNativeThemeDeprecated);
+// on desktop it arrives indirectly, on Android it must be included here.
+#include "content/public/browser/web_contents.h"
 #include "ui/native_theme/native_theme.h"
 
 #define IDR_DEFAULT_FAVICON_32 IDR_DEFAULT_FAVICON

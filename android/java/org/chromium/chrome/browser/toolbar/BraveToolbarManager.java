@@ -114,7 +114,6 @@ import org.chromium.components.embedder_support.contextmenu.ContextMenuPopulator
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.omnibox.AutocompleteInput;
 import org.chromium.content_public.browser.selection.SelectionDropdownMenuDelegate;
-import org.chromium.misc_metrics.mojom.MiscAndroidMetrics;
 import org.chromium.ui.base.ActivityResultTracker;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -672,11 +671,7 @@ public class BraveToolbarManager extends ToolbarManager
     private void recordNewTabClick() {
         if (!mIncognitoStateProvider.isIncognitoSelected()) {
             if (mActivity instanceof BraveActivity) {
-                MiscAndroidMetrics miscAndroidMetrics =
-                        ((BraveActivity) mActivity).getMiscAndroidMetrics();
-                if (miscAndroidMetrics != null) {
-                    miscAndroidMetrics.recordTabSwitcherNewTab();
-                }
+                // FlyWeb: no misc_metrics.
             }
         }
     }

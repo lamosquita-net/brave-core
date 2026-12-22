@@ -11,11 +11,9 @@
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "brave/browser/brave_browser_process.h"
-#include "brave/browser/brave_shields/brave_shields_settings_service_factory.h"
-#include "brave/components/brave_shields/content/browser/ad_block_service.h"
-#include "brave/components/brave_shields/core/browser/brave_shields_settings_service.h"
-#include "brave/components/brave_shields/core/browser/brave_shields_utils.h"
-#include "brave/components/brave_shields/core/common/brave_shields_settings_values.h"
+// FlyWeb A1: our shields API lives in content/browser/brave_shields_util.h;
+// there is no BraveShieldsSettingsService in FlyWeb's brave-core.
+#include "brave/components/brave_shields/content/browser/brave_shields_util.h"
 #include "chrome/android/chrome_jni_headers/BraveShieldsContentSettings_jni.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/cookie_settings_factory.h"
@@ -99,15 +97,14 @@ void JNI_BraveShieldsContentSettings_SetBraveShieldsEnabled(
   brave_shields::SetBraveShieldsEnabled(
       HostContentSettingsMapFactory::GetForProfile(
           Profile::FromJavaObject(j_profile)),
-      enabled, GURL(base::android::ConvertJavaStringToUTF8(env, url)),
-      g_browser_process->local_state());
+      enabled, GURL(base::android::ConvertJavaStringToUTF8(env, url)));
 }
 
 bool JNI_BraveShieldsContentSettings_IsBraveShieldsEnabled(
     JNIEnv* env,
     const base::android::JavaRef<jstring>& url,
     const base::android::JavaRef<jobject>& j_profile) {
-  return brave_shields::IsBraveShieldsEnabled(
+  return brave_shields::GetBraveShieldsEnabled(
       HostContentSettingsMapFactory::GetForProfile(
           Profile::FromJavaObject(j_profile)),
       GURL(base::android::ConvertJavaStringToUTF8(env, url)));
@@ -123,8 +120,7 @@ void JNI_BraveShieldsContentSettings_SetAdControlType(
           Profile::FromJavaObject(j_profile)),
       brave_shields::ControlTypeFromString(
           base::android::ConvertJavaStringToUTF8(env, type)),
-      GURL(base::android::ConvertJavaStringToUTF8(env, url)),
-      g_browser_process->local_state());
+      GURL(base::android::ConvertJavaStringToUTF8(env, url)));
 }
 
 base::android::ScopedJavaLocalRef<jstring>
@@ -152,8 +148,7 @@ void JNI_BraveShieldsContentSettings_SetCookieControlType(
       Profile::FromJavaObject(j_profile)->GetPrefs(),
       brave_shields::ControlTypeFromString(
           base::android::ConvertJavaStringToUTF8(env, type)),
-      GURL(base::android::ConvertJavaStringToUTF8(env, url)),
-      g_browser_process->local_state());
+      GURL(base::android::ConvertJavaStringToUTF8(env, url)));
 }
 
 void JNI_BraveShieldsContentSettings_SetCosmeticFilteringControlType(
@@ -166,24 +161,22 @@ void JNI_BraveShieldsContentSettings_SetCosmeticFilteringControlType(
           Profile::FromJavaObject(j_profile)),
       brave_shields::ControlTypeFromString(
           base::android::ConvertJavaStringToUTF8(env, type)),
-      GURL(base::android::ConvertJavaStringToUTF8(env, url)),
-      g_browser_process->local_state(),
-      Profile::FromJavaObject(j_profile)->GetPrefs());
+      GURL(base::android::ConvertJavaStringToUTF8(env, url)));
 }
 
 void JNI_BraveShieldsContentSettings_ResetCosmeticFilter(
     JNIEnv* env,
     const base::android::JavaRef<jstring>& url) {
-  g_brave_browser_process->ad_block_service()->ResetCosmeticFilter(
-      GURL(base::android::ConvertJavaStringToUTF8(env, url)).host());
+  // FlyWeb A1 PENDING: AdBlockService::ResetCosmeticFilter (element blocker)
+  // does not exist in FlyWeb's brave-core; no-op.
 }
 
 jboolean JNI_BraveShieldsContentSettings_AreAnyBlockedElementsPresent(
     JNIEnv* env,
     const base::android::JavaRef<jstring>& url) {
-  return g_brave_browser_process->ad_block_service()
-      ->AreAnyBlockedElementsPresent(
-          GURL(base::android::ConvertJavaStringToUTF8(env, url)).host());
+  // FlyWeb A1 PENDING: AdBlockService::AreAnyBlockedElementsPresent (element
+  // blocker) does not exist in FlyWeb's brave-core; report none.
+  return false;
 }
 
 base::android::ScopedJavaLocalRef<jstring>
@@ -212,9 +205,7 @@ void JNI_BraveShieldsContentSettings_SetFingerprintingControlType(
           Profile::FromJavaObject(j_profile)),
       brave_shields::ControlTypeFromString(
           base::android::ConvertJavaStringToUTF8(env, type)),
-      GURL(base::android::ConvertJavaStringToUTF8(env, url)),
-      g_browser_process->local_state(),
-      Profile::FromJavaObject(j_profile)->GetPrefs());
+      GURL(base::android::ConvertJavaStringToUTF8(env, url)));
 }
 
 base::android::ScopedJavaLocalRef<jstring>
@@ -242,8 +233,7 @@ void JNI_BraveShieldsContentSettings_SetHttpsUpgradeControlType(
           Profile::FromJavaObject(j_profile)),
       brave_shields::ControlTypeFromString(
           base::android::ConvertJavaStringToUTF8(env, type)),
-      GURL(base::android::ConvertJavaStringToUTF8(env, url)),
-      g_browser_process->local_state());
+      GURL(base::android::ConvertJavaStringToUTF8(env, url)));
 }
 
 base::android::ScopedJavaLocalRef<jstring>
@@ -286,8 +276,7 @@ void JNI_BraveShieldsContentSettings_SetNoScriptControlType(
           Profile::FromJavaObject(j_profile)),
       brave_shields::ControlTypeFromString(
           base::android::ConvertJavaStringToUTF8(env, type)),
-      GURL(base::android::ConvertJavaStringToUTF8(env, url)),
-      g_browser_process->local_state());
+      GURL(base::android::ConvertJavaStringToUTF8(env, url)));
 }
 
 base::android::ScopedJavaLocalRef<jstring>
@@ -310,10 +299,10 @@ void JNI_BraveShieldsContentSettings_SetForgetFirstPartyStorageEnabled(
     jboolean enabled,
     const base::android::JavaRef<jstring>& url,
     const base::android::JavaRef<jobject>& j_profile) {
-  auto* brave_shields_settings =
-      BraveShieldsSettingsServiceFactory::GetForProfile(
-          Profile::FromJavaObject(j_profile));
-  brave_shields_settings->SetForgetFirstPartyStorageEnabled(
+  // FlyWeb A1: no BraveShieldsSettingsService; use brave_shields_util.
+  brave_shields::SetForgetFirstPartyStorageEnabled(
+      HostContentSettingsMapFactory::GetForProfile(
+          Profile::FromJavaObject(j_profile)),
       enabled, GURL(base::android::ConvertJavaStringToUTF8(env, url)));
 }
 
@@ -321,25 +310,26 @@ jboolean JNI_BraveShieldsContentSettings_GetForgetFirstPartyStorageEnabled(
     JNIEnv* env,
     const base::android::JavaRef<jstring>& url,
     const base::android::JavaRef<jobject>& j_profile) {
-  auto* brave_shields_settings =
-      BraveShieldsSettingsServiceFactory::GetForProfile(
-          Profile::FromJavaObject(j_profile));
-  return brave_shields_settings->GetForgetFirstPartyStorageEnabled(
+  // FlyWeb A1: no BraveShieldsSettingsService; use brave_shields_util.
+  return brave_shields::GetForgetFirstPartyStorageEnabled(
+      HostContentSettingsMapFactory::GetForProfile(
+          Profile::FromJavaObject(j_profile)),
       GURL(base::android::ConvertJavaStringToUTF8(env, url)));
 }
 
 jboolean
 JNI_BraveShieldsContentSettings_GetAllowElementBlockerInPrivateModeEnabled(
     JNIEnv* env) {
-  return brave_shields::GetAllowElementBlockerInPrivateModeEnabled(
-      g_browser_process->local_state());
+  // FlyWeb A1 PENDING: element blocker private-mode pref not in FlyWeb's
+  // brave-core; report disabled.
+  return false;
 }
 
 void JNI_BraveShieldsContentSettings_SetAllowElementBlockerInPrivateModeEnabled(
     JNIEnv* env,
     jboolean enabled) {
-  brave_shields::SetAllowElementBlockerInPrivateModeEnabled(
-      g_browser_process->local_state(), enabled);
+  // FlyWeb A1 PENDING: element blocker private-mode pref not in FlyWeb's
+  // brave-core; no-op.
 }
 
 void JNI_BraveShieldsContentSettings_SetAutoShredMode(
@@ -347,50 +337,32 @@ void JNI_BraveShieldsContentSettings_SetAutoShredMode(
     jint mode,
     const base::android::JavaRef<jstring>& url,
     const base::android::JavaRef<jobject>& j_profile) {
-  std::optional<brave_shields::mojom::AutoShredMode> maybe_mode =
-      brave_shields::traits::SettingTraits<
-          brave_shields::mojom::AutoShredMode>::From(mode);
-  CHECK(maybe_mode.has_value());
-
-  auto* brave_shields_settings =
-      BraveShieldsSettingsServiceFactory::GetForProfile(
-          Profile::FromJavaObject(j_profile));
-  brave_shields_settings->SetAutoShredMode(
-      maybe_mode.value(),
-      GURL(base::android::ConvertJavaStringToUTF8(env, url)));
+  // FlyWeb A1 PENDING: AutoShred (BraveShieldsSettingsService) not in
+  // FlyWeb's brave-core; no-op.
 }
 
 jint JNI_BraveShieldsContentSettings_GetAutoShredMode(
     JNIEnv* env,
     const base::android::JavaRef<jstring>& url,
     const base::android::JavaRef<jobject>& j_profile) {
-  auto* brave_shields_settings =
-      BraveShieldsSettingsServiceFactory::GetForProfile(
-          Profile::FromJavaObject(j_profile));
-  const auto mode = brave_shields_settings->GetAutoShredMode(
-      GURL(base::android::ConvertJavaStringToUTF8(env, url)));
-
-  return brave_shields::traits::SettingTraits<
-      brave_shields::mojom::AutoShredMode>::To(mode);
+  // FlyWeb A1 PENDING: AutoShred not in FlyWeb's brave-core; return 0
+  // (AutoShredMode::NEVER in 1.98.63).
+  return 0;
 }
 
 bool JNI_BraveShieldsContentSettings_IsShredBrowsingHistoryEnabled(
     JNIEnv* env,
     const base::android::JavaRef<jobject>& j_profile) {
-  auto* brave_shields_settings =
-      BraveShieldsSettingsServiceFactory::GetForProfile(
-          Profile::FromJavaObject(j_profile));
-  return brave_shields_settings->IsShredBrowsingHistoryEnabled();
+  // FlyWeb A1 PENDING: ShredBrowsingHistory not in FlyWeb's brave-core.
+  return false;
 }
 
 void JNI_BraveShieldsContentSettings_SetShredBrowsingHistory(
     JNIEnv* env,
     bool enabled,
     const base::android::JavaRef<jobject>& j_profile) {
-  auto* brave_shields_settings =
-      BraveShieldsSettingsServiceFactory::GetForProfile(
-          Profile::FromJavaObject(j_profile));
-  brave_shields_settings->SetShredBrowsingHistory(enabled);
+  // FlyWeb A1 PENDING: ShredBrowsingHistory not in FlyWeb's brave-core;
+  // no-op.
 }
 
 }  // namespace android

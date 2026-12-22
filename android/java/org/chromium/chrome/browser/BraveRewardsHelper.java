@@ -99,8 +99,8 @@ public class BraveRewardsHelper implements LargeIconBridge.LargeIconCallback {
     private final Profile mProfile;
 
     public static boolean isRewardsEnabled() {
-        BraveRewardsNativeWorker worker = BraveRewardsNativeWorker.getInstance();
-        return worker != null && worker.isRewardsEnabled();
+        // FlyWeb: no rewards.
+        return false;
     }
 
     public static void resetRewards() {
@@ -174,24 +174,6 @@ public class BraveRewardsHelper implements LargeIconBridge.LargeIconCallback {
     public static boolean hasRewardsOnboardingModalShown() {
         return ChromeSharedPreferences.getInstance()
                 .readBoolean(PREF_REWARDS_ONBOARDING_MODAL, false);
-    }
-
-    public static boolean shouldShowRewardsOnboardingModalOnDay4() {
-        BraveRewardsNativeWorker braveRewardsNativeWorker = BraveRewardsNativeWorker.getInstance();
-        if (!hasRewardsOnboardingModalShown()
-                && (getNextRewardsOnboardingModalDate() > 0
-                        && System.currentTimeMillis() > getNextRewardsOnboardingModalDate())
-                && shouldShowBraveRewardsOnboardingModal()
-                && braveRewardsNativeWorker != null
-                && braveRewardsNativeWorker.isSupported()) {
-            if (isRewardsEnabled()) {
-                setRewardsOnboardingModalShown(true);
-                return false;
-            } else {
-                return true;
-            }
-        }
-        return false;
     }
 
     public static boolean shouldShowMiniOnboardingModal() {

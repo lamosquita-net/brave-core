@@ -10,6 +10,7 @@
 
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
+#include "build/build_config.h"
 
 namespace features {
 
@@ -20,6 +21,17 @@ BASE_DECLARE_FEATURE(kBraveOverrideDownloadDangerLevel);
 BASE_DECLARE_FEATURE(kBraveDayZeroExperiment);
 
 extern const base::FeatureParam<std::string> kBraveDayZeroExperimentVariant;
+
+// FlyWeb A1: Android features of brave-core 1.98.63 that its Android layer
+// reads through ChromeFeatureList.
+#if BUILDFLAG(IS_ANDROID)
+BASE_DECLARE_FEATURE(kBraveAndroidDynamicColorsByDefault);
+BASE_DECLARE_FEATURE(kBraveFreshNtpAfterIdleExperiment);
+BASE_DECLARE_FEATURE(kBraveCustomSearchEngines);
+BASE_DECLARE_FEATURE(kBraveAndroidTabGroupsSettings);
+extern const base::FeatureParam<std::string>
+    kBraveFreshNtpAfterIdleExperimentVariant;
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace features
 

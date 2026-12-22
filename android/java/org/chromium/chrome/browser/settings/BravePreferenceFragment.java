@@ -22,14 +22,15 @@ import androidx.preference.PreferenceScreen;
 import org.chromium.base.ContextUtils;
 import org.chromium.build.annotations.NonNull;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.BraveRewardsNativeWorker;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
-import org.chromium.chrome.browser.settings.developer.BraveRewardsDebugPreferences;
 
 public abstract class BravePreferenceFragment extends ChromeBaseSettingsFragment {
     protected static final int STORAGE_PERMISSION_EXPORT_REQUEST_CODE = 8000;
     protected static final int STORAGE_PERMISSION_IMPORT_REQUEST_CODE =
             STORAGE_PERMISSION_EXPORT_REQUEST_CODE + 1;
+    // FlyWeb: key of the removed BraveRewardsDebugPreferences screen.
+    private static final String BRAVE_REWARDS_DEBUG_PREFERENCES_KEY =
+            "brave_rewards_debug_preferences";
 
     @Override
     protected @NonNull PreferenceGroupAdapter onCreateAdapter(
@@ -67,14 +68,12 @@ public abstract class BravePreferenceFragment extends ChromeBaseSettingsFragment
     @Override
     public void onResume() {
         super.onResume();
-        BraveRewardsNativeWorker braveRewardsNativeWorker = BraveRewardsNativeWorker.getInstance();
-        if (braveRewardsNativeWorker == null || !braveRewardsNativeWorker.isSupported()) {
-            if (getPreferenceScreen() == null) return;
-            Preference braveRewardsDebugPreference =
-                    getPreferenceScreen().findPreference(BraveRewardsDebugPreferences.KEY);
-            if (braveRewardsDebugPreference != null) {
-                getPreferenceScreen().removePreference(braveRewardsDebugPreference);
-            }
+        // FlyWeb: no rewards; always drop the rewards debug entry.
+        if (getPreferenceScreen() == null) return;
+        Preference braveRewardsDebugPreference =
+                getPreferenceScreen().findPreference(BRAVE_REWARDS_DEBUG_PREFERENCES_KEY);
+        if (braveRewardsDebugPreference != null) {
+            getPreferenceScreen().removePreference(braveRewardsDebugPreference);
         }
     }
 

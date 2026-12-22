@@ -17,7 +17,8 @@ static jlong JNI_FilterListServiceFactory_GetInterfaceToFilterListService(
     const base::android::JavaRef<jobject>& profile_android) {
   auto* profile = Profile::FromJavaObject(profile_android);
   auto pending = brave_shields::FilterListServiceFactory::GetInstance()
-                     ->GetRemoteForProfile(profile);
+                     ->GetForContext(profile);  // FlyWeb: our name for it
+
 
   return static_cast<jlong>(pending.PassPipe().release().value());
 }

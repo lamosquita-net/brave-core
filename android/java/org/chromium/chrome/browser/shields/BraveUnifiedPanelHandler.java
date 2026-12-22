@@ -83,7 +83,6 @@ import org.chromium.chrome.browser.tab.TabFavicon;
 import org.chromium.chrome.browser.toolbar.bottom.BottomToolbarConfiguration;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
 import org.chromium.chrome.browser.util.ConfigurationUtils;
-import org.chromium.chrome.browser.webcompat_reporter.WebcompatReporterServiceFactory;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.url_formatter.UrlFormatter;
@@ -92,9 +91,6 @@ import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.widget.Toast;
 import org.chromium.url.GURL;
-import org.chromium.webcompat_reporter.mojom.ReportInfo;
-import org.chromium.webcompat_reporter.mojom.WebcompatCategoryItem;
-import org.chromium.webcompat_reporter.mojom.WebcompatReporterHandler;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -230,7 +226,6 @@ public class BraveUnifiedPanelHandler {
     private @Nullable TextView mViewScreenshotLink;
     private byte @Nullable [] mReportScreenshotBytes;
     private @Nullable String mSelectedReportCategory;
-    private @Nullable WebcompatReporterHandler mWebcompatReporterHandler;
 
     // Current state
     private @Nullable Profile mProfile;
@@ -826,7 +821,8 @@ public class BraveUnifiedPanelHandler {
                 }
             }
             if (mReportBrokenSiteSection != null) {
-                mReportBrokenSiteSection.setVisibility(View.VISIBLE);
+                // FlyWeb: no webcompat reporter, so the report section stays hidden.
+                mReportBrokenSiteSection.setVisibility(View.GONE);
             }
             if (mShieldsWarningSection != null) {
                 mShieldsWarningSection.setVisibility(View.GONE);
@@ -965,60 +961,7 @@ public class BraveUnifiedPanelHandler {
                     });
         }
 
-        if (mWebcompatReporterHandler == null && mProfile != null) {
-            mWebcompatReporterHandler =
-                    WebcompatReporterServiceFactory.getInstance()
-                            .getWebcompatReporterHandler(mProfile, null);
-        }
-
-        if (mWebcompatReporterHandler != null && mReportContactInput != null) {
-            final TextInputEditText contactInput = mReportContactInput;
-            mWebcompatReporterHandler.getBrowserParams(
-                    (contactInfo, contactInfoSaveFlag, components) -> {
-                        Activity activity = (Activity) mContext;
-                        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
-                            return;
-                        }
-                        if (contactInfo != null && !contactInfo.isEmpty()) {
-                            contactInput.setText(contactInfo);
-                        }
-                    });
-        }
-
-        if (mWebcompatReporterHandler != null
-                && mReportCategoryDropdown != null
-                && mContext != null) {
-            final AutoCompleteTextView dropdown = mReportCategoryDropdown;
-            var mContext = this.mContext;
-            mWebcompatReporterHandler.getWebcompatCategories(
-                    (categories) -> {
-                        Activity activity = (Activity) mContext;
-                        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
-                            return;
-                        }
-                        if (categories == null || categories.length == 0) {
-                            return;
-                        }
-                        List<String> displayNames = new ArrayList<>();
-                        List<String> categoryValues = new ArrayList<>();
-                        for (WebcompatCategoryItem cat : categories) {
-                            displayNames.add(cat.localizedTitle);
-                            categoryValues.add(cat.value);
-                        }
-                        ArrayAdapter<String> adapter =
-                                new ArrayAdapter<>(
-                                        mContext,
-                                        android.R.layout.simple_dropdown_item_1line,
-                                        displayNames);
-                        dropdown.setAdapter(adapter);
-                        dropdown.setOnItemClickListener(
-                                (parent, view, position, id) -> {
-                                    if (position >= 0 && position < categoryValues.size()) {
-                                        mSelectedReportCategory = categoryValues.get(position);
-                                    }
-                                });
-                    });
-        }
+        // FlyWeb: no webcompat reporter, so no contact info or categories to load.
 
         View cancelButton = panel.findViewById(R.id.report_cancel_button);
         if (cancelButton != null) {
@@ -1098,47 +1041,7 @@ public class BraveUnifiedPanelHandler {
     }
 
     private void submitBrokenSiteReport() {
-        if (mWebcompatReporterHandler == null || mUrl == null) {
-            return;
-        }
-
-        ReportInfo reportInfo = new ReportInfo();
-        reportInfo.channel = BraveVersionConstants.CHANNEL;
-        reportInfo.braveVersion = BraveVersionConstants.VERSION;
-        reportInfo.reportUrl =
-                Uri.parse(mUrl.getSpec())
-                        .buildUpon()
-                        .clearQuery()
-                        .fragment(null)
-                        .build()
-                        .toString();
-
-        if (mSelectedReportCategory != null) {
-            reportInfo.category = mSelectedReportCategory;
-        }
-        if (mReportDetailsInput != null && mReportDetailsInput.getText() != null) {
-            reportInfo.details = mReportDetailsInput.getText().toString();
-        }
-        if (mReportContactInput != null && mReportContactInput.getText() != null) {
-            reportInfo.contact = mReportContactInput.getText().toString();
-        }
-
-        if (mReportScreenshotCheckbox != null
-                && mReportScreenshotCheckbox.isChecked()
-                && mReportScreenshotBytes != null
-                && mReportScreenshotBytes.length > 0) {
-            reportInfo.screenshotPng = mReportScreenshotBytes;
-        }
-
-        mWebcompatReporterHandler.submitWebcompatReport(reportInfo);
-
-        if (mContext != null) {
-            Toast.makeText(
-                            mContext,
-                            mContext.getString(R.string.report_broken_site_panel_submitted),
-                            Toast.LENGTH_SHORT)
-                    .show();
-        }
+        // FlyWeb: there is no webcompat reporter; the report section is hidden.
         showMainPanel();
     }
 
@@ -1222,10 +1125,6 @@ public class BraveUnifiedPanelHandler {
         if (mFaviconHelper != null) {
             mFaviconHelper.destroy();
             mFaviconHelper = null;
-        }
-        if (mWebcompatReporterHandler != null) {
-            mWebcompatReporterHandler.close();
-            mWebcompatReporterHandler = null;
         }
     }
 

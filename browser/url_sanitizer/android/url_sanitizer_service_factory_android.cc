@@ -17,8 +17,9 @@ static jlong JNI_UrlSanitizerServiceFactory_GetInterfaceToUrlSanitizerService(
     const base::android::JavaRef<jobject>& profile_android) {
   auto* profile = Profile::FromJavaObject(profile_android);
   auto pending =
-      brave::URLSanitizerServiceFactory::GetInstance()->GetRemoteForProfile(
-          profile);
+      // FlyWeb: our factory names it GetForContext().
+      brave::URLSanitizerServiceFactory::GetInstance()->GetForContext(profile);
+
 
   return static_cast<jlong>(pending.PassPipe().release().value());
 }

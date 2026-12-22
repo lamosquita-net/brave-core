@@ -41,8 +41,6 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
-#include "brave/build/android/jni_headers/BraveQAPreferences_jni.h"
 #include "components/signin/public/base/account_consistency_method.h"
 #endif
 namespace {
@@ -83,13 +81,11 @@ void AdjustSyncServiceUrlForAndroid(std::string* brave_sync_service_url) {
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
-  bool b_use_staging_sync_server =
-      Java_BraveQAPreferences_isSyncStagingUsed(env);
-  if (b_use_staging_sync_server) {
-    *brave_sync_service_url = kBraveSyncServiceStagingURL;
-  }
+  // FlyWeb A1: brave-core 1.98.63 has no BraveQAPreferences (and so no
+  // "use the staging sync server" QA switch) on Android; FlyWeb's sync server
+  // is set at build time.
 }
+
 #endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace

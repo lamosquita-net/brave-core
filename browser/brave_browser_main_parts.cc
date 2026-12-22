@@ -35,7 +35,9 @@
 #include "components/sync/service/sync_user_settings.h"
 #include "content/public/browser/web_contents.h"
 #else
-#include "brave/browser/android/preferences/features.h"
+// FlyWeb A1: kBraveBackgroundVideoPlayback moved here in brave-core 1.98.63.
+#include "brave/browser/android/youtube_script_injector/features.h"
+
 #endif
 
 BraveBrowserMainParts::BraveBrowserMainParts(bool is_integration_test,

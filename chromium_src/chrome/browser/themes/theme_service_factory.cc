@@ -5,9 +5,11 @@
 
 #include "chrome/browser/themes/theme_service_factory.h"
 
+// FlyWeb A1: as in 1.98.63, BraveThemeService is not built on Android (see
+// brave/browser/themes/sources.gni), so Android keeps Chromium's ThemeService.
+#if !BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_ANDROID)
 #include "brave/browser/themes/brave_theme_service.h"
 
-#if !BUILDFLAG(IS_LINUX)
 #define BRAVE_THEMESERVICEFACTORY_BUILDSERVICEINSTANCEFOR \
   using ThemeService = BraveThemeService;
 #else
