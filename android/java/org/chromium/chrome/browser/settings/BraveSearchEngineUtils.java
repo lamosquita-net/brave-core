@@ -8,9 +8,7 @@ package org.chromium.chrome.browser.settings;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.BravePreferenceKeys;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
-import org.chromium.chrome.browser.onboarding.OnboardingPrefManager;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -41,37 +39,6 @@ public class BraveSearchEngineUtils {
             return;
         }
         initializeBraveSearchEngineStates(profile);
-    }
-
-    /**
-     * Sets Brave Search as the default for an install that came from the EEA Search Choice Screen.
-     * The install referrer resolves asynchronously, so this can run after the DSE was already
-     * initialized from the country default, which would otherwise ignore the user's choice.
-     */
-    public static void applySearchChoiceScreenDefault(@Nullable final Profile profile) {
-        if (profile == null) {
-            return;
-        }
-        if (ChromeSharedPreferences.getInstance()
-                .readBoolean(BravePreferenceKeys.DEFAULT_SEARCH_ENGINE_CHANGED, false)) {
-            // The referrer fetch is retried on later launches when it fails, for example when the
-            // Play Store service is unavailable. By then the user may have picked an engine, and
-            // that selection outranks the one made on the Search Choice Screen.
-            return;
-        }
-        final TemplateUrlService templateUrlService =
-                TemplateUrlServiceFactory.getForProfile(profile);
-        templateUrlService.runWhenLoaded(
-                () -> {
-                    TemplateUrl braveTemplateUrl =
-                            getTemplateUrlByShortName(profile, OnboardingPrefManager.BRAVE);
-                    if (braveTemplateUrl == null) {
-                        return;
-                    }
-                    setDSEPrefs(braveTemplateUrl, profile);
-                    setPrivateDSEPrefs(braveTemplateUrl);
-                    updateActiveDSE(profile, templateUrlService);
-                });
     }
 
     public static void initializeBraveSearchEngineStates(TabModelSelector tabModelSelector) {
@@ -128,16 +95,10 @@ public class BraveSearchEngineUtils {
             final TemplateUrlService templateUrlService =
                     TemplateUrlServiceFactory.getForProfile(profile);
 
-            String defaultSearchEngineName;
-
-            // If install originated from Search Choice Screen, set Brave Search as default
-            if (sharedPreferences.readBoolean(
-                    BravePreferenceKeys.SEARCH_CHOICE_SCREEN_INSTALL, false)) {
-                defaultSearchEngineName = OnboardingPrefManager.BRAVE;
-            } else {
-                TemplateUrl templateUrl = templateUrlService.getDefaultSearchEngineTemplateUrl();
-                defaultSearchEngineName = templateUrl.getShortName();
-            }
+            // FlyWeb A1: always the profile's default (DuckDuckGo), also for installs from the
+            // Search Choice Screen, where Brave set Brave Search.
+            TemplateUrl templateUrl = templateUrlService.getDefaultSearchEngineTemplateUrl();
+            String defaultSearchEngineName = templateUrl.getShortName();
 
             sharedPreferences.writeString(
                     BraveSearchEngineAdapter.STANDARD_DSE_SHORTNAME, defaultSearchEngineName);

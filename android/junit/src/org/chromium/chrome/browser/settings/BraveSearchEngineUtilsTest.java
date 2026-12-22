@@ -110,20 +110,20 @@ public class BraveSearchEngineUtilsTest {
     }
 
     @Test
-    public void testDefaultSearchEngineIsBraveWithSearchChoiceFlag() {
-        // When SEARCH_CHOICE_SCREEN_INSTALL flag is set to true
-        // the default search engine should be Brave Search
+    public void testSearchChoiceFlagDoesNotSelectBrave() {
+        // FlyWeb A1: even with SEARCH_CHOICE_SCREEN_INSTALL set, the default search engine stays
+        // the system default (Google in this mock), never Brave Search.
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(BravePreferenceKeys.SEARCH_CHOICE_SCREEN_INSTALL, true);
 
         BraveSearchEngineUtils.initializeDSEPrefsForTesting(mProfile);
 
         assertEquals(
-                OnboardingPrefManager.BRAVE,
+                GOOGLE_SEARCH_ENGINE,
                 ChromeSharedPreferences.getInstance()
                         .readString(BraveSearchEngineAdapter.STANDARD_DSE_SHORTNAME, ""));
         assertEquals(
-                OnboardingPrefManager.BRAVE,
+                GOOGLE_SEARCH_ENGINE,
                 ChromeSharedPreferences.getInstance()
                         .readString(BraveSearchEngineAdapter.PRIVATE_DSE_SHORTNAME, ""));
     }
@@ -181,26 +181,8 @@ public class BraveSearchEngineUtilsTest {
     }
 
     @Test
-    public void testApplySearchChoiceScreenDefaultKeepsUserSelection() {
-        // The referrer fetch is retried on later launches, by which point the user may have
-        // chosen an engine. That selection must win over the Search Choice Screen.
-        BraveSearchEngineUtils.initializeDSEPrefsForTesting(mProfile);
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(BravePreferenceKeys.DEFAULT_SEARCH_ENGINE_CHANGED, true);
-
-        BraveSearchEngineUtils.applySearchChoiceScreenDefault(mProfile);
-
-        assertEquals(
-                GOOGLE_SEARCH_ENGINE,
-                ChromeSharedPreferences.getInstance()
-                        .readString(BraveSearchEngineAdapter.STANDARD_DSE_SHORTNAME, ""));
-        verify(mTemplateUrlService, never()).setSearchEngine(BRAVE_KEYWORD);
-    }
-
-    @Test
     public void testNullProfileIsIgnored() {
         BraveSearchEngineUtils.initializeOnProfileAdded(null);
-        BraveSearchEngineUtils.applySearchChoiceScreenDefault(null);
 
         assertEquals(
                 "",
