@@ -5,6 +5,7 @@
 
 #include "brave/components/brave_shields/core/browser/ad_block_component_filters_provider.h"
 
+#include <iterator>
 #include <memory>
 #include <string>
 #include <utility>
@@ -12,6 +13,8 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/task/thread_pool.h"
+#include "base/time/time.h"
+#include "brave/components/brave_component_updater/browser/brave_on_demand_updater.h"
 #include "brave/components/brave_shields/core/browser/ad_block_component_installer.h"
 #include "brave/components/brave_shields/core/browser/ad_block_filters_provider.h"
 #include "brave/components/brave_shields/core/browser/ad_block_filters_provider_manager.h"
@@ -23,6 +26,12 @@ constexpr char kListFile[] = "list.txt";
 namespace brave_shields {
 
 namespace {
+
+// FlyWeb A1: waits before each new request for a list that is not installed
+// yet. After the last one, the periodic checks take over.
+constexpr base::TimeDelta kRetryDelays[] = {base::Seconds(30), base::Minutes(1),
+                                            base::Minutes(2), base::Minutes(4),
+                                            base::Minutes(8)};
 
 void AddNothingToFilterSet(rust::Box<adblock::FilterSet>*) {}
 
@@ -62,6 +71,7 @@ AdBlockComponentFiltersProvider::AdBlockComponentFiltersProvider(
         cus, base64_public_key, component_id_, title,
         base::BindRepeating(&AdBlockComponentFiltersProvider::OnComponentReady,
                             weak_factory_.GetWeakPtr()));
+    ScheduleRetryIfNotInstalled();
   }
 }
 
@@ -89,8 +99,31 @@ void AdBlockComponentFiltersProvider::UnregisterComponent() {
   }
 }
 
+void AdBlockComponentFiltersProvider::ScheduleRetryIfNotInstalled() {
+  if (IsInitialized() || retry_count_ >= std::size(kRetryDelays)) {
+    return;
+  }
+  // Unretained: the timer is owned by this provider, which is destroyed (and
+  // the timer with it) when the list is turned off.
+  retry_timer_.Start(
+      FROM_HERE, kRetryDelays[retry_count_],
+      base::BindOnce(&AdBlockComponentFiltersProvider::OnRetryTimer,
+                     base::Unretained(this)));
+}
+
+void AdBlockComponentFiltersProvider::OnRetryTimer() {
+  ++retry_count_;
+  if (IsInitialized()) {
+    return;
+  }
+  brave_component_updater::BraveOnDemandUpdater::GetInstance()->OnDemandUpdate(
+      component_id_);
+  ScheduleRetryIfNotInstalled();
+}
+
 void AdBlockComponentFiltersProvider::OnComponentReady(
     const base::FilePath& path) {
+  retry_timer_.Stop();
   base::FilePath old_path = component_path_;
   component_path_ = path;
 

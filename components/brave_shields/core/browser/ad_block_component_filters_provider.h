@@ -10,6 +10,7 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/timer/timer.h"
 #include "brave/components/brave_component_updater/browser/dat_file_util.h"
 #include "brave/components/brave_shields/core/browser/ad_block_filters_provider.h"
 
@@ -75,11 +76,19 @@ class AdBlockComponentFiltersProvider : public AdBlockFiltersProvider {
 
   void OnComponentReady(const base::FilePath&);
 
+  // FlyWeb A1: a list whose first download fails would otherwise wait for the
+  // next periodic check (minutes to hours) with Shields up but nothing loaded.
+  // While it has no version yet, ask for it again after growing delays.
+  void ScheduleRetryIfNotInstalled();
+  void OnRetryTimer();
+
   base::FilePath component_path_;
   std::string component_id_;
   uint8_t permission_mask_;
   const raw_ptr<component_updater::ComponentUpdateService>
       component_updater_service_;
+  size_t retry_count_ = 0;
+  base::OneShotTimer retry_timer_;
 
   base::WeakPtrFactory<AdBlockComponentFiltersProvider> weak_factory_{this};
 };
