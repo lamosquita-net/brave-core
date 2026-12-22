@@ -26,6 +26,7 @@
 #include "brave/components/commands/common/features.h"
 #else
 #include "brave/browser/brave_shields/filter_list_service_factory.h"
+#include "brave/browser/ntp_background/android/ntp_background_images_bridge.h"
 #endif
 
 #if BUILDFLAG(ENABLE_REQUEST_OTR)
@@ -45,6 +46,9 @@ void EnsureBrowserContextKeyedServiceFactoriesBuilt() {
 
 #if BUILDFLAG(IS_ANDROID)
   brave_shields::FilterListServiceFactory::GetInstance();
+  // FlyWeb A1: as in Brave 1.98.63. Without it the factory registers late, when the new tab page
+  // first asks for it, and DependencyManager dumps without crashing.
+  ntp_background_images::NTPBackgroundImagesBridgeFactory::GetInstance();
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
