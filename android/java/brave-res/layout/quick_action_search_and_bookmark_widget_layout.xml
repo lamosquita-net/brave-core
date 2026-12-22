@@ -70,8 +70,11 @@
             android:contentDescription="@string/button_new_incognito_tab"
             android:src="@drawable/brave_menu_new_private_tab"/>
 
+        <!-- FlyWeb A1: no Leo; hidden here too so the initial layout and the
+             widget picker preview never show it. -->
         <ImageButton
             android:id="@+id/ibLeo"
+            android:visibility="gone"
             style="@style/QuickActionSearchWidgetSmallButton"
             android:layout_marginHorizontal="@dimen/quick_action_search_widget_small_button_horizontal_margin"
             android:contentDescription="@string/ask_leo_auto_suggestion"
