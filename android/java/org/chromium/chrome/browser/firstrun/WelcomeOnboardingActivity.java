@@ -276,9 +276,10 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase
 
         // FlyWeb: no P3A; treat it as managed so its toggle is not offered.
         mIsP3aManaged = true;
-        mIsCrashReportingManaged =
-                !PrivacyPreferencesManagerImpl.getInstance()
-                        .isUsageAndCrashReportingPermittedByPolicy();
+        // FlyWeb A1: no crash reports either (see getCrashReportingPreference()), so the
+        // "Help improve FlyWeb" page is not offered: with both managed, onRequestPageChange()
+        // finishes the onboarding instead of showing it. BraveActivity keeps the consent off.
+        mIsCrashReportingManaged = true;
 
         if (!mIsCrashReportingManaged) {
             if (!mHasRestoredState) {
@@ -362,7 +363,8 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase
         if (PackageUtils.isFirstInstall(this)
                 && !OnboardingPrefManager.getInstance().isP3aCrashReportingMessageShown()) {
             // FlyWeb: crash reports are off by default (as on desktop, where the
-            // pref defaults to false); they are never uploaded anyway.
+            // pref defaults to false). They are never uploaded: MinidumpUploader has no
+            // crash URL and BraveHttpURLConnectionFactoryImpl opens no connection.
             setMetricsReportingConsent(false, true);
             return false;
         }

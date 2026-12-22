@@ -398,14 +398,9 @@ public class BravePrivacySettings extends PrivacySettings {
         removePreferenceIfPresent(PREF_SEND_P3A);
         mSendP3A = null;
 
-        // Hide crash reporting setting if it's disabled by policy
-        if (!mPrivacyPrefManager.isUsageAndCrashReportingPermittedByPolicy()) {
-            removePreferenceIfPresent(PREF_SEND_CRASH_REPORTS);
-            mSendCrashReports = null;
-        } else {
-            mSendCrashReports = (ChromeSwitchPreference) findPreference(PREF_SEND_CRASH_REPORTS);
-            mSendCrashReports.setOnPreferenceChangeListener(this);
-        }
+        // FlyWeb A1: no crash reports (they are never uploaded), so no switch for them.
+        removePreferenceIfPresent(PREF_SEND_CRASH_REPORTS);
+        mSendCrashReports = null;
 
         // FlyWeb: no Brave usage ping (its local state pref is not registered,
         // as on desktop); the row is removed.
@@ -1005,11 +1000,8 @@ public class BravePrivacySettings extends PrivacySettings {
                     indexData.removeEntryForKey(frag, PREF_SPONSORED_ADS_ENABLED);
                     indexData.removeEntryForKey(frag, PREF_SPONSORED_ADS_LEARN_MORE);
 
-                    // Policy-based removals
-                    if (!PrivacyPreferencesManagerImpl.getInstance()
-                            .isUsageAndCrashReportingPermittedByPolicy()) {
-                        indexData.removeEntryForKey(frag, PREF_SEND_CRASH_REPORTS);
-                    }
+                    // FlyWeb A1: no crash reports switch.
+                    indexData.removeEntryForKey(frag, PREF_SEND_CRASH_REPORTS);
                     // FlyWeb: no usage ping.
                     indexData.removeEntryForKey(frag, PREF_BRAVE_STATS_USAGE_PING);
 

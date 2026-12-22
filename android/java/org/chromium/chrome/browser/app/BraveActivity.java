@@ -108,6 +108,8 @@ import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthController;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthManager;
 import org.chromium.chrome.browser.informers.BraveSyncAccountDeletedInformer;
 import org.chromium.chrome.browser.lifetime.ApplicationLifetime;
+import org.chromium.chrome.browser.metrics.ChangeMetricsReportingStateCalledFrom;
+import org.chromium.chrome.browser.metrics.UmaSessionStats;
 import org.chromium.chrome.browser.multiwindow.BraveMultiWindowUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
@@ -126,6 +128,7 @@ import org.chromium.chrome.browser.preferences.website.BraveShieldsContentSettin
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesSettingsBridge;
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesState;
 import org.chromium.chrome.browser.privacy.settings.BravePrivacySettings;
+import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.rate.BraveRateDialogFragment;
@@ -676,6 +679,13 @@ public abstract class BraveActivity extends ChromeActivity
         // }
 
         BraveSyncAccountDeletedInformer.show();
+
+        // FlyWeb A1: no crash reports, and no switch or onboarding page to turn them on.
+        // Withdraw a consent given before (older builds offered both), so it stays off.
+        if (PrivacyPreferencesManagerImpl.getInstance().isUsageAndCrashReportingPermittedByUser()) {
+            UmaSessionStats.changeMetricsReportingState(
+                    false, ChangeMetricsReportingStateCalledFrom.UI_SETTINGS);
+        }
 
         // FlyWeb A1: no retention notifications (RetentionNotificationUtil) on first run.
 

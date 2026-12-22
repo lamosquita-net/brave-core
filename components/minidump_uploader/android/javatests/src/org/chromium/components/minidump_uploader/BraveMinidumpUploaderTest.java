@@ -29,7 +29,7 @@ public class BraveMinidumpUploaderTest {
     private File mUploadTestFile;
 
     // Returns a fixed HTTP error code, without overriding the URL — used to verify
-    // that upload() reaches the HTTP layer under Brave's real sCrashUrlString value.
+    // that upload() never reaches the HTTP layer with the real sCrashUrlString value.
     private static class ErrorCodeHttpURLConnectionFactory implements HttpURLConnectionFactory {
         private final int mErrorCode;
 
@@ -55,8 +55,8 @@ public class BraveMinidumpUploaderTest {
     @Before
     public void setUp() throws IOException {
         // Do NOT call setCrashUrlStringForTesting — we intentionally exercise the real
-        // Brave-patched value so that a future upstream change that nulls the field (or
-        // adds a new precondition) turns into a red test rather than a silent breakage.
+        // value, so that a URL coming back (for example in a rebase) turns into a red test
+        // rather than crash reports silently leaving the device.
         mUploadTestFile = new File(mTestRule.getCrashDir(), "crashFile");
         CrashTestRule.setUpMinidumpFile(mUploadTestFile, MinidumpUploaderTestConstants.BOUNDARY);
     }
@@ -66,19 +66,19 @@ public class BraveMinidumpUploaderTest {
         mUploadTestFile.delete();
     }
 
+    // FlyWeb A1: no crash server, so there is no URL (chromium MinidumpUploader.java).
     @Test
-    public void testCrashUrlStringIsBraveEndpoint() {
-        Assert.assertEquals("https://cr.brave.com", MinidumpUploader.sCrashUrlString);
+    public void testCrashUrlStringIsNull() {
+        Assert.assertNull(MinidumpUploader.sCrashUrlString);
     }
 
     @Test
-    public void testUploadReachesHttpLayer() {
-        // If sCrashUrlString is null/empty, or upstream adds a new gate inside upload(),
-        // this will return isFailure() instead of isUploadError() and the test will fail.
+    public void testUploadNeverReachesHttpLayer() {
+        // Even with a factory that would answer, upload() stops before opening a connection.
         MinidumpUploader uploader =
                 new MinidumpUploader(new ErrorCodeHttpURLConnectionFactory(500));
         MinidumpUploader.Result result = uploader.upload(mUploadTestFile);
-        Assert.assertTrue(result.isUploadError());
-        Assert.assertEquals(500, result.errorCode());
+        Assert.assertTrue(result.isFailure());
+        Assert.assertFalse(result.isUploadError());
     }
 }
