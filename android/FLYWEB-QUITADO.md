@@ -430,3 +430,18 @@ El escritorio ve el mismo contenido que se comprobó el 20-12 (gn y objetos).
 
 **No son de A1:** `chromium_src/base/feature_list.cc` y `chromium_src/media/base/supported_types.cc` tienen cambios sin
 commit («piloto P1») que están igual en el árbol de escritorio. Quedan fuera de los parches de A1.
+
+**Recursos de Android obsoletos (parche 11, COORDINACIÓN-67, 22-12).** `updateBranding` copiaba a chromium 16 recursos
+de brave-core que en 156 rompen la compilación de los recursos: 14 porque ningún `BUILD.gn` los lista, y 2 porque
+pisaban ficheros de chromium con versiones viejas. Se quitan 15 de brave-core y, en `copyAndroidResourceMapping`, sus
+5 carpetas (translate, content/public, touch_to_fill, omnibox y widget):
+- **Sin objetivo** (chromium 156 ya no los tiene, o los movió):
+  - 5× `ic_search.png` (content/public);
+  - `omnibox_https_valid_refresh.xml`;
+  - `star_outline_24dp.xml`;
+  - 5× `infobar_translate_compact.png`;
+  - `touch_to_fill_header_item.xml` (156 lo pasó a `common/android`).
+- **Pisaban chromium:** `toolbar_hairline.xml`, que usa `@macro/divider_line_bg_color` (no existe en 156), y
+  `default_text_color_on_accent1_list.xml`.
+- **Se queda** `brave_radio_button_with_description_right.xml`: es de un objetivo propio de brave
+  (`components/browser_ui/widget/android`). Solo se quita la copia a chromium, que lo duplicaba.
