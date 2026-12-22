@@ -837,8 +837,9 @@ test("brave_browser_tests") {
         "${target_gen_dir}/brave_browser_tests_manifest/AndroidManifest.xml"
     android_manifest_dep = ":brave_browser_tests_manifest"
 
-    data = [
+    data += [
       "$root_out_dir/brave_resources.pak",
+
       "$root_gen_dir/chrome/android/chrome_apk_paks/chrome_100_percent.pak",
       "$root_gen_dir/chrome/android/chrome_apk_paks/locales/en-US.pak",
       "$root_gen_dir/chrome/android/chrome_apk_paks/resources.pak",
@@ -849,16 +850,24 @@ test("brave_browser_tests") {
       "//chrome/test/data",
     ]
 
-    deps -= android_test_exception_deps
+    # FlyWeb A1: filter_exclude en vez de -=, porque FlyWeb ya quitó parte de esas pruebas.
+    _a1_deps = filter_exclude(deps, android_test_exception_deps)
+    deps = []
+    deps = _a1_deps
     deps += android_only_test_deps
-    sources -= android_test_exception_sources
+    _a1_sources = filter_exclude(sources, android_test_exception_sources)
+    sources = []
+    sources = _a1_sources
+
+
     sources += android_only_test_sources
   }
 }
 
 # All in this section is for running instrumentation java tests
 if (is_android) {
-  brave_public_test_manifest_package = "com.brave.browser.tests"
+  brave_public_test_manifest_package = "net.lamosquita.flyweb.tests"
+
 
   brave_public_test_apk_manifest =
       "$root_gen_dir/brave_public_test_apk_manifest/AndroidManifest.xml"
@@ -871,7 +880,8 @@ if (is_android) {
     variables += [
       "manifest_package=$brave_public_test_manifest_package",
       "min_sdk_version=19",
-      "target_sdk_version=$android_sdk_version",
+      "target_sdk_version=$default_target_sdk_version",  # FlyWeb A1: android_sdk_version ya no existe
+
     ]
   }
 

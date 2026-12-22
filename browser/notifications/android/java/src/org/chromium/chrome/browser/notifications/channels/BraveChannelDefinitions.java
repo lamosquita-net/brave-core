@@ -21,7 +21,9 @@ public class BraveChannelDefinitions {
     public static class ChannelId {
         public static final String BRAVE_ADS = "com.brave.browser.ads";
         public static final String BRAVE_ADS_BACKGROUND = "com.brave.browser.ads.background";
-        public static final String BRAVE_BROWSER = "com.brave.browser";
+        // FlyWeb A1: notification channel named after our application id.
+        public static final String BRAVE_BROWSER = "net.lamosquita.flyweb";
+
     }
 
     public static class ChannelGroupId {
