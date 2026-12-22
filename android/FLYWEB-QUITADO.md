@@ -48,8 +48,11 @@ está en `porte/bloques/06-quita-referencias-ausentes.lista.txt`. Por grupos:
 - **Leo (resuelto, 19-12)**: ya está `@brave/leo` c5f9c8f7, la de 1.98.63, bajada de GitHub. Los
   iconos de `nala/icons.gni` y los colores compuestos de `nala/BUILD.gn` vuelven a estar como en 1.98.63; se ha quitado
   `flyweb_strip_leading_blank.py`.
-  - **Para la rama:** `brave/package.json` sigue pidiendo leo d8705079 y **no se toca** por ahora (COORDINACIÓN-67,
-    19-12): pasar a c5f9c8f7 cambia el escritorio (svelte 5, pnpm) y se estudia aparte al llevar el porte a rama.
+  - **Para la rama (parche 8, 22-12):** `brave/package.json` pide leo c5f9c8f7 y `package-lock.json` se ha regenerado
+    con `npm install` por la vía normal (COORDINACIÓN-67, 22-12). Su `prepare` usa pnpm 11.27.0. Además de
+    Leo, el lock sube diez paquetes que Leo comparte con el resto de brave (entre ellos postcss 8.5.35, tslib 2.8.1,
+    fast-glob 3.3.3 y magic-string 0.30.21) y quita cssesc. En escritorio esto cambia svelte (de 4 a 5) y pnpm, y se
+    estudia aparte.
   - **Solo en Android:** `brave/ui/webui/resources/BUILD.gn` quita `social-dribbble.svg`, que la nueva leo ya no trae
     y no usa nadie. Con leo nueva en escritorio también habría que quitarlo.
 - **Pruebas**: el grupo `brave_tests` no se genera en Android (`brave/BUILD.gn`).
@@ -104,6 +107,12 @@ dejado **con un comportamiento por defecto** en vez de quitarlas. Hay que portar
 | brave_first_party_storage_cleaner_utils.cc | EnforceSiteDataCleanup | nada | BraveShieldsTabHelper::EnforceSiteDataCleanup (limpiar los datos de primera parte del sitio) |
 | brave_first_party_storage_cleaner_utils.cc | TriggerCurrentAppStateNotification | nada | EphemeralStorageService::TriggerCurrentAppStateNotification (avisar al pasar a segundo plano) |
 | ntp_background_images_bridge.cc | getCurrentWallpaper | null: la NTP de Android sale sin fondo | sin imágenes de Brave, igual que escritorio. Falta el **fondo propio del usuario** en Android (escritorio lo da como URL chrome://; Android espera un fichero). No es de privacidad |
+
+Pendiente, sin tocar todavía (COORDINACIÓN-67, 22-12):
+- **Recorrido de estadísticas de la nueva pestaña** (`HighlightDialogFragment`): se queda, pero su «Learn more» abre un
+  tutorial de brave.com (`NTP_TUTORIAL_PAGE`). Hay que quitarlo o cambiarlo por uno propio.
+- **«This is your first ad»** (`BraveOnboardingNotification`): aviso de Recompensas, que FlyWeb no tiene. Lo enseña
+  `OnboardingPrefManager`; no pasa por `RetentionNotificationUtil`.
 
 Cerrado: el **servidor de sync de pruebas** (`brave_main_delegate.cc`) era solo un interruptor de desarrollo de Brave
 (BraveQAPreferences, que 1.98.63 ya no tiene). FlyWeb usa siempre el servidor de sync de compilación; no cambia nada
