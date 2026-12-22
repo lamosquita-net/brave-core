@@ -864,14 +864,17 @@ public abstract class BraveActivity extends ChromeActivity
     }
 
     private void setBraveAsDefaultPrivateMode() {
+        // FlyWeb A1: private tabs start with the same engine as normal ones (DuckDuckGo, see
+        // FlyWebDefaultSearchEngine()), as SetBraveAsDefaultPrivateSearchProvider() does on
+        // desktop, instead of Brave Search.
         Runnable onTemplateUrlServiceReady =
                 () -> {
                     if (isActivityFinishingOrDestroyed()) return;
-                    TemplateUrl braveTemplateUrl =
-                            BraveSearchEngineUtils.getTemplateUrlByShortName(
-                                    getCurrentProfile(), OnboardingPrefManager.BRAVE);
-                    if (braveTemplateUrl != null) {
-                        BraveSearchEngineUtils.setPrivateDSEPrefs(braveTemplateUrl);
+                    TemplateUrl defaultTemplateUrl =
+                            TemplateUrlServiceFactory.getForProfile(getCurrentProfile())
+                                    .getDefaultSearchEngineTemplateUrl();
+                    if (defaultTemplateUrl != null) {
+                        BraveSearchEngineUtils.setPrivateDSEPrefs(defaultTemplateUrl);
                     }
                 };
         TemplateUrlServiceFactory.getForProfile(getCurrentProfile())
