@@ -5,7 +5,6 @@
 
 package org.chromium.chrome.browser.notifications.retention;
 
-import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -22,8 +21,6 @@ import org.chromium.chrome.browser.local_database.DatabaseHelper;
 import org.chromium.chrome.browser.notifications.channels.BraveChannelDefinitions;
 import org.chromium.chrome.browser.onboarding.OnboardingPrefManager;
 
-import java.util.Calendar;
-import java.util.Date;
 import java.util.Map;
 
 public class RetentionNotificationUtil {
@@ -219,75 +216,18 @@ public class RetentionNotificationUtil {
         return "";
     }
 
-    public static void scheduleNotification(Context context, String notificationType) {
-        RetentionNotification retentionNotification = getNotificationObject(notificationType);
-        Intent notificationIntent = new Intent(context, RetentionNotificationPublisher.class);
-        notificationIntent.putExtra(NOTIFICATION_TYPE, notificationType);
-        PendingIntent pendingIntent =
-                PendingIntent.getBroadcast(
-                        context,
-                        retentionNotification.getNotificationId(),
-                        notificationIntent,
-                        0 | IntentUtils.getPendingIntentMutabilityFlag(false));
-        Calendar calendar = Calendar.getInstance();
-        calendar.setTimeInMillis(System.currentTimeMillis());
-        calendar.add(Calendar.MINUTE, retentionNotification.getNotificationTime());
-
-        Date date = calendar.getTime();
-        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        assert alarmManager != null;
-        alarmManager.set(AlarmManager.RTC_WAKEUP, date.getTime(), pendingIntent);
-    }
+    // FlyWeb A1: FlyWeb sends no notifications to bring people back (Brave's retention ones at 3 h,
+    // 24 h and 6, 10, 30 and 35 days, the weekly stats one and the dormant users ones). Every
+    // caller goes through these, so no alarm is ever set, also after an upgrade.
+    public static void scheduleNotification(Context context, String notificationType) {}
 
     public static void scheduleNotificationWithTime(
-            Context context, String notificationType, long timeInMilliseconds) {
-        RetentionNotification retentionNotification = getNotificationObject(notificationType);
-        Intent notificationIntent = new Intent(context, RetentionNotificationPublisher.class);
-        notificationIntent.putExtra(NOTIFICATION_TYPE, notificationType);
-        PendingIntent pendingIntent =
-                PendingIntent.getBroadcast(
-                        context,
-                        retentionNotification.getNotificationId(),
-                        notificationIntent,
-                        0 | IntentUtils.getPendingIntentMutabilityFlag(false));
-        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        assert alarmManager != null;
-        alarmManager.set(AlarmManager.RTC_WAKEUP, timeInMilliseconds, pendingIntent);
-    }
+            Context context, String notificationType, long timeInMilliseconds) {}
 
-    public static void scheduleNotificationForEverySunday(Context context, String notificationType) {
-        RetentionNotification retentionNotification = getNotificationObject(notificationType);
-        Calendar currentDate = Calendar.getInstance();
-        while (currentDate.get(Calendar.DAY_OF_WEEK) != Calendar.SUNDAY) {
-            currentDate.add(Calendar.DATE, 1);
-        }
-        currentDate.set(Calendar.HOUR_OF_DAY, 9);
-        currentDate.set(Calendar.MINUTE, 45);
-        currentDate.set(Calendar.SECOND, 0);
-        currentDate.set(Calendar.MILLISECOND, 0);
+    public static void scheduleNotificationForEverySunday(
+            Context context, String notificationType) {}
 
-        Intent notificationIntent = new Intent(context, RetentionNotificationPublisher.class);
-        notificationIntent.putExtra(NOTIFICATION_TYPE, notificationType);
-        PendingIntent pendingIntent =
-                PendingIntent.getBroadcast(
-                        context,
-                        retentionNotification.getNotificationId(),
-                        notificationIntent,
-                        0 | IntentUtils.getPendingIntentMutabilityFlag(false));
-        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        assert am != null;
-        am.setRepeating(AlarmManager.RTC_WAKEUP, currentDate.getTimeInMillis(), AlarmManager.INTERVAL_DAY * 7, pendingIntent);
-    }
-
-    public static void scheduleDormantUsersNotifications(Context context) {
-        scheduleNotificationWithTime(context, DORMANT_USERS_DAY_14,
-                OnboardingPrefManager.getInstance().getDormantUsersNotificationTime(
-                        DORMANT_USERS_DAY_14));
-        RetentionNotificationUtil.scheduleNotificationWithTime(context, DORMANT_USERS_DAY_25,
-                OnboardingPrefManager.getInstance().getDormantUsersNotificationTime(
-                        DORMANT_USERS_DAY_25));
-        RetentionNotificationUtil.scheduleNotificationWithTime(context, DORMANT_USERS_DAY_40,
-                OnboardingPrefManager.getInstance().getDormantUsersNotificationTime(
-                        DORMANT_USERS_DAY_40));
-    }
+    // FlyWeb A1: no "come back" notifications for dormant users. Every caller (first run, package
+    // upgrade, the dialog and the QA switch) goes through here, so nothing is ever scheduled.
+    public static void scheduleDormantUsersNotifications(Context context) {}
 }

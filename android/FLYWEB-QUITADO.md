@@ -381,9 +381,27 @@ Las autoridades del manifiesto salen del paquete. Quedan `com.brave` solo en dos
 notificación de anuncios (`BRAVE_ADS*`), que no se crean. **Prueba:** APK instalado como
 `net.lamosquita.flyweb.debug`, bienvenida, aviso con el icono, 14 apartados de Ajustes y contraseñas en tres
 instalaciones limpias (guarda al primer «Save», 1 fila en `Login Data`, «Use saved password?» al volver). Logcat sin
-caídas. Sin cambiar: con el paquete de producción, Brave programa sus avisos de «usuarios inactivos»
-(`BraveActivity`, `RetentionNotificationUtil`); en debug, solo si
-`isDormantUsersEngagementEnabled()`. Queda anotado para la interfaz propia.
+caídas.
+
+**Sin avisos para que la gente vuelva (COORDINACIÓN-67, 22-12).** Brave programa con `AlarmManager` avisos de
+`RetentionNotificationPublisher`: en la primera ejecución, con cualquier paquete, a las 3 h y 24 h (estadísticas), a
+los 6 días («marketing») y a los 10, 30 y 35 días (Recompensas); uno semanal los domingos cuando el recorrido de
+estadísticas de la nueva pestaña (`HighlightDialogFragment`) las enciende; y los de «usuarios inactivos» a los 14, 25
+y 40 días, en la primera ejecución y al actualizar, con el paquete de producción o el interruptor de QA
+`dormant_users_engagement`. Ahora:
+- en `RetentionNotificationUtil`, las cuatro funciones que programan (`scheduleNotification`,
+  `scheduleNotificationWithTime`, `scheduleNotificationForEverySunday` y `scheduleDormantUsersNotifications`) están
+  vacías. Todas las llamadas pasan por ellas, también las que reprograman desde `RetentionNotificationPublisher`;
+- se quitan las llamadas: el bloque de la primera ejecución y el de inactivos en `BraveActivity`, el de inactivos en
+  `BravePackageReplacedBroadcastReceiver` y el semanal en `HighlightDialogFragment`.
+- `HighlightDialogFragment` se queda: es el recorrido que resalta los contadores de la nueva pestaña, enciende las
+  estadísticas de Brave y puede abrir un tutorial; solo pierde el aviso semanal.
+Solo Java de Android; las notificaciones normales (descargas, avisos web, multimedia, privadas) no cambian.
+**Prueba**, instalación limpia en el emulador (`prueba-inactivos.sh`): con el APK anterior, 6 alarmas de
+`RetentionNotificationPublisher` tras el primer arranque; con este, 0, y 0 tras encender el interruptor de QA y
+reinstalar encima. El aviso de una página (`prueba-marca.sh`) sigue llegando. Logcat sin caídas. El semanal y el
+camino del paquete de producción no se han podido ejercitar; ahí la comprobación es del código.
+**Sin tocar:** `BraveOnboardingNotification` («This is your first ad» de Recompensas), que no pasa por `RetentionNotificationUtil`.
 
 **Parches de chromium que el escritorio ya tenía en `brave/patches`.** El bloque 02 puso en el árbol de chromium la
 versión de 1.98.63 de 15 ficheros que en escritorio ya llevan un parche de `brave/patches`, pero sin tocar esos

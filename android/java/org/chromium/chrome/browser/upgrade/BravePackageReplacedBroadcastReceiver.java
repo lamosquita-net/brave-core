@@ -10,9 +10,6 @@ import android.content.Context;
 import android.content.Intent;
 
 import org.chromium.base.BravePreferenceKeys;
-import org.chromium.chrome.browser.BraveConstants;
-import org.chromium.chrome.browser.notifications.retention.RetentionNotificationUtil;
-import org.chromium.chrome.browser.onboarding.OnboardingPrefManager;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 
 /**
@@ -28,16 +25,8 @@ public final class BravePackageReplacedBroadcastReceiver extends BroadcastReceiv
         try {
             ChromeSharedPreferences.getInstance()
                     .writeInt(BravePreferenceKeys.BRAVE_APP_OPEN_COUNT, 0);
-            // Set dormant users notifications
-            if (OnboardingPrefManager.getInstance().isDormantUsersEngagementEnabled()
-                    || context.getPackageName().equals(
-                            BraveConstants.BRAVE_PRODUCTION_PACKAGE_NAME)) {
-                OnboardingPrefManager.getInstance().setDormantUsersPrefs();
-                if (!OnboardingPrefManager.getInstance().isDormantUsersNotificationsStarted()) {
-                    RetentionNotificationUtil.scheduleDormantUsersNotifications(context);
-                    OnboardingPrefManager.getInstance().setDormantUsersNotificationsStarted(true);
-                }
-            }
+            // FlyWeb A1: no dormant users notifications (RetentionNotificationUtil), not even with
+            // the production package.
         } catch (Exception exc) {
             // Sometimes the pref is not registered yet in the app
         }

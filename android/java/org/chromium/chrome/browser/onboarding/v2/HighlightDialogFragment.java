@@ -27,7 +27,6 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.BraveConstants;
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.brave_stats.BraveStatsUtil;
-import org.chromium.chrome.browser.notifications.retention.RetentionNotificationUtil;
 import org.chromium.chrome.browser.onboarding.OnboardingPrefManager;
 
 import java.util.Arrays;
@@ -176,8 +175,7 @@ public class HighlightDialogFragment extends DialogFragment {
                     if (mViewpager != null) {
                         if (!OnboardingPrefManager.getInstance().isBraveStatsEnabled()) {
                             OnboardingPrefManager.getInstance().setBraveStatsEnabled(true);
-                            RetentionNotificationUtil.scheduleNotificationForEverySunday(
-                                    getActivity(), RetentionNotificationUtil.EVERY_SUNDAY);
+                            // FlyWeb A1: no weekly stats notification (RetentionNotificationUtil).
                             if (mOnboardingV2PagerAdapter != null) {
                                 mOnboardingV2PagerAdapter.notifyDataSetChanged();
                             }

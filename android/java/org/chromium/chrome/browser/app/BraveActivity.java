@@ -677,15 +677,7 @@ public abstract class BraveActivity extends ChromeActivity
 
         BraveSyncAccountDeletedInformer.show();
 
-        if (!OnboardingPrefManager.getInstance().isOneTimeNotificationStarted() && isFirstInstall) {
-            RetentionNotificationUtil.scheduleNotification(this, RetentionNotificationUtil.HOUR_3);
-            RetentionNotificationUtil.scheduleNotification(this, RetentionNotificationUtil.HOUR_24);
-            RetentionNotificationUtil.scheduleNotification(this, RetentionNotificationUtil.DAY_6);
-            RetentionNotificationUtil.scheduleNotification(this, RetentionNotificationUtil.DAY_10);
-            RetentionNotificationUtil.scheduleNotification(this, RetentionNotificationUtil.DAY_30);
-            RetentionNotificationUtil.scheduleNotification(this, RetentionNotificationUtil.DAY_35);
-            OnboardingPrefManager.getInstance().setOneTimeNotificationStarted(true);
-        }
+        // FlyWeb A1: no retention notifications (RetentionNotificationUtil) on first run.
 
         if (isFirstInstall
                 && ChromeSharedPreferences.getInstance()
@@ -699,15 +691,8 @@ public abstract class BraveActivity extends ChromeActivity
 
         checkFingerPrintingOnUpgrade(isFirstInstall);
         // FlyWeb: no VPN subscription checks and no Brave Origin subscription refresh.
-        if (isFirstInstall
-                && (OnboardingPrefManager.getInstance().isDormantUsersEngagementEnabled()
-                        || getPackageName().equals(BraveConstants.BRAVE_PRODUCTION_PACKAGE_NAME))) {
-            OnboardingPrefManager.getInstance().setDormantUsersPrefs();
-            if (!OnboardingPrefManager.getInstance().isDormantUsersNotificationsStarted()) {
-                RetentionNotificationUtil.scheduleDormantUsersNotifications(this);
-                OnboardingPrefManager.getInstance().setDormantUsersNotificationsStarted(true);
-            }
-        }
+        // FlyWeb A1: no dormant users notifications (RetentionNotificationUtil), not even with the
+        // production package.
         mNativeInitialized = true;
 
         if (countryCode.equals(BraveConstants.INDIA_COUNTRY_CODE)
