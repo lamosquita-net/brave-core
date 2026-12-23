@@ -13,11 +13,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ui.favicon.FaviconUtils;
 import org.chromium.components.favicon.LargeIconBridge;
-import org.chromium.components.favicon.LargeIconBridge.GoogleFaviconServerCallback;
-import org.chromium.components.favicon.LargeIconBridge.LargeIconCallback;
 import org.chromium.components.search_engines.TemplateUrlService;
-import org.chromium.net.NetworkTrafficAnnotationTag;
-import org.chromium.url.GURL;
 
 import java.util.Set;
 
@@ -89,53 +85,17 @@ public class CustomSearchEnginesManager {
         return isUpdated;
     }
 
+    // FlyWeb A1: no network for logos. Brave asked Google's favicon server (t0.gstatic.com) for
+    // every custom engine; the user adds them, so none has a logo in the app and all of them get
+    // the generic favicon.
     public void loadSearchEngineLogo(
             LargeIconBridge largeIconBridge,
             TemplateUrlService templateUrlService,
             ImageView logoView,
             String searchKeyword) {
         Context context = ContextUtils.getApplicationContext();
-        GURL faviconUrl =
-                new GURL(templateUrlService.getSearchEngineUrlFromTemplateUrl(searchKeyword));
         int uiElementSizeInPx = 24;
         logoView.setImageBitmap(
                 FaviconUtils.createGenericFaviconBitmap(context, uiElementSizeInPx, null));
-        LargeIconCallback onFaviconAvailable =
-                (icon, fallbackColor, isFallbackColorDefault, iconType) -> {
-                    if (icon != null) {
-                        logoView.setImageBitmap(icon);
-                    }
-                };
-        GoogleFaviconServerCallback googleServerCallback =
-                (status) -> {
-                    largeIconBridge.touchIconFromGoogleServer(faviconUrl);
-                    largeIconBridge.getLargeIconForUrl(
-                            faviconUrl,
-                            /* minSizePx= */ 1,
-                            /* desiredSizePx= */ uiElementSizeInPx,
-                            onFaviconAvailable);
-                };
-        NetworkTrafficAnnotationTag trafficAnnotation =
-                NetworkTrafficAnnotationTag.createComplete(
-                        "brave_custom_search_engine_favicon",
-                        "semantics {"
-                                + "  sender: 'Custom Search Engine Settings'"
-                                + "  description: 'Fetches favicon for user-added custom search"
-                                + " engines from Google favicon service.'"
-                                + "  trigger: 'User opens the Custom Search Engines settings"
-                                + " list.'"
-                                + "  data: 'The URL of the custom search engine added by the"
-                                + " user.'"
-                                + "  destination: GOOGLE_OWNED_SERVICE"
-                                + "}"
-                                + "policy {"
-                                + "  cookies_allowed: NO"
-                                + "  policy_exception_justification: 'Not implemented.'"
-                                + "}");
-        largeIconBridge.getLargeIconOrFallbackStyleFromGoogleServerSkippingLocalCache(
-                faviconUrl,
-                /* shouldTrimPageUrlPath= */ true,
-                trafficAnnotation,
-                googleServerCallback);
     }
 }
