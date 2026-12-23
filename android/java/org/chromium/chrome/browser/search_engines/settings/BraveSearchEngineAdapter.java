@@ -8,6 +8,7 @@ package org.chromium.chrome.browser.search_engines.settings;
 import android.content.Context;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import org.chromium.base.BravePreferenceKeys;
@@ -206,6 +207,13 @@ public class BraveSearchEngineAdapter extends SearchEngineAdapter {
         TextView url = (TextView) view.findViewById(R.id.url);
         if (url != null) {
             url.setVisibility(View.GONE);
+        }
+        // FlyWeb A1: bundled icons instead of Google's favicon server (see
+        // FlyWebSearchEngineIcons); engines without one keep the generic icon.
+        TemplateUrlSnapshot snapshot = getItem(position);
+        ImageView logoView = view.findViewById(R.id.logo);
+        if (snapshot != null && logoView != null) {
+            FlyWebSearchEngineIcons.setIcon(mProfile, logoView, snapshot.getKeyword());
         }
         return view;
     }

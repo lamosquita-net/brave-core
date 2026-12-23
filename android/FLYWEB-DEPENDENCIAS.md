@@ -50,6 +50,17 @@ Base: `7ee830d02b623e8ffe0b95d59a74db1e58da04c5`.
 |---|---|---|---|---|
 | 1 | Prevent potential integer overflow when validating block entry lengths | `buzon/LOCAL/20261205-1100-MOTOR-48-candidata-330-arbol-unico/leveldb/0001-Prevent-potential-integer-overflow-when-validating-b.patch` | `4bf23704bcef9d9b35fa573f8fd491746615e8f637efcab13c318164c8992ee3` | `cb3901f0ead5ebca99d9c5df50fecf2ce38b6392` |
 
+## Iconos de buscadores (`brave/android/.../search_engines/res/drawable-nodpi`)
+
+Sacados tal cual, sin retocar, de la etiqueta `<Image>` (URI `data:` en base64) de los plugins de búsqueda de iOS de Brave
+que hay en este mismo árbol, `ios/brave-ios/Sources/Brave/Assets/SearchPlugins/`. Los usa `FlyWebSearchEngineIcons`.
+
+| Icono | Plugin de origen | Formato | sha256 |
+|---|---|---|---|
+| `ic_flyweb_search_engine_duckduckgo.png` | `duckduckgo.xml` | PNG 96x96 con transparencia | `e915b12c2f347733d437436ee7ae06b48f6d7d381c42ec5776c4fcde11b6de18` |
+| `ic_flyweb_search_engine_qwant.png` | `qwant.xml` | PNG 96x96 con transparencia | `944ba44be78682784dcadf49693bdc6120620f3af82e6585b50af97a15a4438c` |
+| `ic_flyweb_search_engine_ecosia.jpg` | `ecosia.xml` | JPEG 48x48 | `b9718d89fd5336827959f1bb52521172908b0a12069ee74dea948cdcc2c73f86` |
+
 ## No borrar
 
 Las ramas `local/323-skia` de `lamosquita-net/skia` y `local/323-angle` de `lamosquita-net/angle` no se pueden borrar

@@ -42,16 +42,8 @@ public class QuickSearchEnginesViewAdapter
                 && quickSearchEnginesModel.getType()
                         == QuickSearchEnginesModel.QuickSearchEnginesModelType.AI_ASSISTANT) {
             quickSearchViewHolder.mSearchEngineLogo.setImageResource(R.drawable.ic_leo_icon);
-        } else if (QuickSearchEnginesUtil.YOUTUBE_SEARCH_ENGINE_KEYWORD.equals(keyword)) {
-            quickSearchViewHolder.mSearchEngineLogo.setImageResource(R.drawable.ic_social_youtube);
-        } else if (QuickSearchEnginesUtil.BING_SEARCH_ENGINE_KEYWORD.equals(keyword)) {
-            quickSearchViewHolder.mSearchEngineLogo.setImageResource(R.drawable.ic_microsoft_color);
-        } else if (QuickSearchEnginesUtil.STARTPAGE_SEARCH_ENGINE_KEYWORD.equals(keyword)) {
-            quickSearchViewHolder.mSearchEngineLogo.setImageResource(R.drawable.ic_startpage_color);
-        } else if (QuickSearchEnginesUtil.BRAVE_SEARCH_ENGINE_KEYWORD.equals(keyword)) {
-            quickSearchViewHolder.mSearchEngineLogo.setImageResource(
-                    R.drawable.ic_social_brave_release_favicon_fullheight_color);
         } else {
+            // FlyWeb A1: every engine logo comes from FlyWebSearchEngineIcons, by prepopulated id.
             mQuickSearchEnginesCallback.loadSearchEngineLogo(
                     quickSearchViewHolder.mSearchEngineLogo, quickSearchEnginesModel);
         }

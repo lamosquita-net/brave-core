@@ -16,6 +16,7 @@ android_library("java") {
     "settings/BraveSearchEnginePrefHelper.java",
     "settings/BraveSearchEnginePreference.java",
     "settings/BraveStandardSearchEnginePreference.java",
+    "settings/FlyWebSearchEngineIcons.java",
   ]
   deps = [
     ":java_resources",
@@ -44,7 +45,17 @@ generate_jni("jni_headers") {
 }
 
 android_resources("java_resources") {
+  # FlyWeb A1: bundled search engine icons (FlyWebSearchEngineIcons.java).
+  sources = [
+    "res/drawable-nodpi/ic_flyweb_search_engine_duckduckgo.png",
+    "res/drawable-nodpi/ic_flyweb_search_engine_ecosia.jpg",
+    "res/drawable-nodpi/ic_flyweb_search_engine_qwant.png",
+    "res/drawable/ic_microsoft_color.xml",
+    "res/drawable/ic_social_youtube.xml",
+    "res/drawable/ic_startpage_color.xml",
+  ]
   deps = [
+    "//brave/android/nala:java_resources",
     "//brave/build/android:android_brave_strings_grd",
     "//chrome/browser/search_engines/android:java_resources",
   ]

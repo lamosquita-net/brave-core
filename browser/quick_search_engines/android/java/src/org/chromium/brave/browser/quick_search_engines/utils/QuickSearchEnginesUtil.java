@@ -19,6 +19,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.regional_capabilities.RegionalCapabilitiesServiceFactory;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.search_engines.settings.BraveSearchEngineAdapter;
+import org.chromium.chrome.browser.search_engines.settings.FlyWebSearchEngineIcons;
 import org.chromium.chrome.browser.search_engines.settings.SearchEngineAdapter;
 import org.chromium.chrome.browser.ui.favicon.FaviconUtils;
 import org.chromium.components.regional_capabilities.RegionalCapabilitiesService;
@@ -462,13 +463,12 @@ public class QuickSearchEnginesUtil {
     }
 
     // FlyWeb A1: logos never come from the network. Brave asked Google's favicon server
-    // (t0.gstatic.com) for every engine without a bundled logo as soon as the quick search bar
-    // showed up. Google uses the "G" already in the app; the rest get the generic favicon.
+    // (t0.gstatic.com) for every engine without a bundled logo. Engines in FlyWebSearchEngineIcons
+    // (the same table as the search engine settings) use their bundled icon; the rest get the
+    // generic favicon.
     public static void loadSearchEngineLogo(
             Profile profile, ImageView logoView, String searchKeyword) {
-        if (GOOGLE_SEARCH_ENGINE_KEYWORD.equals(searchKeyword)) {
-            logoView.setImageResource(
-                    org.chromium.components.search_engines.R.drawable.ic_logo_googleg_20dp);
+        if (FlyWebSearchEngineIcons.setIcon(profile, logoView, searchKeyword)) {
             return;
         }
         Context context = ContextUtils.getApplicationContext();

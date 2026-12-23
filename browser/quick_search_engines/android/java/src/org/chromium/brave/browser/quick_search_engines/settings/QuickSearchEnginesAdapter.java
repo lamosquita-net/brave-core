@@ -49,24 +49,9 @@ public class QuickSearchEnginesAdapter
                             quickSearchEnginesSettingsViewHolder.getBindingAdapterPosition(),
                             quickSearchEnginesModel);
                 });
-        switch (quickSearchEnginesModel.getKeyword()) {
-            case QuickSearchEnginesUtil.YOUTUBE_SEARCH_ENGINE_KEYWORD ->
-                    quickSearchEnginesSettingsViewHolder.mSearchEngineLogo.setImageResource(
-                            R.drawable.ic_social_youtube);
-            case QuickSearchEnginesUtil.BING_SEARCH_ENGINE_KEYWORD ->
-                    quickSearchEnginesSettingsViewHolder.mSearchEngineLogo.setImageResource(
-                            R.drawable.ic_microsoft_color);
-            case QuickSearchEnginesUtil.STARTPAGE_SEARCH_ENGINE_KEYWORD ->
-                    quickSearchEnginesSettingsViewHolder.mSearchEngineLogo.setImageResource(
-                            R.drawable.ic_startpage_color);
-            case QuickSearchEnginesUtil.BRAVE_SEARCH_ENGINE_KEYWORD ->
-                    quickSearchEnginesSettingsViewHolder.mSearchEngineLogo.setImageResource(
-                            R.drawable.ic_social_brave_release_favicon_fullheight_color);
-            case null, default ->
-                    mQuickSearchEnginesCallback.loadSearchEngineLogo(
-                            quickSearchEnginesSettingsViewHolder.mSearchEngineLogo,
-                            quickSearchEnginesModel);
-        }
+        // FlyWeb A1: every engine logo comes from FlyWebSearchEngineIcons, by prepopulated id.
+        mQuickSearchEnginesCallback.loadSearchEngineLogo(
+                quickSearchEnginesSettingsViewHolder.mSearchEngineLogo, quickSearchEnginesModel);
 
         quickSearchEnginesSettingsViewHolder.mView.setOnClickListener(
                 v -> {
