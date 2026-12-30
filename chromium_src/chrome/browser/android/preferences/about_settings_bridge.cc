@@ -24,8 +24,13 @@ static std::string JNI_AboutSettingsBridge_GetApplicationVersion() {
 
   std::string application(base::android::apk_info::host_package_label());
   application.append(" ");
-  application.append(
-      version_info::GetBraveVersionWithoutChromiumMajorVersion());
+  // FlyWeb A1: FlyWeb's own version and the brave-core commit of this build,
+  // not Brave's version number. substr() copes with a short commit, and
+  // GetFlyWebSourceCommit() returns the branch name when it is unknown.
+  application.append(version_info::GetFlyWebVersion());
+  application.append(" (");
+  application.append(version_info::GetFlyWebSourceCommit().substr(0, 8));
+  application.append(")");
   application.append(", Chromium ");
   application.append(version_info::GetBraveChromiumVersionNumber());
 
