@@ -5,6 +5,54 @@
      You can obtain one at https://mozilla.org/MPL/2.0/.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- FlyWeb A1: FlyWeb's accent, as on desktop (br_shared_vars.css). Fills are orange with
+         black on them (9.8:1). Orange text on white is 2.1:1, so in light mode accent text and
+         icons are violet (7.6:1 on white). In dark mode the accent is orange (7.5:1). -->
+    <color name="flyweb_orange">#FF9900</color>
+    <color name="flyweb_violet">#951B81</color>
+    <color name="flyweb_on_orange">#000000</color>
+    <!-- FlyWeb A1: Nala's primary and secondary palettes. The theme takes tone 40 as the light
+         accent and tone 80 as the dark one. -->
+    <color name="primitive_primary_0" tools:ignore="UnusedResources">#000000</color>
+    <color name="primitive_primary_5" tools:ignore="UnusedResources">#1F1200</color>
+    <color name="primitive_primary_10" tools:ignore="UnusedResources">#2B1A00</color>
+    <color name="primitive_primary_15" tools:ignore="UnusedResources">#2B1A00</color>
+    <color name="primitive_primary_20" tools:ignore="UnusedResources">#000000</color>
+    <color name="primitive_primary_25" tools:ignore="UnusedResources">#3D2500</color>
+    <color name="primitive_primary_30" tools:ignore="UnusedResources">#4D2E00</color>
+    <color name="primitive_primary_35" tools:ignore="UnusedResources">#7A166A</color>
+    <color name="primitive_primary_40" tools:ignore="UnusedResources">@color/flyweb_violet</color>
+    <color name="primitive_primary_50" tools:ignore="UnusedResources">@color/flyweb_orange</color>
+    <color name="primitive_primary_60" tools:ignore="UnusedResources">@color/flyweb_orange</color>
+    <color name="primitive_primary_70" tools:ignore="UnusedResources">#FFB340</color>
+    <color name="primitive_primary_80" tools:ignore="UnusedResources">@color/flyweb_orange</color>
+    <color name="primitive_primary_90" tools:ignore="UnusedResources">#FFE0B3</color>
+    <color name="primitive_primary_95" tools:ignore="UnusedResources">#FFF0D6</color>
+    <color name="primitive_primary_98" tools:ignore="UnusedResources">#FFFAF2</color>
+    <color name="primitive_primary_99" tools:ignore="UnusedResources">#FFFCF7</color>
+    <color name="primitive_primary_100" tools:ignore="UnusedResources">#FFFFFF</color>
+    <color name="primitive_secondary_0" tools:ignore="UnusedResources">#000000</color>
+    <color name="primitive_secondary_5" tools:ignore="UnusedResources">#1F1200</color>
+    <color name="primitive_secondary_10" tools:ignore="UnusedResources">#2B1A00</color>
+    <color name="primitive_secondary_15" tools:ignore="UnusedResources">#2B1A00</color>
+    <color name="primitive_secondary_20" tools:ignore="UnusedResources">#3D2500</color>
+    <color name="primitive_secondary_25" tools:ignore="UnusedResources">#3D2500</color>
+    <color name="primitive_secondary_30" tools:ignore="UnusedResources">#4D2E00</color>
+    <color name="primitive_secondary_35" tools:ignore="UnusedResources">#7A166A</color>
+    <color name="primitive_secondary_40" tools:ignore="UnusedResources">@color/flyweb_violet</color>
+    <color name="primitive_secondary_50" tools:ignore="UnusedResources">@color/flyweb_violet</color>
+    <color name="primitive_secondary_60" tools:ignore="UnusedResources">@color/flyweb_violet</color>
+    <color name="primitive_secondary_70" tools:ignore="UnusedResources">#FFB340</color>
+    <color name="primitive_secondary_80" tools:ignore="UnusedResources">#FFCC80</color>
+    <color name="primitive_secondary_90" tools:ignore="UnusedResources">#FFE0B3</color>
+    <color name="primitive_secondary_95" tools:ignore="UnusedResources">#FFF0D6</color>
+    <color name="primitive_secondary_98" tools:ignore="UnusedResources">#FFFAF2</color>
+    <color name="primitive_secondary_99" tools:ignore="UnusedResources">#FFFCF7</color>
+    <color name="primitive_secondary_100" tools:ignore="UnusedResources">#FFFFFF</color>
+    <!-- FlyWeb A1: filled buttons of layouts without the theme's button colors. -->
+    <color name="filled_button_bg_color_dark">@color/flyweb_orange</color>
+    <color name="default_text_color_on_accent1_light">@color/flyweb_on_orange</color>
+
     <!-- Overriding chromium baseline_* palette with Nala primitive_* equivalents -->
     <!-- baseline_primary -->
     <color name="baseline_primary_100" tools:ignore="UnusedResources">@color/primitive_primary_100</color>
@@ -59,13 +107,13 @@
 
     <!-- Theme colors -->
     <color name="brave_white">@android:color/white</color>
-    <color name="brave_link">#4C54D2</color>
+    <color name="brave_link">@color/flyweb_violet</color>
     <color name="menu_icon_color">#212529</color>
     <color name="url_text_primary">#1b1b1f</color>
 
     <color name="black_alpha_30">#4D000000</color>
     <color name="black_alpha_50">#80000000</color>
-    <color name="modern_blue_300">#FF7654</color>
+    <color name="modern_blue_300">@color/flyweb_orange</color>
     <color name="dialog_bg_color_dark_baseline">@color/toolbar_background_primary_dark</color>
     <color name="default_text_color_on_accent1_dark">@color/primitive_neutral_0</color>
     <color name="gm3_baseline_surface_tint_light">#948989</color>
@@ -91,8 +139,8 @@
     <!-- Brave wallet 2.0 colors -->
     <color name="brave_wallet_dn_panel_bg">#EDEEF1</color>
 
-    <color name="text_on_primary">#FFFFFF</color>
-    <color name="icon_interactive">#434fcf</color>
+    <color name="text_on_primary">@color/flyweb_on_orange</color>
+    <color name="icon_interactive">@color/flyweb_violet</color>
     <color name="system_feedback_error">#B3002A</color>
 
     <!-- Text colors -->
@@ -101,21 +149,21 @@
     <color name="brave_theme_error">#cc0000</color>
     <color name="brave_theme_success">#51cf66</color>
     <color name="brave_theme_error_txt">#E32444</color>
-    <color name="brave_text_button_color">#4C54D2</color>
+    <color name="brave_text_button_color">@color/flyweb_violet</color>
     <color name="text_color_20">#d5dcff</color>
     <color name="text_color_30">#b7c6ff</color>
 
     <!-- Onboarding colors -->
-    <color name="onboarding_background_gradient_start">#FFEEF2FF</color>
-    <color name="onboarding_background_gradient_end">#FFDFE4F6</color>
-    <color name="onboarding_orange">#fb542b</color>
+    <color name="onboarding_background_gradient_start">#FFFFF0D6</color>
+    <color name="onboarding_background_gradient_end">#FFFFE0B3</color>
+    <color name="onboarding_orange">@color/flyweb_orange</color>
     <color name="onboarding_gray">#84889c</color>
     <color name="onboarding_black">#1e2029</color>
 
     <color name="onboarding_text_color">@color/onboarding_black</color>
     <color name="onboarding_bg_color">@android:color/white</color>
 
-    <color name="onboarding_indicator_selected_color">#FF7654</color>
+    <color name="onboarding_indicator_selected_color">@color/flyweb_orange</color>
     <color name="onboarding_indicator_default_color">#C2C4CF</color>
 
     <color name="onboarding_welcome_text_color">#F0F2FF</color>
@@ -142,8 +190,8 @@
     <color name="brave_set_default_dialog_text_color">@color/primitive_neutral_30</color>
 
     <!-- Theme colors -->
-    <color name="brave_theme_color">#fb542b</color>
-    <color name="brave_button_pressed">#7278C5</color>
+    <color name="brave_theme_color">@color/flyweb_orange</color>
+    <color name="brave_button_pressed">#E68A00</color>
 
     <!--  Wallet gradient colors  -->
     <color name="wallet_gradient_center_color">#BF14A2</color>
@@ -194,13 +242,13 @@
     <color name="add_custom_filter_error_text_color">#FF4B6A</color>
     <color name="add_custom_filter_tint_color">#666D89</color>
 
-    <color name="brave_stats_ads_color">#FF7654</color>
+    <color name="brave_stats_ads_color">@color/flyweb_orange</color>
     <color name="brave_stats_data_saved_color">@color/primitive_primary_70</color>
     <color name="brave_stats_data_saved_value_text_color">@color/primitive_primary_80</color>
     <color name="brave_state_time_count_color">#FFFFFF</color>
 
     <color name="brave_stats_pager_ads_color">#CD4400</color>
-    <color name="brave_stats_pager_data_saved_color">#545FF8</color>
+    <color name="brave_stats_pager_data_saved_color">@color/flyweb_violet</color>
     <color name="brave_stats_pager_time_count_color">#687485</color>
     <color name="brave_stats_pager_title_color">#3F4855</color>
 
@@ -220,7 +268,7 @@
     <color name="brave_stats_empty_bg_color">#335DB5FC</color>
     <color name="brave_stats_empty_border_color">#EEF6FF</color>
     <color name="brave_stats_radio_button_active">@android:color/white</color>
-    <color name="brave_stats_share_data_save_no">#A1A5E6</color>
+    <color name="brave_stats_share_data_save_no">#FFCC80</color>
     <color name="brave_stats_share_info">@android:color/white</color>
     <color name="brave_stats_share_time_saved_no">@android:color/white</color>
     <color name="brave_stats_share_trackers_ads_no">@color/onboarding_indicator_selected_color</color>
@@ -228,7 +276,7 @@
 
     <color name="white_alpha_50">#80FFFFFF</color>
 
-    <color name="brave_blue_tint_color">#4C54D2</color>
+    <color name="brave_blue_tint_color">@color/flyweb_violet</color>
 
     <color name="shields_tooltip_arrow_color_1">#DD295B</color>
 
@@ -240,7 +288,7 @@
     <color name="tab_color">#FF4081</color>
     <color name="wallet_bg">#FFFFFF</color>
     <color name="wallet_edittext_outline_color">#AEB1C2</color>
-    <color name="brave_action_color">#4C54D2</color>
+    <color name="brave_action_color">@color/flyweb_violet</color>
     <color name="wallet_top_banner_color">#33E32444</color>
     <color name="wallet_error_text_color">#FF4B6A</color>
 
@@ -261,7 +309,7 @@
     <color name="quick_action_search_and_bookmark_widget_tint">#495057</color>
     <color name="quick_action_search_and_bookmark_widget_text_color">#495057</color>
 
-    <color name="notification_button_color">#423EEE</color>
+    <color name="notification_button_color">@color/flyweb_orange</color>
 
 
     <color name="bookmark_menu_text_color">#484B4E</color>
@@ -269,7 +317,7 @@
     <color name="bookmark_import_export_toast_bg_color">@android:color/white</color>
     <color name="bookmark_import_export_dialog_title_color">#1C1E26</color>
     <color name="bookmark_import_export_dialog_secondary_color">#666D89</color>
-    <color name="bookmark_import_export_dialog_button_color">#423EEE</color>
+    <color name="bookmark_import_export_dialog_button_color">@color/flyweb_violet</color>
 
     <color name="notification_volume_icon_color">#D1E8EB</color>
     <color name="notification_bat1_icon_color">#FEDED6</color>
@@ -293,24 +341,24 @@
     <color name="text_primary">#1c1c1d</color>
     <color name="text_secondary">#464649</color>
     <color name="text_tertiary">#78787c</color>
-    <color name="primary_20">#dfe4f6</color>
-    <color name="button_background">#434fcf</color>
-    <color name="button_background_10">#19434FCF</color>
+    <color name="primary_20">#FFE0B3</color>
+    <color name="button_background">@color/flyweb_orange</color>
+    <color name="button_background_10">#19FF9900</color>
 
-    <color name="divider_interactive">#bcc6f3</color>
+    <color name="divider_interactive">#FFCC80</color>
 
-    <color name="text_interactive">#434fcf</color>
+    <color name="text_interactive">@color/flyweb_violet</color>
 
     <color name="location_bar_background_color_for_ntp">#f2f2f2</color>
     <color name="toolbar_background_color_for_ntp">@android:color/white</color>
 
-    <color name="semantic_text_interactive">#BCC6F3</color>
-    <color name="semantic_divider_interactive">#7686EC</color>
+    <color name="semantic_text_interactive">@color/flyweb_orange</color>
+    <color name="semantic_divider_interactive">@color/flyweb_orange</color>
 
     <color name="schemes_on_surface">#1c1c1d</color>
     <color name="schemes_on_surface_variant">#464649</color>
     <color name="schemes_outline_variant">#c9c9ca</color>
-    <color name="schemes_primary">#434fcf</color>
+    <color name="schemes_primary">@color/flyweb_violet</color>
     <color name="schemes_on_primary">#ffffff</color>
     <color name="schemes_surface_container_highest">#e4e4e5</color>
     <color name="schemes_surface_container_lowest">#ffffff</color>
@@ -319,8 +367,8 @@
     <color name="open_yt_dialog_bg">#FFFFFF</color>
 
     <!-- Address Bar preference Colors -->
-    <color name="address_bar_preference_header_background_light">#EFF0FF</color>
-    <color name="address_bar_preference_header_background_dark">#000B89</color>
-    <color name="address_bar_preference_header_primary_light">#4551D1</color>
-    <color name="address_bar_preference_header_primary_dark">#828CFF</color>
+    <color name="address_bar_preference_header_background_light">#FFF0D6</color>
+    <color name="address_bar_preference_header_background_dark">#4D2E00</color>
+    <color name="address_bar_preference_header_primary_light">@color/flyweb_violet</color>
+    <color name="address_bar_preference_header_primary_dark">@color/flyweb_orange</color>
 </resources>

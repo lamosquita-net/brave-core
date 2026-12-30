@@ -10,7 +10,6 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
-import android.os.Build;
 import android.view.View;
 
 import com.google.android.material.color.DynamicColors;
@@ -47,11 +46,11 @@ public final class BraveDynamicColors {
     /**
      * Returns whether dynamic colors are available for this app session.
      *
-     * <p>Availability requires Android 12 or later. It does not include the user's preference;
-     * {@link #isDynamicColorsEnabled()} is the preferred method for runtime behavior checks.
+     * <p>FlyWeb A1: never. The accent is always FlyWeb's orange, not the wallpaper's color. This also
+     * hides the switch in Appearance and ignores a preference saved by an earlier version.
      */
     public static boolean isDynamicColorsAvailable() {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
+        return false;
     }
 
     /**

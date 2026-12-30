@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 lamosquita. All rights reserved.
+     This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this file,
+     You can obtain one at https://mozilla.org/MPL/2.0/.
+-->
+<!-- FlyWeb A1: these styles are Chromium's. This target is a resource overlay, so aapt2 merges the
+     items below into them and keeps the rest. -->
+<resources>
+    <style name="Theme.BrowserUI.Light" parent="Theme.Material3Expressive.Light.NoActionBar">
+        <item name="globalFilledButtonBgColor">@color/flyweb_filled_button_bg_list</item>
+        <item name="globalFilledButtonTextColor">@color/flyweb_filled_button_text_list</item>
+    </style>
+    <style name="Theme.BrowserUI.Light.DialogWhenLarge" parent="Theme.Material3Expressive.Light.DialogWhenLarge">
+        <item name="globalFilledButtonBgColor">@color/flyweb_filled_button_bg_list</item>
+        <item name="globalFilledButtonTextColor">@color/flyweb_filled_button_text_list</item>
+    </style>
+    <style name="Theme.BrowserUI.Light.AlertDialog.NoActionBar" parent="Theme.Material3Expressive.Light.Dialog.Alert">
+        <item name="globalFilledButtonBgColor">@color/flyweb_filled_button_bg_list</item>
+        <item name="globalFilledButtonTextColor">@color/flyweb_filled_button_text_list</item>
+    </style>
+
+    <style name="Widget.BrowserUI.CheckBox" parent="Widget.Material3.CompoundButton.CheckBox">
+        <item name="buttonTint">@color/flyweb_control_tint_list</item>
+        <item name="buttonIconTint">@color/flyweb_checkbox_icon_tint_list</item>
+    </style>
+    <style name="Widget.BrowserUI.RadioButton" parent="Widget.Material3.CompoundButton.RadioButton">
+        <item name="buttonTint">@color/flyweb_control_tint_list</item>
+    </style>
+    <style name="Widget.BrowserUI.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="trackTint">@color/flyweb_switch_track_tint_list</item>
+        <item name="thumbTint">@color/flyweb_switch_thumb_tint_list</item>
+    </style>
+</resources>
