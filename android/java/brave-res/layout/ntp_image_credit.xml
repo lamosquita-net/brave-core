@@ -4,51 +4,46 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
 
- <LinearLayout
+<!-- FlyWeb: photo credit and "customize"; no sponsored or referral logos. -->
+<LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/ntp_image_credit_layout"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical">
- 
-    <FrameLayout
-        android:id="@+id/image_credit_layout"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="12dp">
 
-        <TextView
-            android:id="@+id/credit_text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/image_credit_rounded_shape"
-            android:padding="5dp"
-            android:layout_margin="10dp"
-            android:textSize="12sp"
-            android:visibility="gone"
-            android:textColor = "@android:color/white"/>
-
-        <ImageView
-            android:id="@+id/sponsored_logo"
-            android:layout_width="170dp"
-            android:layout_height="170dp"
-            android:layout_margin="10dp"
-            android:contentDescription="@null"
-            android:layout_gravity="center_horizontal"
-            android:visibility="gone"/>
-    </FrameLayout>
-
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/super_referral_logo"
+    <TextView
+        android:id="@+id/credit_text"
+        style="@style/FlyWebNtpPie"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        app:srcCompat="@drawable/ic_qr_code"
-        android:tint="#000000"
-        android:layout_gravity="bottom|center"
-        android:layout_marginBottom="16dp"
-        android:contentDescription="@null"
-        android:visibility="gone"
-        app:backgroundTint="@color/qr_button_color"/>
+        android:background="@drawable/flyweb_ntp_pastilla"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="7dp"
+        android:visibility="invisible" />
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <TextView
+        android:id="@+id/flyweb_ntp_customize"
+        style="@style/FlyWebNtpPie"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/flyweb_ntp_pastilla"
+        android:drawablePadding="6dp"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="7dp"
+        android:text="@string/flyweb_ntp_customize"
+        android:textStyle="bold"
+        app:drawableStartCompat="@drawable/flyweb_ntp_personalizar"
+        app:drawableTint="@color/flyweb_ntp_texto" />
 
 </LinearLayout>

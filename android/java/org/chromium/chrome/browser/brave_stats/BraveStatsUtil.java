@@ -34,6 +34,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.text.DecimalFormatSymbols;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -76,10 +77,12 @@ public class BraveStatsUtil {
         String result = "";
         String suffix = isBytes ? "KB" : "";
         long base = isBytes ? 1024L : 1000L;
+        // FlyWeb: decimal comma or point, as in the language of the app.
+        char decimal = DecimalFormatSymbols.getInstance().getDecimalSeparator();
         if (number >= base * base * base) {
             result = result + (number / (base * base * base));
             number = number % (base * base * base);
-            result = result + "." + (number / (10L * base * base));
+            result = result + decimal + (number / (10L * base * base));
             suffix = isBytes ? "GB" : "B";
         } else if (number >= (10L * base * base) && number < (base * base * base)) {
             result = result + (number / (base * base));
@@ -87,7 +90,7 @@ public class BraveStatsUtil {
         } else if (number >= (base * base) && number < (10L * base * base)) {
             result = result + (number / (base * base));
             number = number % (base * base);
-            result = result + "." + (number / (100L * base));
+            result = result + decimal + (number / (100L * base));
             suffix = isBytes ? "MB" : "M";
         } else if (number >= (10L * base) && number < (base * base)) {
             result = result + (number / base);
@@ -95,7 +98,7 @@ public class BraveStatsUtil {
         } else if (number >= base && number < (10L * base)) {
             result = result + (number / base);
             number = number % base;
-            result = result + "." + (number / 100L);
+            result = result + decimal + (number / 100L);
             suffix = isBytes ? "KB" : "K";
         } else {
             result = result + number;

@@ -154,29 +154,27 @@ public class NTPImageUtil {
             }
         }
 
+        // FlyWeb: no gradient over the photo; the texts go on cards.
+        Bitmap scaledBitmap = null;
         Bitmap newBitmap = null;
-        Bitmap bitmapWithGradient = null;
         try {
-            imageBitmap =
+            scaledBitmap =
                     Bitmap.createScaledBitmap(imageBitmap, newImageWidth, newImageHeight, true);
-
-            newBitmap = Bitmap.createBitmap(imageBitmap,
-                    (startX + layoutWidth) <= imageBitmap.getWidth() ? startX : 0,
-                    (startY + (int) layoutHeight) <= imageBitmap.getHeight() ? startY : 0,
-                    layoutWidth, (int) layoutHeight);
-            bitmapWithGradient = ImageUtils.addGradient(newBitmap);
-
-            if (imageBitmap != null && !imageBitmap.isRecycled()) imageBitmap.recycle();
-            if (newBitmap != null && !newBitmap.isRecycled()) newBitmap.recycle();
-
-            return bitmapWithGradient;
+            newBitmap =
+                    Bitmap.createBitmap(
+                            scaledBitmap,
+                            (startX + layoutWidth) <= scaledBitmap.getWidth() ? startX : 0,
+                            (startY + layoutHeight) <= scaledBitmap.getHeight() ? startY : 0,
+                            layoutWidth,
+                            layoutHeight);
+            return newBitmap;
         } catch (Exception exc) {
-            exc.printStackTrace();
             Log.e(TAG, "getCalculatedBitmap: " + exc.getMessage());
             return null;
         } finally {
-            if (imageBitmap != null && !imageBitmap.isRecycled()) imageBitmap.recycle();
-            if (newBitmap != null && !newBitmap.isRecycled()) newBitmap.recycle();
+            // Both calls may return their own source when there is nothing to change.
+            if (scaledBitmap != null && scaledBitmap != newBitmap) scaledBitmap.recycle();
+            if (imageBitmap != newBitmap && !imageBitmap.isRecycled()) imageBitmap.recycle();
         }
     }
 
@@ -240,17 +238,17 @@ public class NTPImageUtil {
             NTPBackgroundImagesBridge mNTPBackgroundImagesBridge,
             boolean allowSponsoredContent,
             Callback<NTPImage> callback) {
-        mNTPBackgroundImagesBridge.getCurrentWallpaper(
-                allowSponsoredContent,
-                wallpaper ->
-                        callback.onResult(
-                                wallpaper != null
-                                        ? wallpaper
-                                        : SponsoredContentUtil.getBackgroundImage()));
+        // FlyWeb: always our own photos, never sponsored or downloaded wallpapers.
+        callback.onResult(SponsoredContentUtil.getBackgroundImage());
     }
 
-    public static int getViewHeight(View view) {
-        view.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+    /** Height of `view` when it is `width` pixels wide (0: as wide as it wants). */
+    public static int getViewHeight(View view, int width) {
+        view.measure(
+                width > 0
+                        ? View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY)
+                        : View.MeasureSpec.UNSPECIFIED,
+                View.MeasureSpec.UNSPECIFIED);
         return view.getMeasuredHeight();
     }
 }

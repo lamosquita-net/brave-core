@@ -28,16 +28,29 @@ public class SponsoredContentUtil {
 
     public static final int MAX_TABS = 10;
 
+    // FlyWeb: the photos of the new tab page, each with the point to keep in view when it is
+    // cropped, in pixels of the photo. For portrait versions, add them with the same names under
+    // drawable-port-nodpi and give them their own points.
+    private static final ImageCredit sFlyWebCredit =
+            new ImageCredit("© fotografía @lamosquita", "https://www.lamosquita.net/");
+
     private static final List<BackgroundImage> sBackgroundImages =
             new ArrayList<BackgroundImage>(
                     Arrays.asList(
                             new BackgroundImage(
-                                    R.drawable.dylan_malval_sea_min,
-                                    1300,
-                                    720,
-                                    new ImageCredit(
-                                            "Dylan Malval",
-                                            "https://www.instagram.com/vass_captures/"))));
+                                    R.drawable.flyweb_fondo_1, 922, 680, sFlyWebCredit),
+                            new BackgroundImage(
+                                    R.drawable.flyweb_fondo_2, 1536, 850, sFlyWebCredit),
+                            new BackgroundImage(
+                                    R.drawable.flyweb_fondo_3, 1690, 816, sFlyWebCredit),
+                            new BackgroundImage(
+                                    R.drawable.flyweb_fondo_4, 1792, 884, sFlyWebCredit),
+                            new BackgroundImage(
+                                    R.drawable.flyweb_fondo_5, 1178, 935, sFlyWebCredit),
+                            new BackgroundImage(
+                                    R.drawable.flyweb_fondo_6, 1055, 517, sFlyWebCredit),
+                            new BackgroundImage(
+                                    R.drawable.flyweb_fondo_7, 1587, 1020, sFlyWebCredit)));
 
     private static int sBackgroundImageIndex = getRandomIndex(sBackgroundImages.size());
 

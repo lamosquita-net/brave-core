@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) 2026 lamosquita. All rights reserved.
+     This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this file,
+     You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<!-- FlyWeb: new tab page. The cards are light in both themes, as in the mock-up
+     (softmac), so that the texts can be read over any of the photos. -->
+<resources>
+    <color name="flyweb_ntp_tarjeta">#CCFFFFFF</color>
+    <color name="flyweb_ntp_texto">@android:color/black</color>
+    <color name="flyweb_ntp_naranja">#FF9900</color>
+    <color name="flyweb_ntp_rojo">#D20A11</color>
+    <color name="flyweb_ntp_morado">#951B81</color>
+
+    <style name="FlyWebNtpNumero">
+        <item name="android:fontFamily">@font/flyweb_d_din</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">32sp</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="FlyWebNtpUnidad" parent="FlyWebNtpNumero">
+        <item name="android:textSize">19sp</item>
+    </style>
+    <style name="FlyWebNtpEtiqueta">
+        <item name="android:fontFamily">@font/flyweb_d_din</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/flyweb_ntp_texto</item>
+    </style>
+    <style name="FlyWebNtpPie" parent="FlyWebNtpEtiqueta">
+        <item name="android:textSize">13sp</item>
+    </style>
+</resources>

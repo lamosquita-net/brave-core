@@ -9,14 +9,10 @@ import static org.chromium.ui.base.ViewUtils.dpToPx;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
-import android.text.Spannable;
-import android.text.SpannableStringBuilder;
 import android.util.Pair;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -27,23 +23,21 @@ import org.chromium.base.Log;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.brave_stats.BraveStatsUtil;
 import org.chromium.chrome.browser.ntp_background_images.NTPBackgroundImagesBridge;
 import org.chromium.chrome.browser.ntp_background_images.model.BackgroundImage;
+import org.chromium.chrome.browser.ntp_background_images.model.ImageCredit;
 import org.chromium.chrome.browser.ntp_background_images.model.NTPImage;
 import org.chromium.chrome.browser.ntp_background_images.model.SponsoredTab;
 import org.chromium.chrome.browser.ntp_background_images.model.Wallpaper;
 import org.chromium.chrome.browser.ntp_background_images.util.NTPImageUtil;
 import org.chromium.chrome.browser.preferences.BravePref;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.BackgroundImagesPreferences;
+import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.util.BraveTouchUtils;
 import org.chromium.chrome.browser.util.TabUtils;
 import org.chromium.components.user_prefs.UserPrefs;
-import org.chromium.content_public.browser.LoadUrlParams;
-import org.chromium.url.Origin;
 
 import java.util.List;
 
@@ -63,6 +57,7 @@ public class BraveNtpAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private int mTopSitesHeight;
     private int mTopMarginImageCredit;
     private float mImageCreditAlpha = 1f;
+    private RecyclerView mRecyclerView;
 
     // FlyWeb: no Brave News; the NTP list is stats, top sites and image credit only.
     private static final int TYPE_STATS = 1;
@@ -72,8 +67,10 @@ public class BraveNtpAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private static final int ONE_ITEM_SPACE = 1;
     private static final String TAG = "BraveNtpAdapter";
 
-    // Matches @dimen/mvt_container_lateral_margin used on the New Tab Page layout.
-    static final int CARD_MARGIN_DP = 16;
+    static final int CARD_MARGIN_DP = 12;
+    // FlyWeb: space between the two cards, and how wide they get in landscape and on tablets.
+    private static final int CARD_GAP_DP = 8;
+    private static final int CARD_MAX_WIDTH_DP = 480;
 
     public BraveNtpAdapter(
             Activity activity,
@@ -105,12 +102,6 @@ public class BraveNtpAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         if (holder instanceof StatsViewHolder) {
             StatsViewHolder statsViewHolder = (StatsViewHolder) holder;
 
-            statsViewHolder.mHideStatsImg.setOnClickListener(
-                    view -> {
-                        ChromeSharedPreferences.getInstance()
-                                .writeBoolean(
-                                        BackgroundImagesPreferences.PREF_SHOW_BRAVE_STATS, false);
-                    });
             List<Pair<String, String>> statsPairs = BraveStatsUtil.getStatsPairs();
 
             statsViewHolder.mAdsBlockedCountTv.setText(statsPairs.get(0).first);
@@ -120,31 +111,23 @@ public class BraveNtpAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             statsViewHolder.mDataSavedValueTextTv.setText(statsPairs.get(1).second);
             statsViewHolder.mEstTimeSavedCountTextTv.setText(statsPairs.get(2).second);
 
-            LinearLayout.LayoutParams layoutParams =
-                    new LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT);
-            int margin = dpToPx(mActivity, CARD_MARGIN_DP);
-            layoutParams.setMargins(margin, margin, margin, 0);
-            statsViewHolder.mNtpStatsLayout.setLayoutParams(layoutParams);
+            int width = setCardLayout(statsViewHolder.mNtpStatsLayout, CARD_MARGIN_DP);
             statsViewHolder.mNtpStatsLayout.setOnClickListener(
                     view -> {
                         mOnBraveNtpListener.checkForBraveStats();
                     });
 
-            mStatsHeight = NTPImageUtil.getViewHeight(statsViewHolder.itemView) + margin;
+            mStatsHeight =
+                    NTPImageUtil.getViewHeight(statsViewHolder.itemView, width)
+                            + dpToPx(mActivity, CARD_MARGIN_DP);
 
         } else if (holder instanceof TopSitesViewHolder) {
-            LinearLayout.LayoutParams layoutParams =
-                    new LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT);
-            int margin = dpToPx(mActivity, CARD_MARGIN_DP);
-            layoutParams.setMargins(margin, margin, margin, 0);
-
-            mMvTilesContainerLayout.setLayoutParams(layoutParams);
-            mMvTilesContainerLayout.setBackgroundResource(R.drawable.rounded_dark_bg_alpha);
-            mTopSitesHeight = NTPImageUtil.getViewHeight(holder.itemView) + margin;
+            int topMarginDp = isStatsEnabled() ? CARD_GAP_DP : CARD_MARGIN_DP;
+            int width = setCardLayout(mMvTilesContainerLayout, topMarginDp);
+            mMvTilesContainerLayout.setBackgroundResource(R.drawable.flyweb_ntp_tarjeta);
+            mTopSitesHeight =
+                    NTPImageUtil.getViewHeight(holder.itemView, width)
+                            + dpToPx(mActivity, topMarginDp);
 
         } else if (holder instanceof ImageCreditViewHolder) {
             ImageCreditViewHolder imageCreditViewHolder = (ImageCreditViewHolder) holder;
@@ -154,65 +137,19 @@ public class BraveNtpAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                     && mSponsoredTab != null
                     && NTPImageUtil.shouldEnableNTPFeature()) {
                 if (mNtpImage instanceof BackgroundImage) {
-                    BackgroundImage backgroundImage = (BackgroundImage) mNtpImage;
-                    imageCreditViewHolder.mSponsoredLogo.setVisibility(View.GONE);
-
-                    if (backgroundImage.getImageCredit() != null) {
-                        String imageCreditStr =
-                                String.format(
-                                        mActivity
-                                                .getResources()
-                                                .getString(
-                                                        R.string.photo_by,
-                                                        backgroundImage
-                                                                .getImageCredit()
-                                                                .getName()));
-
-                        SpannableStringBuilder spannableString =
-                                new SpannableStringBuilder(imageCreditStr);
-                        spannableString.setSpan(
-                                new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
-                                ((imageCreditStr.length() - 1)
-                                        - (backgroundImage.getImageCredit().getName().length()
-                                                - 1)),
-                                imageCreditStr.length(),
-                                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-
-                        imageCreditViewHolder.mCreditTv.setText(spannableString);
+                    ImageCredit credit = ((BackgroundImage) mNtpImage).getImageCredit();
+                    if (credit != null) {
+                        imageCreditViewHolder.mCreditTv.setText(credit.getName());
                         imageCreditViewHolder.mCreditTv.setVisibility(View.VISIBLE);
-
                         imageCreditViewHolder.mCreditTv.setOnClickListener(
-                                view -> {
-                                    if (backgroundImage.getImageCredit() != null) {
-                                        TabUtils.openUrlInSameTab(
-                                                backgroundImage.getImageCredit().getUrl());
-                                    }
-                                });
+                                view -> TabUtils.openUrlInSameTab(credit.getUrl()));
                     }
                 }
             }
-            if (mSponsoredLogo != null) {
-                imageCreditViewHolder.mSponsoredLogo.setVisibility(View.VISIBLE);
-                imageCreditViewHolder.mSponsoredLogo.setImageBitmap(mSponsoredLogo);
-                imageCreditViewHolder.mSponsoredLogo.setOnClickListener(
-                        view -> {
-                            if (mWallpaper.getLogoDestinationUrl() != null) {
-                                if (mActivity instanceof BraveActivity) {
-                                    // Do a renderer initiated navigation to open links
-                                    // in their app/PWA (if installed).
-                                    LoadUrlParams loadUrlParams =
-                                            new LoadUrlParams(mWallpaper.getLogoDestinationUrl());
-                                    loadUrlParams.setIsRendererInitiated(true);
-                                    loadUrlParams.setHasUserGesture(true);
-                                    loadUrlParams.setInitiatorOrigin(Origin.createOpaqueOrigin());
-                                    ((BraveActivity) mActivity)
-                                            .getActivityTab()
-                                            .loadUrl(loadUrlParams);
-                                }
-                                mNTPBackgroundImagesBridge.wallpaperLogoClicked(mWallpaper);
-                            }
-                        });
-            }
+            imageCreditViewHolder.mCustomizeTv.setOnClickListener(
+                    view ->
+                            SettingsNavigationFactory.createSettingsNavigation()
+                                    .startSettings(mActivity, BackgroundImagesPreferences.class));
 
             if (mRecyclerViewHeight > 0) {
                 LinearLayout.LayoutParams layoutParams =
@@ -221,12 +158,11 @@ public class BraveNtpAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
                 mTopMarginImageCredit =
                         mRecyclerViewHeight
-                                - NTPImageUtil.getViewHeight(imageCreditViewHolder.itemView);
+                                - NTPImageUtil.getViewHeight(
+                                        imageCreditViewHolder.itemView, getRecyclerViewWidth());
 
                 if (isStatsEnabled()) {
                     mTopMarginImageCredit -= mStatsHeight;
-                } else {
-                    mTopMarginImageCredit -= dpToPx(mActivity, CARD_MARGIN_DP);
                 }
 
                 if (mIsTopSitesEnabled) {
@@ -241,8 +177,32 @@ public class BraveNtpAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
                 imageCreditViewHolder.mNtpImageCreditLayout.setLayoutParams(layoutParams);
             }
-            imageCreditViewHolder.mImageCreditLayout.setAlpha(mImageCreditAlpha);
+            imageCreditViewHolder.mNtpImageCreditLayout.setAlpha(mImageCreditAlpha);
         }
+    }
+
+    @Override
+    public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
+        super.onAttachedToRecyclerView(recyclerView);
+        mRecyclerView = recyclerView;
+    }
+
+    private int getRecyclerViewWidth() {
+        return mRecyclerView == null ? 0 : mRecyclerView.getWidth();
+    }
+
+    /** Places a card of the new tab page; returns its width, or 0 when it is not known yet. */
+    private int setCardLayout(View card, int topMarginDp) {
+        int margin = dpToPx(mActivity, CARD_MARGIN_DP);
+        int available = getRecyclerViewWidth() - 2 * margin;
+        int width = available > 0 ? Math.min(available, dpToPx(mActivity, CARD_MAX_WIDTH_DP)) : 0;
+        LinearLayout.LayoutParams layoutParams =
+                new LinearLayout.LayoutParams(
+                        width > 0 ? width : LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
+        layoutParams.setMargins(margin, dpToPx(mActivity, topMarginDp), margin, 0);
+        card.setLayoutParams(layoutParams);
+        return width;
     }
 
     @Override
@@ -378,8 +338,6 @@ public class BraveNtpAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
     public static class StatsViewHolder extends RecyclerView.ViewHolder {
         LinearLayout mNtpStatsLayout;
-        LinearLayout mTitleLayout;
-        ImageView mHideStatsImg;
         TextView mAdsBlockedCountTv;
         TextView mAdsBlockedCountTextTv;
         TextView mDataSavedValueTv;
@@ -390,8 +348,6 @@ public class BraveNtpAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         StatsViewHolder(View itemView) {
             super(itemView);
             this.mNtpStatsLayout = (LinearLayout) itemView.findViewById(R.id.ntp_stats_layout);
-            this.mTitleLayout = (LinearLayout) itemView.findViewById(R.id.brave_stats_title_layout);
-            this.mHideStatsImg = (ImageView) itemView.findViewById(R.id.widget_more_option);
             this.mAdsBlockedCountTv =
                     (TextView) itemView.findViewById(R.id.brave_stats_text_ads_count);
             this.mAdsBlockedCountTextTv =
@@ -404,7 +360,6 @@ public class BraveNtpAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                     (TextView) itemView.findViewById(R.id.brave_stats_text_time_count);
             this.mEstTimeSavedCountTextTv =
                     (TextView) itemView.findViewById(R.id.brave_stats_text_time_count_text);
-            BraveTouchUtils.ensureMinTouchTarget(this.mHideStatsImg);
         }
     }
 
@@ -416,18 +371,17 @@ public class BraveNtpAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
     public static class ImageCreditViewHolder extends RecyclerView.ViewHolder {
         LinearLayout mNtpImageCreditLayout;
-        FrameLayout mImageCreditLayout;
         TextView mCreditTv;
-        ImageView mSponsoredLogo;
+        TextView mCustomizeTv;
 
         ImageCreditViewHolder(View itemView) {
             super(itemView);
             this.mNtpImageCreditLayout =
                     (LinearLayout) itemView.findViewById(R.id.ntp_image_credit_layout);
-            this.mImageCreditLayout = (FrameLayout) itemView.findViewById(R.id.image_credit_layout);
             this.mCreditTv = (TextView) itemView.findViewById(R.id.credit_text);
-            this.mSponsoredLogo = (ImageView) itemView.findViewById(R.id.sponsored_logo);
+            this.mCustomizeTv = (TextView) itemView.findViewById(R.id.flyweb_ntp_customize);
             BraveTouchUtils.ensureMinTouchTarget(this.mCreditTv);
+            BraveTouchUtils.ensureMinTouchTarget(this.mCustomizeTv);
         }
     }
 }
