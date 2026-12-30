@@ -6,8 +6,13 @@
 package org.chromium.chrome.browser.ntp;
 
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.view.View;
+import android.widget.FrameLayout;
+
+import androidx.recyclerview.widget.RecyclerView;
 
 import org.chromium.base.BravePreferenceKeys;
 import org.chromium.base.BraveUrlConstants;
@@ -16,6 +21,7 @@ import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.BraveActivity;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
 import org.chromium.chrome.browser.layouts.LayoutType;
@@ -36,6 +42,7 @@ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.Snackbar
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManagerProvider;
 import org.chromium.components.browser_ui.widget.RoundedIconGenerator;
 import org.chromium.components.embedder_support.util.UrlConstants;
+import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.url.GURL;
 
@@ -47,6 +54,11 @@ public class BraveRecentTabsSnackbarHelper {
     // Effectively no auto-close: the snackbar is dismissed by tap, swipe, or leaving the NTP.
     private static final int SNACKBAR_DISMISS_DELAY_MS = Integer.MAX_VALUE;
     private static final int SNACKBAR_SHOW_DELAY_MS = 500; // Wait for view hierarchy to settle
+
+    // FlyWeb: between the card and what is around it, as between the cards of the page.
+    private static final int CARD_GAP_DP = 8;
+    // FlyWeb: narrower than this, the card is no longer useful.
+    private static final int CARD_MIN_WIDTH_DP = 180;
 
     private @Nullable Tab mLastTab;
     // Generates a fallback icon (colored rounded rectangle with letter) when no favicon is
@@ -221,6 +233,10 @@ public class BraveRecentTabsSnackbarHelper {
                         mSnackbarManager.setCustomText(
                                 mCurrentSnackbar, mSnackbarTitle, mSnackbarPageTitle, mSnackbarUrl);
 
+                        mSnackbarManager.setPlacer(
+                                mCurrentSnackbar,
+                                (card, parent, lp) -> placeCard(activity, card, parent, lp));
+
                         // Make entire snackbar clickable
                         mSnackbarManager.makeSnackbarClickable(
                                 mCurrentSnackbar,
@@ -240,6 +256,79 @@ public class BraveRecentTabsSnackbarHelper {
                 },
                 SNACKBAR_SHOW_DELAY_MS); // Wait for view hierarchy to settle as sometimes snackbar
         // pop ups under bottom bar otherwise
+    }
+
+    /**
+     * FlyWeb: the photo credit and the customize button are at the bottom of the new tab page. The
+     * card goes above them or, when there is no room for it below the shortcuts (as in landscape),
+     * between them.
+     */
+    private static void placeCard(
+            BraveActivity activity, View card, View parent, FrameLayout.LayoutParams lp) {
+        if (card.getHeight() == 0 || parent.getHeight() == 0) return;
+        int gap = ViewUtils.dpToPx(activity, CARD_GAP_DP);
+        Rect area = new Rect();
+        getRect(parent, area);
+        int middle = area.centerX();
+        int bottom = area.bottom - lp.bottomMargin;
+        Rect usual =
+                new Rect(
+                        middle - lp.width / 2,
+                        bottom - card.getHeight(),
+                        middle + lp.width / 2,
+                        bottom);
+
+        boolean covers = false;
+        int top = bottom;
+        int left = area.left;
+        int right = area.right;
+        Rect rect = new Rect();
+        for (int id : new int[] {R.id.credit_text, R.id.flyweb_ntp_customize}) {
+            if (!getRect(activity.findViewById(id), rect)) continue;
+            covers |= Rect.intersects(usual, rect);
+            top = Math.min(top, rect.top);
+            if (rect.centerX() < middle) {
+                left = Math.max(left, rect.right);
+            } else {
+                right = Math.min(right, rect.left);
+            }
+        }
+        if (!covers) return;
+
+        int raise = bottom - top + gap;
+        usual.offset(0, -raise);
+        if (!getRect(activity.findViewById(R.id.mv_tiles_container), rect)
+                || !Rect.intersects(usual, rect)) {
+            lp.bottomMargin += raise;
+            return;
+        }
+
+        int width = Math.min(lp.width, right - left - 2 * gap);
+        if (width < ViewUtils.dpToPx(activity, CARD_MIN_WIDTH_DP)) return;
+        lp.width = width;
+        lp.leftMargin += (left + right) / 2 - middle;
+    }
+
+    /**
+     * Where a view is in the window once the rows of the page are in their place: they move to it
+     * with an animation, and no layout comes after it.
+     */
+    private static boolean getRect(@Nullable View view, Rect rect) {
+        if (view == null || !view.isShown()) return false;
+        int[] location = new int[2];
+        view.getLocationInWindow(location);
+        rect.set(0, 0, view.getWidth(), view.getHeight());
+        rect.offset(location[0], location[1]);
+        View child = view;
+        while (child.getParent() instanceof View) {
+            View parent = (View) child.getParent();
+            if (parent instanceof RecyclerView) {
+                rect.offset(
+                        -Math.round(child.getTranslationX()), -Math.round(child.getTranslationY()));
+            }
+            child = parent;
+        }
+        return true;
     }
 
     /**

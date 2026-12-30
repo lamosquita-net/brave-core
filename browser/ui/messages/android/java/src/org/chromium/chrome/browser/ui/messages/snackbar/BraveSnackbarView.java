@@ -19,6 +19,8 @@ import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -31,6 +33,8 @@ import org.chromium.chrome.ui.messages.R;
 import org.chromium.components.browser_ui.widget.gesture.SwipeGestureListener;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.base.WindowAndroid;
+
+import java.util.Arrays;
 
 /** Brave's extension of SnackbarView. */
 @NullMarked
@@ -70,6 +74,15 @@ public class BraveSnackbarView extends SnackbarView {
     // a later snackbar shown in the same view does not run a stale callback.
     private @Nullable Runnable mClickCallback;
     private @Nullable Snackbar mClickableSnackbar;
+
+    // FlyWeb: the placer follows the snackbar that requested it, not this (reused) view. mUsual and
+    // mPlaced hold the width and the left and bottom margins that SnackbarView wants and the ones
+    // in use. No initializers: SnackbarView's constructor may already call adjustViewPosition().
+    private @Nullable Snackbar mPlacedSnackbar;
+    private BraveSnackbarManager.@Nullable Placer mPlacer;
+    private int @Nullable [] mUsual;
+    private int @Nullable [] mPlaced;
+    private boolean mLayoutPending;
 
     // Reference to the title TextView we add programmatically. Non-null only while the custom-text
     // layout is applied.
@@ -175,18 +188,91 @@ public class BraveSnackbarView extends SnackbarView {
      */
     @Override
     void adjustViewPosition() {
+        // FlyWeb: SnackbarView has to find its own values, or it would set them again every time.
+        if (mUsual != null && mContainerView != null) {
+            setValues((FrameLayout.LayoutParams) mContainerView.getLayoutParams(), mUsual);
+        }
         super.adjustViewPosition();
 
         @Nullable ViewGroup containerView = mContainerView;
         if (containerView == null) {
             return;
         }
+        place(containerView);
 
         boolean keyboardVisible =
                 KeyboardVisibilityDelegate.getInstance()
                                 .calculateTotalKeyboardHeight(containerView.getRootView())
                         > 0;
         containerView.setVisibility(keyboardVisible ? View.GONE : View.VISIBLE);
+    }
+
+    private static int[] getValues(FrameLayout.LayoutParams lp) {
+        return new int[] {lp.width, lp.leftMargin, lp.bottomMargin};
+    }
+
+    private static void setValues(FrameLayout.LayoutParams lp, int[] values) {
+        lp.width = values[0];
+        lp.leftMargin = values[1];
+        lp.bottomMargin = values[2];
+    }
+
+    private void place(View containerView) {
+        if (mPlacer == null) {
+            return;
+        }
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) containerView.getLayoutParams();
+        mUsual = getValues(lp);
+        if (mSnackbar == mPlacedSnackbar && containerView.getParent() instanceof View) {
+            mPlacer.place(containerView, (View) containerView.getParent(), lp);
+        }
+        int[] placed = getValues(lp);
+        if (!Arrays.equals(placed, mPlaced == null ? mUsual : mPlaced)) {
+            containerView.setLayoutParams(lp);
+            // Asked for in the middle of a layout, it can be lost: see onGlobalLayout().
+            mLayoutPending = containerView.isInLayout();
+        }
+        mPlaced = placed;
+    }
+
+    private void onGlobalLayout() {
+        adjustViewPosition();
+        if (mLayoutPending && mContainerView != null) {
+            mLayoutPending = false;
+            mContainerView.requestLayout();
+        }
+    }
+
+    /** FlyWeb: see {@link BraveSnackbarManager#setPlacer}. */
+    void setPlacer(Snackbar snackbar, BraveSnackbarManager.Placer placer) {
+        if (snackbar != mSnackbar || mContainerView == null) {
+            return;
+        }
+        boolean first = mPlacer == null;
+        mPlacedSnackbar = snackbar;
+        mPlacer = placer;
+        if (first) {
+            // What the snackbar must not cover is elsewhere in the window, so its own layout
+            // changes are not enough.
+            View containerView = mContainerView;
+            ViewTreeObserver.OnGlobalLayoutListener listener = this::onGlobalLayout;
+            containerView.addOnAttachStateChangeListener(
+                    new View.OnAttachStateChangeListener() {
+                        @Override
+                        public void onViewAttachedToWindow(View view) {
+                            view.getViewTreeObserver().addOnGlobalLayoutListener(listener);
+                        }
+
+                        @Override
+                        public void onViewDetachedFromWindow(View view) {
+                            view.getViewTreeObserver().removeOnGlobalLayoutListener(listener);
+                        }
+                    });
+            if (containerView.isAttachedToWindow()) {
+                containerView.getViewTreeObserver().addOnGlobalLayoutListener(listener);
+            }
+        }
+        adjustViewPosition();
     }
 
     /**

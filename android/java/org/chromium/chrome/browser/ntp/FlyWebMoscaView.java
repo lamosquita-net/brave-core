@@ -104,6 +104,7 @@ public class FlyWebMoscaView extends View {
     private int mAlto;
 
     private boolean mVisible;
+    private boolean mColocada;
     private boolean mVolando;
     private boolean mAlasAbajo;
     private long mUltimoMs;
@@ -168,7 +169,9 @@ public class FlyWebMoscaView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        if (mCapas == null) return;
+        // The matrix that takes the fly to its place only exists on screen: without it, before the
+        // first step or in the thumbnail of the tab, the fly would be drawn in the corner.
+        if (mCapas == null || !mColocada || !canvas.isHardwareAccelerated()) return;
         for (int i = 0; i < mCapas.length; i++) {
             mPincel.setAlpha(i == 1 && mAlasAbajo ? ALAS_ABAJO : ALAS_ARRIBA);
             canvas.drawBitmap(mCapas[i], 0, 0, mPincel);
@@ -373,6 +376,10 @@ public class FlyWebMoscaView extends View {
         mMatriz.setRotate(rotacion, getWidth() / 2f, getHeight() / 2f);
         mMatriz.postTranslate(x - getWidth() / 2f, y - getHeight() / 2f);
         setAnimationMatrix(mMatriz);
+        if (!mColocada) {
+            mColocada = true;
+            invalidate();
+        }
 
         if (quieta) return;
         if (mVolando || mAhora - mPosadaDesde < 0.6) {

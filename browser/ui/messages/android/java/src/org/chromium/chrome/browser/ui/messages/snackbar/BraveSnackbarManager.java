@@ -6,7 +6,9 @@
 package org.chromium.chrome.browser.ui.messages.snackbar;
 
 import android.app.Activity;
+import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
 import org.chromium.base.Log;
 import org.chromium.base.supplier.NonNullObservableSupplier;
@@ -38,6 +40,10 @@ public class BraveSnackbarManager extends SnackbarManager {
     private int mActionBelowCloseIconResId;
     private @Nullable String mActionBelowCloseContentDescription;
     private @Nullable Runnable mActionBelowCloseCallback;
+
+    // FlyWeb: moves the snackbar so that it does not cover what is behind it.
+    private @Nullable Snackbar mPlacedSnackbar;
+    private @Nullable Placer mPlacer;
 
     private @Nullable Snackbar mClickableSnackbar;
     private @Nullable Runnable mPendingClickCallback;
@@ -90,6 +96,10 @@ public class BraveSnackbarManager extends SnackbarManager {
     void applyCustomizations(BraveSnackbarView view, Snackbar snackbar) {
         if (snackbar == mCustomTextSnackbar) {
             view.setCustomText(snackbar, mCustomTextTitle, mCustomTextPageTitle, mCustomTextUrl);
+        }
+
+        if (snackbar == mPlacedSnackbar && mPlacer != null) {
+            view.setPlacer(snackbar, mPlacer);
         }
 
         if (snackbar == mActionBelowSnackbar) {
@@ -147,6 +157,26 @@ public class BraveSnackbarManager extends SnackbarManager {
 
         mClickableSnackbar = snackbar;
         mPendingClickCallback = clickCallback;
+        applyCustomizations(snackbar);
+    }
+
+    /** FlyWeb: decides where a snackbar goes. */
+    public interface Placer {
+        /**
+         * @param card The snackbar's view.
+         * @param parent The view it is placed in, at the bottom and centred.
+         * @param lp Its usual layout parameters; change the width and the margins here.
+         */
+        void place(View card, View parent, FrameLayout.LayoutParams lp);
+    }
+
+    /**
+     * FlyWeb: places the given snackbar somewhere else than usual. The placer runs again whenever
+     * the window is laid out, so it follows rotations and size changes.
+     */
+    public void setPlacer(Snackbar snackbar, Placer placer) {
+        mPlacedSnackbar = snackbar;
+        mPlacer = placer;
         applyCustomizations(snackbar);
     }
 
