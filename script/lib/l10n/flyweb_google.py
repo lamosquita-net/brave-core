@@ -27,10 +27,6 @@ import lxml.etree  # pylint: disable=import-error
 
 _MARKUP_RE = re.compile(r'<ph\b[^>]*/>|<ph\b[^>]*>.*?</ph>|<[^>]*>', re.S)
 
-# Safe Browsing goes to Google through FlyWeb's proxy on desktop and straight
-# to Google on Android: its wording is pending a decision, leave it alone.
-_PENDING_RE = re.compile(r'Google\s+Safe\s+Browsing')
-
 # The sync passphrase is FlyWeb's, even where Chromium's translators call it
 # Google's: in these messages only Google's products are restored.
 _PASSPHRASE_RE = re.compile(r'\bpassphrase\b')
@@ -136,7 +132,7 @@ def flyweb_restore_google(english, text, original=None):
     """Returns the translation text of the (already rebranded) English message
     with Google's name back. original: Chromium's (English, translation)."""
     plain = _plain(english)
-    if (not re.search(r'\bGoogle\b', plain) or _PENDING_RE.search(plain)
+    if (not re.search(r'\bGoogle\b', plain)
             or not re.search('FlyWeb|Brave', text)):
         return text
     if original and original[1] is not None:
@@ -200,13 +196,17 @@ class ChromiumStrings:
         root = self._messages(grd, fingerprint, messages, Counter())
         if root is None:
             return {}, {}
-        xtbs = [(f.get('lang'), os.path.join(os.path.dirname(grd),
-                                             f.get('path')))
+        xtbs = [os.path.join(os.path.dirname(grd), f.get('path'))
                 for f in root.iter('file')
                 if f.get('path', '').endswith('.xtb')]
-        contents = self._read([p for _, p in xtbs]) if xtbs else []
-        return messages, {
-            lang: dict(re.findall(
-                r'<translation id="(\d+)"[^>]*>(.*?)</translation>',
-                (content or b'').decode('utf-8'), re.S))
-            for (lang, _), content in zip(xtbs, contents)}
+        # By the language each .xtb declares: Hebrew is "he" in the .grd and
+        # "iw" there.
+        translations = {}
+        for content in self._read(xtbs) if xtbs else []:
+            content = (content or b'').decode('utf-8')
+            lang = re.search(r'<translationbundle lang="([^"]+)"', content)
+            if lang:
+                translations[lang.group(1)] = dict(re.findall(
+                    r'<translation id="(\d+)"[^>]*>(.*?)</translation>',
+                    content, re.S))
+        return messages, translations

@@ -44,6 +44,13 @@ class FlywebGoogleTest(unittest.TestCase):
                    ('In Google Wallet, for Google products',
                     'Produits Google, dans Google\xa0Wallet'))
 
+    def test_safe_browsing_is_googles(self):
+        self.check('FlyWeb protects you with Google Safe Browsing',
+                   'FlyWeb te protege con Navegaci\xf3n segura de FlyWeb',
+                   'FlyWeb te protege con Navegaci\xf3n segura de Google',
+                   ('Chrome protects you with Google Safe Browsing',
+                    'Chrome te protege con Navegaci\xf3n segura de Google'))
+
     def test_sync_passphrase_is_not_googles(self):
         self.check('Your sync passphrase, not Google Pay',
                    'Tu contrase\xf1a de FlyWeb, no Google Pay',
@@ -52,13 +59,9 @@ class FlywebGoogleTest(unittest.TestCase):
                     'Tu contrase\xf1a de Google, no Google Pay'))
 
     def test_untouched(self):
-        for english, text, original in (
-            ('Your FlyWeb account', 'Tu cuenta de FlyWeb',
-             ('Your Google account', 'Tu cuenta de Google')),
-            ('Google Safe Browsing', 'Navegaci\xf3n segura de FlyWeb',
-             ('Google Safe Browsing', 'Navegaci\xf3n segura de Google')),
-        ):
-            self.check(english, text, text, original)
+        text = 'Tu cuenta de FlyWeb'
+        self.check('Your FlyWeb account', text, text,
+                   ('Your Google account', 'Tu cuenta de Google'))
 
     def test_without_chromium(self):
         self.check('Learn how to use Google Drive', 'Usar Drive de FlyWeb',
