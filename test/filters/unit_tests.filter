@@ -50,6 +50,14 @@
 -PageCaptureApiUnitTest.PageNavigationDuringSaveAsMHTML
 -SiteAccessRequestsHelperUnittest.*
 
+# These tests fail because they expect feedback to be allowed by default. FlyWeb
+# turns it off (prefs::kUserFeedbackAllowed in brave_profile_prefs.cc), as
+# Chromium only has an address to send it to in Google Chrome builds. See
+# BraveProfilePrefsTest.FeedbackIsOffByDefault for FlyWeb's own test.
+-All/ShowFeedbackPageTest.CanShowFeedback_CanSubmit/*
+-All/ShowFeedbackPageTest.CanShowFeedback_CanSubmit_Incognito/*
+-All/ShowFeedbackPageTest.CanShowFeedback_NotSignedIn/*
+
 # This test fails because the message it checks has Brave intead of Google.
 -SaveCardBubbleControllerImplTestWithCvCStorageAndFilling.UploadCardSaveWithCvcDialogContent
 
