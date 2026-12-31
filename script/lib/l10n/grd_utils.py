@@ -291,6 +291,13 @@ def get_original_grd(src_root, grd_file_path):
     if grd_file_name == 'android_webapps_strings.grd':
         return os.path.join(src_root, 'components', 'webapps', 'browser',
                             'android', 'android_webapps_strings.grd')
+    if grd_file_name == 'permissions_android_strings.grd':
+        return os.path.join(src_root, 'components', 'permissions', 'android',
+                            'permissions_android_strings.grd')
+    if grd_file_name == 'android_keyboard_accessory_strings.grd':
+        return os.path.join(src_root, 'chrome', 'browser', 'keyboard_accessory',
+                            'android', 'internal', 'java', 'strings',
+                            'android_keyboard_accessory_strings.grd')
     return None
 
 

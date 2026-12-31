@@ -338,6 +338,10 @@ const util = {
     fileMap.add([braveAndroidTabUiJavaStringsTranslationsDir, chromeAndroidTabUiJavaStringsTranslationsDir])
     // FlyWeb A1: brave/components/webapps/browser/android/translations/android_webapps_strings*.xtb
     fileMap.add([braveAndroidWebappsTranslationsDir, chromeAndroidWebappsTranslationsDir])
+    // FlyWeb: brave/components/permissions/android/translations/permissions_android_strings*.xtb
+    // brave/browser/keyboard_accessory/.../strings/translations/android_keyboard_accessory_strings*.xtb
+    fileMap.add([path.join(braveComponentsDir, 'permissions', 'android', 'translations'), path.join(chromeComponentsDir, 'permissions', 'android', 'translations')])
+    fileMap.add([path.join(config.braveCoreDir, 'browser', 'keyboard_accessory', 'android', 'internal', 'java', 'strings', 'translations'), path.join(config.srcDir, 'chrome', 'browser', 'keyboard_accessory', 'android', 'internal', 'java', 'strings', 'translations')])
     // By overwriting, we don't need to modify some grd files.
     fileMap.add([path.join(braveAppDir, 'theme', 'brave'), path.join(chromeAppDir, 'theme', 'brave')])
     fileMap.add([path.join(braveAppDir, 'theme', 'brave'), path.join(chromeAppDir, 'theme', 'chromium')])
