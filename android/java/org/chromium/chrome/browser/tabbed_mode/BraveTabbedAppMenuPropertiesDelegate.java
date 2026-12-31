@@ -835,17 +835,7 @@ public class BraveTabbedAppMenuPropertiesDelegate extends TabbedAppMenuPropertie
                                     isMenuIconAtStart())));
         }
 
-        // Get Image Descriptions
-        modelList.add(
-                new MVCListAdapter.ListItem(
-                        AppMenuHandler.AppMenuItemType.STANDARD,
-                        AppMenuItemUtils.buildModelForStandardMenuItem(
-                                mContext,
-                                mAppMenuItemTheme,
-                                R.id.get_image_descriptions_id,
-                                R.string.menu_get_image_descriptions,
-                                0,
-                                isMenuIconAtStart())));
+        // FlyWeb A1: no image descriptions item, see buildMenuModelList().
 
         // Listen to the Feed
         if (ChromeFeatureList.isEnabled(ChromeFeatureList.FEED_AUDIO_OVERVIEWS)) {
@@ -887,6 +877,10 @@ public class BraveTabbedAppMenuPropertiesDelegate extends TabbedAppMenuPropertie
                     R.id.tab_groups_parent_menu_id,
                     R.id.new_tab_group_menu_id);
         }
+
+        // FlyWeb A1: no image descriptions (shown with a screen reader): they send the images of
+        // the page to Google.
+        maybeRemoveMenuItems(modelList, R.id.get_image_descriptions_id);
 
         // Apply Brave icons.
         maybeReplaceIcons(modelList);

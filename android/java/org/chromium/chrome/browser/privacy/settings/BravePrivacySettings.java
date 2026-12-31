@@ -41,7 +41,6 @@ import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.preferences.website.BraveShieldsContentSettings;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
-import org.chromium.chrome.browser.safe_browsing.settings.NoGooglePlayServicesDialog;
 import org.chromium.chrome.browser.safety_hub.SafetyHubExpandablePreference;
 import org.chromium.chrome.browser.settings.BraveDialogPreference;
 import org.chromium.chrome.browser.settings.BravePreferenceDialogFragment;
@@ -56,7 +55,6 @@ import org.chromium.components.browser_ui.settings.SettingsUtils;
 import org.chromium.components.browser_ui.settings.TextMessagePreference;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 import org.chromium.components.user_prefs.UserPrefs;
-import org.chromium.gms.ChromiumPlayServicesAvailability;
 import org.chromium.ui.text.ChromeClickableSpan;
 import org.chromium.ui.text.SpanApplier;
 
@@ -470,23 +468,9 @@ public class BravePrivacySettings extends PrivacySettings {
         removePreferenceIfPresent(PREF_ENS);
         removePreferenceIfPresent(PREF_SNS);
 
-        if (!ChromeFeatureList.isEnabled(BraveFeatureList.BRAVE_ANDROID_SAFE_BROWSING)) {
-            removePreferenceIfPresent(PREF_SAFE_BROWSING);
-        } else {
-            Preference preference = getPreferenceScreen().findPreference(PREF_SAFE_BROWSING);
-            if (preference != null) {
-                preference.setOnPreferenceClickListener((pref) -> {
-                    if (!ChromiumPlayServicesAvailability.isGooglePlayServicesAvailable(
-                                getActivity())) {
-                        NoGooglePlayServicesDialog.create(getContext()).show();
-                        // Don't show the menu if Google Play Services are not available
-                        return true;
-                    }
-
-                    return false;
-                });
-            }
-        }
+        // FlyWeb A1: Safe Browsing on Android asks Google Play Services with an empty key, so it
+        // protects nobody. The row stays hidden until it works with local lists, as on desktop.
+        removePreferenceIfPresent(PREF_SAFE_BROWSING);
 
         updateBravePreferences();
     }

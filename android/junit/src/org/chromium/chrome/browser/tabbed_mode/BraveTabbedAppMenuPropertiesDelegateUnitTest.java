@@ -64,6 +64,7 @@ import org.chromium.chrome.browser.hub.HubManager;
 import org.chromium.chrome.browser.hub.Pane;
 import org.chromium.chrome.browser.hub.PaneId;
 import org.chromium.chrome.browser.hub.PaneManager;
+import org.chromium.chrome.browser.image_descriptions.ImageDescriptionsController;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.incognito.IncognitoUtilsJni;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthController;
@@ -435,6 +436,27 @@ public class BraveTabbedAppMenuPropertiesDelegateUnitTest {
         MVCListAdapter.ModelList modelList =
                 mTabbedAppMenuPropertiesDelegate.buildMainMenuModelListWithPolicy();
         assertFalse(menuContainsId(modelList, R.id.add_to_group_menu_id));
+    }
+
+    // FlyWeb A1: image descriptions send the images of the page to Google, so they are never
+    // offered, not even with a screen reader.
+    @Test
+    @Config(qualifiers = "sw320dp")
+    @DisableFeatures(ChromeFeatureList.DARKEN_WEBSITES_CHECKBOX_IN_THEMES_SETTING)
+    public void testNoImageDescriptions_ScreenReader() {
+        AccessibilityStateTestHelper.setIsKnownScreenReaderEnabledForTesting(true);
+        assertTrue(ImageDescriptionsController.getInstance().shouldShowImageDescriptionsMenuItem());
+        setUpMocksForPageMenu();
+        setMenuOptions(new MenuOptions());
+
+        assertFalse(
+                menuContainsId(
+                        mTabbedAppMenuPropertiesDelegate.getMenuItems(),
+                        R.id.get_image_descriptions_id));
+        assertFalse(
+                menuContainsId(
+                        mTabbedAppMenuPropertiesDelegate.buildPageActionsModelList(),
+                        R.id.get_image_descriptions_id));
     }
 
     private static boolean menuContainsId(MVCListAdapter.ModelList modelList, int menuItemId) {

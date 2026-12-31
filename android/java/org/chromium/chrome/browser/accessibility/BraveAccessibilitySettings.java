@@ -31,6 +31,13 @@ public class BraveAccessibilitySettings extends AccessibilitySettings {
     public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
         super.onCreatePreferences(savedInstanceState, rootKey);
 
+        // FlyWeb A1: no image descriptions (shown with a screen reader): they send the images of
+        // the page to Google.
+        Preference imageDescriptions = findPreference(PREF_IMAGE_DESCRIPTIONS);
+        if (imageDescriptions != null) {
+            getPreferenceScreen().removePreference(imageDescriptions);
+        }
+
         mPullToRefreshPref = new ChromeSwitchPreference(requireContext(), null);
         mPullToRefreshPref.setKey(PREF_PULL_TO_REFRESH);
         mPullToRefreshPref.setTitle(R.string.pull_to_refresh_title);
@@ -56,6 +63,10 @@ public class BraveAccessibilitySettings extends AccessibilitySettings {
             new BaseSearchIndexProvider(BraveAccessibilitySettings.class.getName()) {
                 @Override
                 public void updateDynamicPreferences(Context context, SettingsIndexData indexData) {
+                    // FlyWeb A1: no image descriptions.
+                    indexData.removeEntryForKey(
+                            AccessibilitySettings.class.getName(), PREF_IMAGE_DESCRIPTIONS);
+
                     String frag = BraveAccessibilitySettings.class.getName();
                     String id = PreferenceParser.createUniqueId(frag, PREF_PULL_TO_REFRESH);
                     Context appContext = ContextUtils.getApplicationContext();

@@ -152,7 +152,6 @@ public class CustomizeBraveMenu {
         MENU_ICON_MAP.put(R.id.universal_install, R.drawable.ic_add_to_home_screen);
         MENU_ICON_MAP.put(R.id.auto_dark_web_contents_id, R.drawable.ic_brightness_medium_24dp);
         MENU_ICON_MAP.put(R.id.paint_preview_show_id, R.drawable.ic_photo_camera);
-        MENU_ICON_MAP.put(R.id.get_image_descriptions_id, R.drawable.ic_image_descriptions);
         MENU_ICON_MAP.put(R.id.listen_to_feed_id, R.drawable.ic_play_circle);
         if (ChromeFeatureList.isEnabled(BraveFeatureList.BRAVE_SHRED)) {
             MENU_ICON_MAP.put(R.id.brave_shred_id, R.drawable.ic_shred_data);
