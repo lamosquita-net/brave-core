@@ -5,7 +5,6 @@
 
 import("//brave/android/features/tab_ui/brave_tab_management_java_sources.gni")
 import("//brave/android/feed/brave_feed_java_sources.gni")
-import("//brave/android/java/org/chromium/chrome/browser/billing/sources.gni")
 import(
     "//brave/android/java/org/chromium/chrome/browser/fullscreen/brave_fullscreen_java_sources.gni")
 import("//brave/android/java/org/chromium/chrome/browser/playlist/sources.gni")
@@ -300,7 +299,6 @@ brave_java_sources += brave_components_signin_java_sources
 brave_java_sources += brave_feed_java_sources
 brave_java_sources += brave_public_tab_management_java_sources
 brave_java_sources += brave_share_java_sources
-brave_java_sources += brave_app_billing_sources
 brave_java_sources += brave_fullscreen_java_sources
 
 brave_browser_ui_android_appmenu_internal_sources = [
@@ -343,11 +341,8 @@ brave_java_base_module_sources = [
 
 brave_java_base_module_deps = [
   "//base:split_compat_java",
-  "//brave/third_party/android_deps:com_wireguard_android_java",
   "//third_party/androidx:androidx_core_core_java",
   "//third_party/androidx:androidx_lifecycle_lifecycle_livedata_core_java",
   "//third_party/androidx:androidx_lifecycle_lifecycle_livedata_java",
   "//third_party/androidx:androidx_lifecycle_lifecycle_viewmodel_java",
 ]
-
-brave_java_base_module_deps += brave_java_base_module_billing_deps

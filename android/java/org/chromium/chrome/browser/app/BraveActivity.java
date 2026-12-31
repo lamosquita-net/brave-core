@@ -88,7 +88,6 @@ import org.chromium.chrome.browser.DormantUsersEngagementDialogFragment;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.LaunchIntentDispatcher;
 import org.chromium.chrome.browser.OpenYtInBraveDialogFragment;
-import org.chromium.chrome.browser.billing.InAppPurchaseWrapper;
 import org.chromium.chrome.browser.bookmarks.TabBookmarker;
 import org.chromium.chrome.browser.brave_shields.BraveFirstPartyStorageCleanerUtils;
 import org.chromium.chrome.browser.brave_shields.FirstPartyStorageCleanerAnimationFragment;
@@ -310,11 +309,6 @@ public abstract class BraveActivity extends ChromeActivity
                                 completeUpdateSnackbar();
                             }
                         });
-        Profile profile = mTabModelProfileSupplier.get();
-        if (profile != null) {
-            InAppPurchaseWrapper.getInstance()
-                    .maybeShowSubscriptionInAppMessages(BraveActivity.this, profile);
-        }
     }
 
     @Override
@@ -1615,9 +1609,8 @@ public abstract class BraveActivity extends ChromeActivity
         if (Intent.ACTION_VIEW.equals(appLinkAction) && appLinkData != null) {
             String lastPathSegment = appLinkData.getLastPathSegment();
             if (lastPathSegment != null
-                    && (lastPathSegment.equalsIgnoreCase(BraveConstants.DEEPLINK_ANDROID_PLAYLIST)
-                            || lastPathSegment.equalsIgnoreCase(
-                                    BraveConstants.DEEPLINK_ANDROID_VPN))) {
+                    && lastPathSegment.equalsIgnoreCase(
+                            BraveConstants.DEEPLINK_ANDROID_PLAYLIST)) {
                 return false;
             }
         }

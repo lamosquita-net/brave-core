@@ -64,7 +64,6 @@ public final class BravePreferenceKeys {
     public static final String BRAVE_OPENED_YOUTUBE = "brave_opened_youtube";
     public static final String BRAVE_DEFERRED_DEEPLINK_PLAYLIST =
             "brave_deferred_deeplink_playlist";
-    public static final String BRAVE_DEFERRED_DEEPLINK_VPN = "brave_deferred_deeplink_vpn";
     // Bridges Play Install Referrer attribution from WelcomeOnboardingActivity to BraveActivity
     // for first-install users only. Existing users tap the App Link directly and are routed
     // inline by maybeHandleUrlIntent without going through this pref.

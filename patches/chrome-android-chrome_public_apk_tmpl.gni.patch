@@ -18,11 +18,3 @@ index 6b9413f634e59624356f64429523af6502f78fd3..5270844b839bc44767c1bd960b24912c
        if (_is_test) {
          proguard_configs += [ "//chrome/android/proguard/apk_for_test.flags" ]
        }
-@@ -699,6 +701,7 @@ template("chrome_common_apk_or_module_tmpl") {
-                                  "version_code",
-                                  "version_name",
-                                ])
-+    _wireguard_target = "//brave/third_party/android_deps:com_wireguard_android_J__unpack_aar" deps += [ _wireguard_target] _libwireguard_dir = get_label_info("//brave/third_party/android_deps:com_wireguard_android($default_toolchain)","target_out_dir") + "/com_wireguard_android_java/jni" loadable_modules +=[ "$_libwireguard_dir/$android_app_abi/libwg-go.so" ]
-   }
- }
- 

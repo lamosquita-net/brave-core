@@ -128,13 +128,6 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase
                                                         BravePreferenceKeys
                                                                 .BRAVE_DEFERRED_DEEPLINK_PLAYLIST,
                                                         true);
-                                    } else if (referrerUrl.equals(
-                                            BraveConstants.DEEPLINK_ANDROID_VPN)) {
-                                        ChromeSharedPreferences.getInstance()
-                                                .writeBoolean(
-                                                        BravePreferenceKeys
-                                                                .BRAVE_DEFERRED_DEEPLINK_VPN,
-                                                        true);
                                     }
                                     // FlyWeb: no Brave Origin promo deep link.
                                 } catch (Exception e) {
