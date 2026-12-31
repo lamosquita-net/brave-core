@@ -45,7 +45,8 @@ sys.path.insert(1, os.path.join(BRAVE_ROOT, 'script'))
 # pylint: disable=wrong-import-position
 from lib.l10n.flyweb_google import (ChromiumStrings,
                                     flyweb_restore_google)
-from lib.l10n.flyweb_inflections import flyweb_rebrand_inflected
+from lib.l10n.flyweb_inflections import (flyweb_rebrand_inflected,
+                                        flyweb_restore_brave)
 from lib.l10n.grd_string_replacements import (flyweb_message_kind,
                                               flyweb_rebrand,
                                               flyweb_rebrand_as)
@@ -126,6 +127,7 @@ def rebrand_xtb(text, kinds, originals):
             body = flyweb_rebrand_inflected(lang, english, body)
             body = flyweb_restore_google(
                 english, body, originals.get(lang, {}).get(m.group(2)))
+            body = flyweb_restore_brave(english, body)
         return m.group(1) + body + m.group(4)
 
     return XTB_MSG_RE.sub(translation, text)

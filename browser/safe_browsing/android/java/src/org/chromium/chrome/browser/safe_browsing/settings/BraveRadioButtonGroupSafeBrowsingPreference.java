@@ -17,7 +17,10 @@ import org.chromium.components.browser_ui.widget.RadioButtonWithDescriptionAndAu
 
 public class BraveRadioButtonGroupSafeBrowsingPreference
         extends RadioButtonGroupSafeBrowsingPreference {
+    private static final long WARNING_REFRESH_MS = 3000;
+
     private final String mNoProtectionSummary;
+    private Runnable mUpdateSummary;
 
     public BraveRadioButtonGroupSafeBrowsingPreference(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -42,10 +45,14 @@ public class BraveRadioButtonGroupSafeBrowsingPreference
         RadioButtonWithDescriptionAndAuxButton standardProtection =
                 (RadioButtonWithDescriptionAndAuxButton)
                         holder.findViewById(R.id.standard_protection);
-        String summary = getContext().getString(R.string.flyweb_safe_browsing_standard_summary);
-        String warning = BraveSafeBrowsingLists.getWarning(getContext());
-        standardProtection.setDescriptionText(
-                warning == null ? summary : warning + "\n\n" + summary);
+        standardProtection.removeCallbacks(mUpdateSummary);
+        mUpdateSummary =
+                () -> {
+                    if (standardProtection.isAttachedToWindow()) {
+                        updateStandardSummary(standardProtection);
+                    }
+                };
+        updateStandardSummary(standardProtection);
         standardProtection.findViewById(R.id.expand_arrow).setVisibility(View.GONE);
 
         RadioButtonWithDescription noProtection =
@@ -53,6 +60,16 @@ public class BraveRadioButtonGroupSafeBrowsingPreference
         assert noProtection != null : "Something has changed in the upstream!";
         if (noProtection != null) {
             noProtection.setDescriptionText(mNoProtectionSummary);
+        }
+    }
+
+    /** FlyWeb A1: while there is a warning, looks again until the lists are ready. */
+    private void updateStandardSummary(RadioButtonWithDescriptionAndAuxButton button) {
+        String summary = getContext().getString(R.string.flyweb_safe_browsing_standard_summary);
+        String warning = BraveSafeBrowsingLists.getWarning(getContext());
+        button.setDescriptionText(warning == null ? summary : warning + "\n\n" + summary);
+        if (warning != null) {
+            button.postDelayed(mUpdateSummary, WARNING_REFRESH_MS);
         }
     }
 }

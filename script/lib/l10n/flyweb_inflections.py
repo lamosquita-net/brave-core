@@ -12,7 +12,8 @@ The English message decides, so that names of others survive: "Brave" is only
 replaced where the English text says FlyWeb, and "Chrome" where it says FlyWeb
 and does not mention Chrome or Chromium (Google Chrome, Chrome Web Store...).
 ChromeOS, Chromebook, Chromecast and ChromeVox are not inflected forms, so they
-are never matched. Brave's own products are never touched. Idempotent.
+are never matched. Brave's own products keep their name where the English
+message names them, and only there. Idempotent.
 """
 
 import re
@@ -34,6 +35,14 @@ _NOT_PRODUCT = (
 # which \w does not match.
 _LETTER = r'(?:[^\W\d_]|[\u0900-\u0dff\u0e00-\u109f\u1780-\u17ff])'
 _BRAVE_RE = re.compile(r'Brave' + _NOT_PRODUCT + r'(' + _LETTER + r'*)')
+# Without exceptions, for messages whose English text never says "Brave".
+_ANY_BRAVE_RE = re.compile(r'Brave(' + _LETTER + r'*)')
+# Translators' "Brave Software" for the browser, sometimes with its name too.
+_BRAVE_SOFTWARE_RE = re.compile(r'\bBrave\s+Software(?:\s+FlyWeb)?\b')
+# One of Brave's products in an English message.
+_PRODUCT_RE = re.compile(
+    r'\bBrave\s*(?:Wallet|Rewards|News|VPN|Vpn|Search|Talk|Ads|Today|Leo'
+    r'|Origin|Premium|Firewall)\b')
 _GOOGLE_WALLET_RE = re.compile(r'\b(?:Brave|FlyWeb)(\s+Wallet)(?![A-Za-z])')
 _MARKUP_RE = re.compile(r'<ph\b[^>]*/>|<ph\b[^>]*>.*?</ph>|<[^>]*>', re.S)
 
@@ -111,18 +120,40 @@ def flyweb_rebrand_inflected(lang, english, text):
         # The replacements only know it with a plain space.
         text = _GOOGLE_WALLET_RE.sub(r'Google\1', text)
     lang = lang.split('-')[0]
-    if lang in SKIPPED_LANGS or 'FlyWeb' not in english:
+    if 'FlyWeb' not in english:
         return text
     mixed = 'Brave' in english
+    if not mixed:
+        text = _BRAVE_SOFTWARE_RE.sub('FlyWeb', text)
+    if lang in SKIPPED_LANGS:
+        return text if mixed else re.sub(r'\bBrave\b', 'FlyWeb', text)
 
     def brave(m):
         if mixed and not m.group(1):
             return m.group(0)  # may be the other Brave of the message
+        if m.group(1)[:1].isupper():
+            return 'FlyWeb' + m.group(1)  # another word: "BraveVPN"
         return 'FlyWeb' + _brave_suffix(lang, m.group(1))
 
-    text = _BRAVE_RE.sub(brave, text)
+    text = (_BRAVE_RE if mixed else _ANY_BRAVE_RE).sub(brave, text)
     if not _OTHER_CHROME_RE.search(english):
         for (pattern, to) in _CHROME_FORMS.get(lang, []):
             tail = '' if '(?=' in pattern else r'(?!\w)'
             text = re.sub(r'(?<!\w)' + pattern + tail, to, text)
     return text
+
+
+def flyweb_restore_brave(english, text):
+    """Gives their name back to Brave's products in the translation of the
+    (already rebranded) English message. flyweb_replacements keeps them by
+    their literal English form ("Brave Rewards"), but translations say
+    "Recompensas de Brave".
+
+    Only where every name in the English message is one of those products: if
+    it also says FlyWeb, the translation does not tell which is which."""
+    english = _MARKUP_RE.sub(' ', english)
+    names = len(_PRODUCT_RE.findall(english))
+    if ('FlyWeb' in english or not names or names != english.count('Brave')
+            or len(re.findall('FlyWeb|Brave', text)) > names):
+        return text
+    return text.replace('FlyWeb', 'Brave')
