@@ -41,7 +41,8 @@ public class BraveChannelDefinitions {
                         R.string.brave_ads_text,
                         NotificationManager.IMPORTANCE_HIGH,
                         ChannelGroupId.BRAVE_ADS));
-        startup.add(ChannelId.BRAVE_ADS);
+        // FlyWeb A1: there are no ads, so their channels are not created at startup: Android would
+        // list them in its notification settings.
 
         map.put(
                 ChannelId.BRAVE_ADS_BACKGROUND,
@@ -50,7 +51,6 @@ public class BraveChannelDefinitions {
                         R.string.notification_category_brave_ads_background,
                         NotificationManager.IMPORTANCE_LOW,
                         ChannelGroupId.BRAVE_ADS));
-        startup.add(ChannelId.BRAVE_ADS_BACKGROUND);
     }
 
     @SuppressLint("NewApi")

@@ -4,8 +4,6 @@
  * You can obtain one at https://mozilla.org/MPL/2.0/. */
 package org.chromium.chrome.browser.firstrun;
 
-import android.text.SpannableString;
-import android.text.method.LinkMovementMethod;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -38,22 +36,17 @@ public class OnboardingStepAdapter
 
         void onDismiss();
 
-        void onWebDiscoverPreferenceEnabled();
-
         void onCrashReportingPreferenceChanged(final boolean enabled);
 
         void onP3aPreferenceChanged(final boolean enabled);
     }
 
-    private static final int[] STEPS = {
-        R.layout.help_brave_search, R.layout.block_interruptions, R.layout.make_brave_better
-    };
+    // FlyWeb A1: no "Help Brave Search grow" step (there is no Web Discovery).
+    private static final int[] STEPS = {R.layout.block_interruptions, R.layout.make_brave_better};
 
-    private static final int HELP_BRAVE_SEARCH_POSITION = 0;
-    private static final int BLOCK_INTERRUPTIONS_POSITION = 1;
-    private static final int MAKE_BRAVE_BETTER_POSITION = 2;
+    static final int BLOCK_INTERRUPTIONS_POSITION = 0;
+    static final int MAKE_BRAVE_BETTER_POSITION = 1;
 
-    private final SpannableString mWdpLearnMore;
     private final OnboardingNavigationListener mListener;
 
     private boolean mCrashReportingChecked;
@@ -61,9 +54,7 @@ public class OnboardingStepAdapter
     private boolean mP3aChecked;
     private boolean mP3aManaged;
 
-    public OnboardingStepAdapter(
-            final SpannableString wdpLearnMore, final OnboardingNavigationListener listener) {
-        mWdpLearnMore = wdpLearnMore;
+    public OnboardingStepAdapter(final OnboardingNavigationListener listener) {
         mListener = listener;
     }
 
@@ -72,8 +63,6 @@ public class OnboardingStepAdapter
         LayoutInflater inflater = LayoutInflater.from(parent.getContext());
         View view = inflater.inflate(STEPS[viewType], parent, false);
         return switch (viewType) {
-            case HELP_BRAVE_SEARCH_POSITION ->
-                    new HelpBraveSearchViewHolder(view, mWdpLearnMore, mListener);
             case BLOCK_INTERRUPTIONS_POSITION -> new BlockInterruptionsViewHolder(view, mListener);
             case MAKE_BRAVE_BETTER_POSITION ->
                     new MakeBraveBetterViewHolder(
@@ -152,41 +141,6 @@ public class OnboardingStepAdapter
         }
 
         public abstract void viewRecycled();
-    }
-
-    private static final class HelpBraveSearchViewHolder extends OnboardingBaseViewHolder {
-        final TextView mSubtitle;
-        final Button mLater;
-        final Button mSure;
-
-        private HelpBraveSearchViewHolder(
-                final View itemView,
-                final SpannableString wdpLearnMore,
-                final OnboardingNavigationListener listener) {
-            super(itemView);
-            mSubtitle = itemView.findViewById(R.id.brave_onboarding_subtitle);
-
-            mSubtitle.setMovementMethod(LinkMovementMethod.getInstance());
-            mSubtitle.setText(wdpLearnMore);
-
-            mLater = itemView.findViewById(R.id.onboarding_later);
-            mLater.setClipToOutline(true);
-            mLater.setOnClickListener(
-                    v -> listener.onRequestPageChange(BLOCK_INTERRUPTIONS_POSITION));
-
-            mSure = itemView.findViewById(R.id.onboarding_sure);
-            mSure.setClipToOutline(true);
-            mSure.setOnClickListener(
-                    view -> {
-                        listener.onWebDiscoverPreferenceEnabled();
-                        listener.onRequestPageChange(BLOCK_INTERRUPTIONS_POSITION);
-                    });
-        }
-
-        @Override
-        public void viewRecycled() {
-            /* No-op. */
-        }
     }
 
     private static final class BlockInterruptionsViewHolder extends OnboardingBaseViewHolder {

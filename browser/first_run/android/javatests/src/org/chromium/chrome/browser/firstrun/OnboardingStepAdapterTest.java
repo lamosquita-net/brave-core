@@ -10,7 +10,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-import android.text.SpannableString;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -33,13 +32,11 @@ import org.chromium.brave.browser.firstrun.R;
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(manifest = Config.NONE)
 public class OnboardingStepAdapterTest {
-    private static final int HELP_BRAVE_SEARCH = 0;
-    private static final int BLOCK_INTERRUPTIONS = 1;
-    private static final int MAKE_BRAVE_BETTER = 2;
-    private static final int TOTAL_STEPS = 3;
+    private static final int BLOCK_INTERRUPTIONS = 0;
+    private static final int MAKE_BRAVE_BETTER = 1;
+    private static final int TOTAL_STEPS = 2;
 
     private ViewGroup mParent;
-    private SpannableString mWdpLearnMore;
     private TestListener mListener;
 
     @Before
@@ -49,68 +46,41 @@ public class OnboardingStepAdapterTest {
                         ApplicationProvider.getApplicationContext(),
                         R.style.Theme_Brave_WelcomeOnboarding);
         mParent = new android.widget.FrameLayout(themedContext);
-        mWdpLearnMore = new SpannableString("Learn more about WDP");
         mListener = new TestListener();
     }
 
     @Test
     public void testItemCountAndViewTypes() {
-        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mWdpLearnMore, mListener);
+        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mListener);
 
         assertEquals(TOTAL_STEPS, adapter.getItemCount());
-        assertEquals(HELP_BRAVE_SEARCH, adapter.getItemViewType(0));
-        assertEquals(BLOCK_INTERRUPTIONS, adapter.getItemViewType(1));
-        assertEquals(MAKE_BRAVE_BETTER, adapter.getItemViewType(2));
-    }
-
-    @Test
-    public void testHelpBraveSearchButtons() {
-        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mWdpLearnMore, mListener);
-
-        OnboardingStepAdapter.OnboardingBaseViewHolder holder =
-                adapter.onCreateViewHolder(mParent, 0);
-        TextView subtitle = holder.itemView.findViewById(R.id.brave_onboarding_subtitle);
-        Button later = holder.itemView.findViewById(R.id.onboarding_later);
-        Button sure = holder.itemView.findViewById(R.id.onboarding_sure);
-
-        assertNotNull(subtitle);
-        assertNotNull(later);
-        assertNotNull(sure);
-        assertEquals(mWdpLearnMore.toString(), subtitle.getText().toString());
-
-        later.performClick();
-        assertEquals(1, mListener.mRequestedPage);
-        assertEquals(0, mListener.mWebDiscoverEnabledCount);
-
-        mListener.reset();
-        sure.performClick();
-        assertEquals(1, mListener.mRequestedPage);
-        assertEquals(1, mListener.mWebDiscoverEnabledCount);
+        assertEquals(BLOCK_INTERRUPTIONS, adapter.getItemViewType(0));
+        assertEquals(MAKE_BRAVE_BETTER, adapter.getItemViewType(1));
     }
 
     @Test
     public void testBlockInterruptionsNextPage() {
-        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mWdpLearnMore, mListener);
+        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mListener);
 
         OnboardingStepAdapter.OnboardingBaseViewHolder holder =
-                adapter.onCreateViewHolder(mParent, 1);
+                adapter.onCreateViewHolder(mParent, 0);
         Button continueButton = holder.itemView.findViewById(R.id.onboarding_continue);
 
         assertNotNull(continueButton);
         continueButton.performClick();
-        assertEquals(2, mListener.mRequestedPage);
+        assertEquals(1, mListener.mRequestedPage);
 
         adapter.onViewRecycled(holder);
     }
 
     @Test
     public void testMakeBraveBetterManagedHidesCheckboxes() {
-        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mWdpLearnMore, mListener);
+        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mListener);
         adapter.setCrashReportingManaged(true);
         adapter.setP3aManaged(true);
 
         OnboardingStepAdapter.OnboardingBaseViewHolder holder =
-                adapter.onCreateViewHolder(mParent, 2);
+                adapter.onCreateViewHolder(mParent, 1);
         MaterialCheckBox crashReports = holder.itemView.findViewById(R.id.send_crash_reports);
         MaterialCheckBox p3aReports = holder.itemView.findViewById(R.id.send_p3a_reports);
         Button startBrowsing = holder.itemView.findViewById(R.id.onboarding_start_browsing);
@@ -127,12 +97,12 @@ public class OnboardingStepAdapterTest {
 
     @Test
     public void testMakeBraveBetterCrashesManagedHidesCheckbox() {
-        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mWdpLearnMore, mListener);
+        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mListener);
         adapter.setCrashReportingManaged(true);
         adapter.setP3aManaged(false);
 
         OnboardingStepAdapter.OnboardingBaseViewHolder holder =
-                adapter.onCreateViewHolder(mParent, 2);
+                adapter.onCreateViewHolder(mParent, 1);
         MaterialCheckBox crashReports = holder.itemView.findViewById(R.id.send_crash_reports);
         MaterialCheckBox p3aReports = holder.itemView.findViewById(R.id.send_p3a_reports);
 
@@ -144,12 +114,12 @@ public class OnboardingStepAdapterTest {
 
     @Test
     public void testMakeBraveBetterP3aManagedHidesCheckbox() {
-        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mWdpLearnMore, mListener);
+        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mListener);
         adapter.setCrashReportingManaged(false);
         adapter.setP3aManaged(true);
 
         OnboardingStepAdapter.OnboardingBaseViewHolder holder =
-                adapter.onCreateViewHolder(mParent, 2);
+                adapter.onCreateViewHolder(mParent, 1);
         MaterialCheckBox crashReports = holder.itemView.findViewById(R.id.send_crash_reports);
         MaterialCheckBox p3aReports = holder.itemView.findViewById(R.id.send_p3a_reports);
 
@@ -161,12 +131,12 @@ public class OnboardingStepAdapterTest {
 
     @Test
     public void testMakeBraveBetterCrashesCheckedSetsCheckbox() {
-        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mWdpLearnMore, mListener);
+        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mListener);
         adapter.setCrashReportingManaged(false);
         adapter.setCrashReportingChecked(true);
 
         OnboardingStepAdapter.OnboardingBaseViewHolder holder =
-                adapter.onCreateViewHolder(mParent, 2);
+                adapter.onCreateViewHolder(mParent, 1);
         MaterialCheckBox crashReports = holder.itemView.findViewById(R.id.send_crash_reports);
 
         assertNotNull(crashReports);
@@ -176,12 +146,12 @@ public class OnboardingStepAdapterTest {
 
     @Test
     public void testMakeBraveBetterP3aCheckedSetsCheckbox() {
-        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mWdpLearnMore, mListener);
+        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mListener);
         adapter.setP3aManaged(false);
         adapter.setP3aChecked(true);
 
         OnboardingStepAdapter.OnboardingBaseViewHolder holder =
-                adapter.onCreateViewHolder(mParent, 2);
+                adapter.onCreateViewHolder(mParent, 1);
         MaterialCheckBox p3aReports = holder.itemView.findViewById(R.id.send_p3a_reports);
 
         assertNotNull(p3aReports);
@@ -191,12 +161,12 @@ public class OnboardingStepAdapterTest {
 
     @Test
     public void testMakeBraveBetterCrashReportingToggleNotifiesListener() {
-        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mWdpLearnMore, mListener);
+        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mListener);
         adapter.setCrashReportingManaged(false);
         adapter.setCrashReportingChecked(false);
 
         OnboardingStepAdapter.OnboardingBaseViewHolder holder =
-                adapter.onCreateViewHolder(mParent, 2);
+                adapter.onCreateViewHolder(mParent, 1);
         MaterialCheckBox crashReports = holder.itemView.findViewById(R.id.send_crash_reports);
 
         assertNotNull(crashReports);
@@ -214,12 +184,12 @@ public class OnboardingStepAdapterTest {
 
     @Test
     public void testMakeBraveBetterP3aToggleNotifiesListener() {
-        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mWdpLearnMore, mListener);
+        OnboardingStepAdapter adapter = new OnboardingStepAdapter(mListener);
         adapter.setP3aManaged(false);
         adapter.setP3aChecked(false);
 
         OnboardingStepAdapter.OnboardingBaseViewHolder holder =
-                adapter.onCreateViewHolder(mParent, 2);
+                adapter.onCreateViewHolder(mParent, 1);
         MaterialCheckBox p3aReports = holder.itemView.findViewById(R.id.send_p3a_reports);
 
         assertNotNull(p3aReports);
@@ -239,7 +209,6 @@ public class OnboardingStepAdapterTest {
             implements OnboardingStepAdapter.OnboardingNavigationListener {
         int mRequestedPage = -1;
         int mDismissCount;
-        int mWebDiscoverEnabledCount;
         int mCrashReportingChangeCount;
         int mP3aChangeCount;
         boolean mLastCrashReportingEnabled;
@@ -253,11 +222,6 @@ public class OnboardingStepAdapterTest {
         @Override
         public void onDismiss() {
             mDismissCount++;
-        }
-
-        @Override
-        public void onWebDiscoverPreferenceEnabled() {
-            mWebDiscoverEnabledCount++;
         }
 
         @Override
@@ -275,7 +239,6 @@ public class OnboardingStepAdapterTest {
         void reset() {
             mRequestedPage = -1;
             mDismissCount = 0;
-            mWebDiscoverEnabledCount = 0;
             mCrashReportingChangeCount = 0;
             mP3aChangeCount = 0;
             mLastCrashReportingEnabled = false;

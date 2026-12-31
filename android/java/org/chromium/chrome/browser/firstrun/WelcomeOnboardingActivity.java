@@ -15,7 +15,6 @@ import android.graphics.drawable.Animatable2;
 import android.graphics.drawable.AnimatedVectorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
-import android.text.SpannableString;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.view.animation.OvershootInterpolator;
@@ -42,16 +41,12 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.BraveConstants;
-import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.metrics.ChangeMetricsReportingStateCalledFrom;
 import org.chromium.chrome.browser.metrics.UmaSessionStats;
 import org.chromium.chrome.browser.onboarding.OnboardingPrefManager;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
 import org.chromium.chrome.browser.util.PackageUtils;
-import org.chromium.ui.text.ChromeClickableSpan;
-import org.chromium.ui.text.SpanApplier;
-import org.chromium.ui.text.SpanApplier.SpanInfo;
 
 /**
  * Activity responsible for handling the first-run onboarding experience for new Brave browser
@@ -72,9 +67,6 @@ import org.chromium.ui.text.SpanApplier.SpanInfo;
 @NullMarked
 public class WelcomeOnboardingActivity extends FirstRunActivityBase
         implements OnboardingStepAdapter.OnboardingNavigationListener {
-    private static final String WDP_LINK =
-            "https://www.brave.com/browser/privacy/#web-discovery-project";
-
     private static final String TAG = "WelcomeOnboarding";
 
     private static final String KEY_SPLASH_ANIMATION_FINISHED =
@@ -202,11 +194,6 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase
         }
     }
 
-    private boolean isWDPSettingAvailable() {
-        // FlyWeb: no Web Discovery.
-        return false;
-    }
-
     private void setMetricsReportingConsent(final boolean enabled, final boolean markAsShown) {
         try {
             // Updates reporting consent for first run.
@@ -233,20 +220,9 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase
         mSplashGuideline = findViewById(R.id.splash_anchor);
         mOnboardingPager = findViewById(R.id.onboarding_steps_pager);
 
-        final ChromeClickableSpan wdpLearnMoreClickableSpan =
-                new ChromeClickableSpan(
-                        getColor(R.color.brave_blue_tint_color),
-                        (textView) -> CustomTabActivity.showInfoPage(this, WDP_LINK));
-        final String wdpText = getResources().getString(R.string.wdp_text);
-
-        final SpannableString wdpLearnMore =
-                SpanApplier.applySpans(
-                        wdpText,
-                        new SpanInfo("<learn_more>", "</learn_more>", wdpLearnMoreClickableSpan));
-
         mOnboardingPager.setUserInputEnabled(false);
         mPageBounceAnimator = new PageBounceAnimator(mOnboardingPager);
-        mStepAdapter = new OnboardingStepAdapter(wdpLearnMore, this);
+        mStepAdapter = new OnboardingStepAdapter(this);
         mOnboardingPager.setAdapter(mStepAdapter);
 
         mBraveSplash = findViewById(R.id.brave_splash);
@@ -379,7 +355,7 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase
     }
 
     private void showPagerAfterSplash() {
-        mOnboardingPager.setCurrentItem(isWDPSettingAvailable() ? 0 : 1, false);
+        mOnboardingPager.setCurrentItem(0, false);
         mOnboardingPager.setVisibility(View.VISIBLE);
         mSplashAnimationFinished = true;
         maybeRequestDefaultBrowser();
@@ -532,7 +508,7 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase
 
     @Override
     public void onRequestPageChange(final int position) {
-        if (position == 2) {
+        if (position == OnboardingStepAdapter.MAKE_BRAVE_BETTER_POSITION) {
             // If both settings are managed by policy, skip this page entirely
             if (mIsP3aManaged && mIsCrashReportingManaged) {
                 finalStep();
@@ -545,11 +521,6 @@ public class WelcomeOnboardingActivity extends FirstRunActivityBase
     @Override
     public void onDismiss() {
         finalStep();
-    }
-
-    @Override
-    public void onWebDiscoverPreferenceEnabled() {
-        // FlyWeb: no Web Discovery.
     }
 
     @Override
