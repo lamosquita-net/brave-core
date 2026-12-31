@@ -8,7 +8,8 @@
 
 import unittest
 
-from lib.l10n.flyweb_inflections import flyweb_rebrand_inflected
+from lib.l10n.flyweb_inflections import (flyweb_rebrand_inflected,
+                                        flyweb_restore_brave)
 
 
 class FlywebInflectionsTest(unittest.TestCase):
@@ -37,7 +38,6 @@ class FlywebInflectionsTest(unittest.TestCase):
         for lang, english, text in (
             ('cs', 'FlyWeb imports from Google Chrome', 'z\xa0Google Chromu'),
             ('cs', 'Sign in to Google', 'v\xa0Chromu'),
-            ('ja', 'FlyWeb ad', 'Brave\u5e83\u544a'),
             ('fi', 'FlyWeb and Brave Search', 'Brave Searchin'),
             ('es', 'Open in FlyWeb', 'Braves'),
         ):
@@ -53,6 +53,38 @@ class FlywebInflectionsTest(unittest.TestCase):
                    'Ouvrir Google\xa0Wallet')
         self.check('fr', 'Open Brave Wallet', 'Ouvrir Brave\xa0Wallet',
                    'Ouvrir Brave\xa0Wallet')
+
+    def test_no_brave_where_english_says_flyweb(self):
+        for lang, english, text, expected in (
+            ('ja', 'FlyWeb ad', 'Brave\u5e83\u544a', 'FlyWeb\u5e83\u544a'),
+            ('pa', 'Used in FlyWeb search', 'Brave Search', 'FlyWeb Search'),
+            ('cs', "FlyWeb's VPN", 's\xedt\u011b Brave VPN',
+             's\xedt\u011b FlyWeb VPN'),
+            ('cs', "FlyWeb's VPN", 'BraveVPN', 'FlyWebVPN'),
+            ('pt-BR', 'Welcome to FlyWeb', 'Bem-vindo ao Brave Software FlyWeb',
+             'Bem-vindo ao FlyWeb'),
+            ('es', 'FlyWeb wallet', 'Brave Wallet', 'FlyWeb Wallet'),
+        ):
+            self.check(lang, english, text, expected)
+
+    def test_brave_products(self):
+        for english, text, expected in (
+            ('Use Brave Rewards', 'Usar Recompensas de FlyWeb',
+             'Usar Recompensas de Brave'),
+            ('Ask Brave Search', 'Ricerca FlyWeb', 'Ricerca Brave'),
+            ('Locked by BraveVPN', 'La VPN de FlyWeb', 'La VPN de Brave'),
+            ('Use Brave\nLeo', 'Leo de FlyWeb', 'Leo de Brave'),
+            # Which is which?
+            ('Brave Rewards, from FlyWeb', 'FlyWeb, Recompensas de FlyWeb',
+             'FlyWeb, Recompensas de FlyWeb'),
+            ('Use Brave Leo', 'Leo de FlyWeb, en FlyWeb',
+             'Leo de FlyWeb, en FlyWeb'),
+            ('Open in FlyWeb', 'Abrir en FlyWeb', 'Abrir en FlyWeb'),
+            ('Rewards', 'Recompensas de FlyWeb', 'Recompensas de FlyWeb'),
+        ):
+            result = flyweb_restore_brave(english, text)
+            self.assertEqual(result, expected)
+            self.assertEqual(flyweb_restore_brave(english, result), expected)
 
 
 if __name__ == '__main__':
