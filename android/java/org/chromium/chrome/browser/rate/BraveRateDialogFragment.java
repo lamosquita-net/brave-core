@@ -26,8 +26,12 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 
 import org.chromium.base.Log;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 
 public class BraveRateDialogFragment extends BottomSheetDialogFragment {
+    private static final String REPORT_PROBLEM_URL =
+            "https://flyweb.lamosquita.net/ayuda/#informar";
+
     public static final String TAG_FRAGMENT = "brave_rating_dialog_tag";
     private static final String TAG = "RateDialogFragment";
     private boolean mIsFromSettings;
@@ -133,10 +137,14 @@ public class BraveRateDialogFragment extends BottomSheetDialogFragment {
 
     private void clickOnSadImageView(View view) {
         ImageView sadImageView = view.findViewById(R.id.sadImageView);
-        sadImageView.setOnClickListener((v) -> {
-            dismiss();
-            BraveRateThanksFeedbackDialog.showBraveRateThanksFeedbackDialog(
-                    (AppCompatActivity) getActivity());
-        });
+        // FlyWeb A1: the feedback form posted the text and the phone model to Brave. Open FlyWeb's
+        // own page for reporting a problem instead; nothing is sent from here.
+        sadImageView.setOnClickListener(
+                (v) -> {
+                    Context context = v.getContext();
+                    RateUtils.getInstance().setPrefNextRateDate();
+                    dismiss();
+                    CustomTabActivity.showInfoPage(context, REPORT_PROBLEM_URL);
+                });
     }
 }
