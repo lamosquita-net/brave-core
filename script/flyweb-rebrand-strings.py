@@ -42,6 +42,7 @@ sys.path.insert(1, os.path.join(SRC_ROOT, 'tools', 'grit', 'grit', 'extern'))
 sys.path.insert(1, os.path.join(BRAVE_ROOT, 'script'))
 
 # pylint: disable=wrong-import-position
+from lib.l10n.flyweb_inflections import flyweb_rebrand_inflected
 from lib.l10n.grd_string_replacements import (flyweb_message_kind,
                                               flyweb_rebrand,
                                               flyweb_rebrand_as)
@@ -67,10 +68,12 @@ def message_fps(xml_bytes):
     return [get_fingerprint_for_xtb(m) for m in parse_messages(xml_bytes)]
 
 
-def message_kinds(old_bytes, new_fps):
-    """{new fingerprint: kind}, the kind judged on the original English."""
-    return {fp: flyweb_message_kind(inner_xml(m))
-            for m, fp in zip(parse_messages(old_bytes), new_fps)}
+def message_kinds(old_bytes, new_bytes, new_fps):
+    """{new fingerprint: (kind, new English)}, the kind judged on the original
+    English."""
+    return {fp: (flyweb_message_kind(inner_xml(o)), inner_xml(n))
+            for o, n, fp in zip(parse_messages(old_bytes),
+                                parse_messages(new_bytes), new_fps)}
 
 
 def inner_xml(elem):
@@ -82,10 +85,19 @@ def inner_xml(elem):
 def rebrand_xtb(text, kinds):
     """Rebrands each translation as its English message was rebranded."""
     lang = XTB_LANG_RE.search(text).group(1)
-    return XTB_MSG_RE.sub(
-        lambda m: m.group(1) + flyweb_rebrand_as(
-            kinds.get(m.group(2)), m.group(3), lang) + m.group(4),
-        text)
+
+    def translation(m):
+        if m.group(2) not in kinds:
+            # Orphan: no English message, so it is not shipped, and it cannot
+            # be told whether it is a legal notice that keeps "Brave".
+            return m.group(0)
+        kind, english = kinds[m.group(2)]
+        body = flyweb_rebrand_as(kind, m.group(3), lang)
+        if kind is None:
+            body = flyweb_rebrand_inflected(lang, english, body)
+        return m.group(1) + body + m.group(4)
+
+    return XTB_MSG_RE.sub(translation, text)
 
 
 def parts_of(path, root):
@@ -100,7 +112,7 @@ def parts_of(path, root):
 
 def process(check):
     fp_maps = {}      # file path -> {old_fp: new_fp}
-    kind_maps = {}    # file path -> {new_fp: kind}
+    kind_maps = {}    # file path -> {new_fp: (kind, English)}
     new_content = {}  # file path -> rebranded text (grd/grdp)
     grds = []
     for dirpath, dirnames, filenames in os.walk(BRAVE_ROOT):
@@ -133,7 +145,8 @@ def process(check):
                 assert len(old_fps) == len(new_fps), path
                 fp_maps[path] = {o: n for o, n in zip(old_fps, new_fps)
                                  if o != n}
-                kind_maps[path] = message_kinds(old.encode('utf-8'), new_fps)
+                kind_maps[path] = message_kinds(
+                    old.encode('utf-8'), new.encode('utf-8'), new_fps)
                 if new != old:
                     new_content[path] = new
             grd_map.update(fp_maps[path])
