@@ -6,10 +6,12 @@
 package org.chromium.chrome.browser.suggestions.tile;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.view.View;
 
 import androidx.annotation.Nullable;
 
+import org.chromium.chrome.R;
 import org.chromium.chrome.browser.widget.quickactionsearchandbookmark.QuickActionSearchAndBookmarkWidgetProvider;
 import org.chromium.components.browser_ui.widget.displaystyle.UiConfig;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -17,6 +19,7 @@ import org.chromium.ui.modelutil.PropertyModel;
 public class BraveMostVisitedTilesMediator extends MostVisitedTilesMediator {
     private TileGroup mTileGroup;
     private final UiConfig mUiConfig;
+    private final MostVisitedTilesLayout mTilesLayout;
 
     public BraveMostVisitedTilesMediator(
             Context context,
@@ -37,6 +40,7 @@ public class BraveMostVisitedTilesMediator extends MostVisitedTilesMediator {
                 snapshotTileGridChangedRunnable,
                 tileCountChangedRunnable);
         mUiConfig = uiConfig;
+        mTilesLayout = mvTilesContainerLayout.findViewById(R.id.mv_tiles_layout);
     }
 
     @Override
@@ -65,6 +69,20 @@ public class BraveMostVisitedTilesMediator extends MostVisitedTilesMediator {
         // Write the new tiles to shared preferences and update the GridView widget
         QuickActionSearchAndBookmarkWidgetProvider.DataManager.parseTilesAndWriteWidgetTiles(
                 mTileGroup.getTileSections().get(TileSectionType.PERSONALIZED));
+    }
+
+    @Override
+    public void onCustomTileCreation(Tile tile) {
+        super.onCustomTileCreation(tile);
+        // FlyWeb: upstream asks for the scroll during the layout of the row, and here it is lost: the
+        // row stayed at its end, by the "+" button, with the new tile out of view. Ask again after it.
+        int index = tile.getIndex();
+        mTilesLayout.post(
+                () -> {
+                    if (index >= mTilesLayout.getTileCount()) return;
+                    View view = mTilesLayout.getTileAt(index);
+                    view.requestRectangleOnScreen(new Rect(0, 0, view.getWidth(), view.getHeight()));
+                });
     }
 
     @Override

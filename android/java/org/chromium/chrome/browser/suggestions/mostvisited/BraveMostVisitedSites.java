@@ -21,7 +21,9 @@ import org.chromium.chrome.browser.suggestions.tile.TileSource;
 import org.chromium.url.GURL;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Brave wrapper around {@link MostVisitedSites} that filters the tile list from the bridge based on
@@ -31,9 +33,11 @@ import java.util.List;
  *   <li><b>Shortcuts mode</b> — passes only {@link TileSource#CUSTOM_LINKS} tiles. Because the
  *       bridge runs in mixed mode (both custom links and top-sites enabled), custom link tiles are
  *       empty until the user adds a shortcut, so the NTP correctly shows only "+" buttons.
- *   <li><b>Frequently visited mode</b> — passes every tile except {@link TileSource#CUSTOM_LINKS}
- *       (see {@link #filterForMode}), so fallback content such as {@link TileSource#POPULAR} tiles
- *       still shows up for profiles with little or no browsing history.
+ *   <li><b>Frequently visited mode</b> — FlyWeb: passes the custom links first and then every other
+ *       tile that is not the same site as one of them (see {@link #filterForMode}). Brave hides the
+ *       custom links here, so a site added with the "+" button of this mode was not seen. Fallback
+ *       content such as {@link TileSource#POPULAR} tiles still shows up for profiles with little or
+ *       no browsing history.
  * </ul>
  *
  * <p>Filtering in Java rather than by changing {@code EnableTileTypes()} in C++ avoids the {@code
@@ -152,7 +156,8 @@ public class BraveMostVisitedSites implements MostVisitedSites {
 
     /**
      * Shortcuts mode keeps only manually-pinned {@link TileSource#CUSTOM_LINKS} tiles. Frequent
-     * mode keeps everything else (not just {@link TileSource#TOP_SITES}): the bridge can also
+     * mode (FlyWeb) puts those first and then everything else, except the sites that are already
+     * among them. It is not only {@link TileSource#TOP_SITES}: the bridge can also
      * surface {@link TileSource#POPULAR}/{@code POPULAR_BAKED_IN} tiles as fallback content for
      * profiles with little or no browsing history, plus other upstream sources (allowlisted,
      * enterprise-shortcut, homepage tiles). Excluding everything but TOP_SITES would leave
@@ -161,17 +166,29 @@ public class BraveMostVisitedSites implements MostVisitedSites {
     @VisibleForTesting
     static List<SiteSuggestion> filterForMode(List<SiteSuggestion> all, int displayMode) {
         List<SiteSuggestion> result = new ArrayList<>(all.size());
+        Set<String> customSites = new HashSet<>();
         for (SiteSuggestion s : all) {
-            boolean isCustomLink = s.source == TileSource.CUSTOM_LINKS;
-            boolean keep =
-                    (displayMode == NtpUtil.TOP_SITES_MODE_SHORTCUTS)
-                            ? isCustomLink
-                            : !isCustomLink;
-            if (keep) {
+            if (s.source == TileSource.CUSTOM_LINKS) {
+                result.add(s);
+                customSites.add(getSiteKey(s.url));
+            }
+        }
+        if (displayMode == NtpUtil.TOP_SITES_MODE_SHORTCUTS) return result;
+
+        for (SiteSuggestion s : all) {
+            if (s.source != TileSource.CUSTOM_LINKS && !customSites.contains(getSiteKey(s.url))) {
                 result.add(s);
             }
         }
         return result;
+    }
+
+    /**
+     * FlyWeb: the address without what does not make it another site for the user: http or https,
+     * "www." and the final slash. The bridge only leaves out the addresses that are exactly equal.
+     */
+    private static String getSiteKey(GURL url) {
+        return url.getSpec().replaceFirst("^https?://(www\\.)?", "").replaceFirst("/$", "");
     }
 
     private void onModeChanged() {

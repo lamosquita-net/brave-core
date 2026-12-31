@@ -6,7 +6,6 @@
 package org.chromium.chrome.browser.suggestions.mostvisited;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.ArgumentMatchers.any;
@@ -42,7 +41,7 @@ import java.util.List;
  * Unit tests for {@link BraveMostVisitedSites}.
  *
  * <p>Tests the Java-level tile filtering that separates "Show shortcuts" (custom links only) from
- * "Show frequently visited" (everything except custom links) without relying on C++ {@code
+ * "Show frequently visited" (custom links first, then everything else) without relying on C++ {@code
  * EnableTileTypes()} changes.
  */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -88,12 +87,32 @@ public class BraveMostVisitedSitesTest {
     }
 
     @Test
-    public void testFilterForMode_frequent_keepsOnlyTopSites() {
+    public void testFilterForMode_frequent_putsCustomLinksFirst() {
         List<SiteSuggestion> mixed = mixedSuggestions();
         List<SiteSuggestion> result =
                 BraveMostVisitedSites.filterForMode(mixed, NtpUtil.TOP_SITES_MODE_FREQUENT);
-        assertTrue("All filtered tiles must be TOP_SITES", allMatch(result, TileSource.TOP_SITES));
-        assertEquals(2, result.size());
+        assertEquals(3, result.size());
+        assertEquals(TileSource.CUSTOM_LINKS, result.get(0).source);
+        assertTrue(allMatch(result.subList(1, 3), TileSource.TOP_SITES));
+    }
+
+    @Test
+    public void testFilterForMode_frequent_leavesOutSitesAlreadyAdded() {
+        List<SiteSuggestion> all = new ArrayList<>();
+        all.add(makeSuggestion("Mine", "https://www.example.com/", TileSource.CUSTOM_LINKS));
+        all.add(makeSuggestion("Mine 2", "https://example.org/a", TileSource.CUSTOM_LINKS));
+        all.add(makeSuggestion("No www", "https://example.com/", TileSource.TOP_SITES));
+        all.add(makeSuggestion("http", "http://www.example.com/", TileSource.TOP_SITES));
+        all.add(makeSuggestion("Slash", "https://www.example.org/a/", TileSource.TOP_SITES));
+        all.add(makeSuggestion("Page", "https://example.com/other", TileSource.TOP_SITES));
+        all.add(makeSuggestion("Subdomain", "https://m.example.com/", TileSource.TOP_SITES));
+        List<SiteSuggestion> result =
+                BraveMostVisitedSites.filterForMode(all, NtpUtil.TOP_SITES_MODE_FREQUENT);
+        assertEquals(4, result.size());
+        assertEquals("Mine", result.get(0).title);
+        assertEquals("Mine 2", result.get(1).title);
+        assertEquals("Page", result.get(2).title);
+        assertEquals("Subdomain", result.get(3).title);
     }
 
     @Test
@@ -106,12 +125,12 @@ public class BraveMostVisitedSitesTest {
     }
 
     @Test
-    public void testFilterForMode_frequent_emptyWhenOnlyCustomLinks() {
+    public void testFilterForMode_frequent_showsCustomLinksWithoutHistory() {
         List<SiteSuggestion> customOnly =
                 List.of(makeSuggestion("My Site", "https://mysite.com", TileSource.CUSTOM_LINKS));
         List<SiteSuggestion> result =
                 BraveMostVisitedSites.filterForMode(customOnly, NtpUtil.TOP_SITES_MODE_FREQUENT);
-        assertTrue("Frequent mode with only custom links must be empty", result.isEmpty());
+        assertEquals(1, result.size());
     }
 
     @Test
@@ -138,10 +157,9 @@ public class BraveMostVisitedSitesTest {
 
         List<SiteSuggestion> frequent =
                 BraveMostVisitedSites.filterForMode(mixedSources, NtpUtil.TOP_SITES_MODE_FREQUENT);
-        assertEquals(2, frequent.size());
-        assertFalse(
-                "Frequent mode must still exclude custom links",
-                allMatch(frequent, TileSource.CUSTOM_LINKS));
+        assertEquals(3, frequent.size());
+        assertEquals(TileSource.CUSTOM_LINKS, frequent.get(0).source);
+        assertEquals(TileSource.POPULAR, frequent.get(1).source);
     }
 
     @Test
@@ -151,8 +169,8 @@ public class BraveMostVisitedSitesTest {
         ArgumentCaptor<List<SiteSuggestion>> captor = captorForSuggestions();
         verify(mMockOuterObserver).onSiteSuggestionsAvailable(eq(false), captor.capture());
         List<SiteSuggestion> delivered = captor.getValue();
-        assertTrue(allMatch(delivered, TileSource.TOP_SITES));
-        assertEquals(2, delivered.size());
+        assertEquals(3, delivered.size());
+        assertEquals(TileSource.CUSTOM_LINKS, delivered.get(0).source);
     }
 
     @Test
@@ -163,8 +181,8 @@ public class BraveMostVisitedSitesTest {
         ArgumentCaptor<List<SiteSuggestion>> captor = captorForSuggestions();
         verify(mMockOuterObserver).onSiteSuggestionsAvailable(eq(true), captor.capture());
         List<SiteSuggestion> delivered = captor.getValue();
-        assertTrue(allMatch(delivered, TileSource.TOP_SITES));
-        assertEquals(2, delivered.size());
+        assertEquals(3, delivered.size());
+        assertEquals(TileSource.CUSTOM_LINKS, delivered.get(0).source);
     }
 
     @Test
