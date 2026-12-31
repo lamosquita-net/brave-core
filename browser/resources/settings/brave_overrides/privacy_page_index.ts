@@ -4,17 +4,16 @@
  * You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // Chromium 156 privacy plugin (settings-privacy-page-index): as in Brave
-// 1.98, hide the privacy guide promo, add FlyWeb's data collection card
-// (crash reports, usage ping) after the privacy card and add the site
-// settings subpages FlyWeb keeps (autoplay, Google sign-in, Shields status)
-// as views. Chromium's auto-verify (anti-abuse) view goes with its route
-// (brave_routes.ts).
+// 1.98, hide the privacy guide promo and add the site settings subpages
+// FlyWeb keeps (autoplay, Google sign-in, Shields status) as views. There is
+// no data collection card: its only switch was the one for crash reports, and
+// FlyWeb never uploads them. Chromium's auto-verify (anti-abuse) view goes
+// with its route (brave_routes.ts).
 //
 // Every view of a privacy child route must carry slot="view" and a
 // route-path equal to the route's path: getViewIdsForRoute_() looks the view
 // up by route-path and asserts that it exists before calling switchViews().
 
-import '../brave_data_collection_page/brave_data_collection_page.js'
 import '../settings_page/settings_section.js'
 import '../site_settings/site_settings_autoplay.js'
 import '../site_settings/site_settings_google.js'
@@ -33,12 +32,9 @@ RegisterPolymerPrototypeModification({
   'settings-privacy-page-index': (prototype) => {
     const oldGetDefaultViews = prototype.getDefaultViews_
     prototype.getDefaultViews_ = function () {
-      const views = oldGetDefaultViews.call(this)
+      return oldGetDefaultViews.call(this)
         // Hide the privacy guide promo view.
         .filter((v: string) => v !== 'privacyGuidePromo')
-      // Add the data collection view after the privacy view.
-      views.splice(1, 0, 'dataCollection')
-      return views
     }
   }
 })
@@ -60,14 +56,6 @@ RegisterPolymerTemplateModifications({
     } else {
       console.error('[Settings] Missing privacyGuidePromoTemplate')
     }
-
-    viewManager.appendChild(html`
-      <settings-section slot="view" id="dataCollection"
-          page-title="${loadTimeData.getString('braveDataCollection')}">
-        <settings-brave-data-collection-subpage prefs="{{prefs}}">
-        </settings-brave-data-collection-subpage>
-      </settings-section>
-    `)
 
     // FlyWeb: the route of this view is deleted in brave_routes.ts (Private
     // State Tokens are off), so drop the view as well: in search mode

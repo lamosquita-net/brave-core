@@ -1,0 +1,25 @@
+diff --git a/chrome/browser/ui/views/frame/system_menu_model_builder.cc b/chrome/browser/ui/views/frame/system_menu_model_builder.cc
+index 20c579d108dd5211ab635beffbb37ca2e9080090..d7f2797687fd3e13a758284a86debebf091c5c1b 100644
+--- a/chrome/browser/ui/views/frame/system_menu_model_builder.cc
++++ b/chrome/browser/ui/views/frame/system_menu_model_builder.cc
+@@ -10,6 +10,7 @@
+ #include "build/build_config.h"
+ #include "chrome/app/chrome_command_ids.h"
+ #include "chrome/app/vector_icons/vector_icons.h"
++#include "chrome/browser/feedback/show_feedback_page.h"
+ #include "chrome/browser/glic/public/glic_enabling.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/browser_commands.h"
+@@ -253,8 +254,10 @@ void SystemMenuModelBuilder::BuildSystemMenuForBrowserWindow(
+           kToggleVerticalTabsExpandOnHoverElementId);
+     }
+ 
+-    model->AddItemWithStringId(IDC_VERTICAL_TABS_SEND_FEEDBACK,
+-                               IDS_VERTICAL_TABS_SEND_FEEDBACK);
++    if (chrome::CanShowFeedback(browser()->GetProfile())) {
++      model->AddItemWithStringId(IDC_VERTICAL_TABS_SEND_FEEDBACK,
++                                 IDS_VERTICAL_TABS_SEND_FEEDBACK);
++    }
+   }
+ 
+   if (chrome::CanOpenTaskManager()) {

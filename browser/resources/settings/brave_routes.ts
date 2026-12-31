@@ -37,6 +37,11 @@ export default function addBraveRoutes(r: Partial<SettingsRoutes>) {
     // FlyWeb: the new tab page card is a view of the getStarted plugin.
     r.BRAVE_NEW_TAB = r.GET_STARTED.createChild('/newTab')
   }
+  // FlyWeb: no privacy guide (showPrivacyGuide is false, so its route does not
+  // exist). Its URL goes to the privacy page, before the Router reads it.
+  if (/^\/privacy\/guide\/?$/.test(window.location.pathname)) {
+    window.history.replaceState(window.history.state, '', '/privacy')
+  }
   r.SHIELDS = r.BASIC.createSection('/shields', 'shields')
   r.SHIELDS_ADBLOCK = r.SHIELDS.createChild('/shields/filters')
   if (loadTimeData.getBoolean('areShortcutsSupported')) {

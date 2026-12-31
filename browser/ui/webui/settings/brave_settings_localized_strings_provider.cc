@@ -510,7 +510,6 @@ void BraveAddCommonStrings(content::WebUIDataSource* html_source,
        IDS_FLYWEB_SYNC_ACCOUNT_WARNING_NOT_ME_BUTTON},
       {"flywebAccountKeyChangedInfobar",
        IDS_FLYWEB_SYNC_ACCOUNT_KEY_CHANGED_INFOBAR},
-      {"braveDataCollection", IDS_BRAVE_DATA_COLLECTION_SETTINGS_SECTION},
       {"braveWeb3", IDS_BRAVE_WEB3_SETTINGS_SECTION},
       {"braveWeb3Domains", IDS_BRAVE_WEB3_DOMAINS_SETTINGS_SECTION},
       {"braveWarnBeforeClosingWindow",
@@ -794,6 +793,10 @@ void BraveAddLocalizedStrings(content::WebUIDataSource* html_source,
   // Always disable upstream's side panel align option.
   // We add our customized option at preferred position.
   html_source->AddBoolean("showSidePanelOptions", false);
+
+  // FlyWeb: no privacy guide. It offers options FlyWeb does not have, such as
+  // enhanced protection, and says that data is sent when it is not.
+  html_source->AddBoolean("showPrivacyGuide", false);
 
   // We're reinstating these cookie-related settings that were deleted upstream
   html_source->AddString(

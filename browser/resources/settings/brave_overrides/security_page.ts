@@ -58,9 +58,9 @@ RegisterPolymerTemplateModifications({
         }
       }
     }
-    const link = templateContent.getElementById('advanced-protection-program-link')
+    const link = templateContent.getElementById('advancedProtectionProgramLink')
     if (!link) {
-      console.error('[Brave Settings Overrides] Could not find advanced-protection-program-link id on security page.')
+      console.error('[Brave Settings Overrides] Could not find advancedProtectionProgramLink id on security page.')
     } else {
       link.setAttribute('hidden', 'true')
     }

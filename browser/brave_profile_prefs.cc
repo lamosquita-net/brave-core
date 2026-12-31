@@ -371,6 +371,11 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->SetDefaultPrefValue(prefs::kSplitViewDragAndDropEnabled,
                                 base::Value(false));
 
+  // FlyWeb: no feedback form. Chromium only has an address to send it to in
+  // Google Chrome builds, so the reports would go nowhere.
+  registry->SetDefaultPrefValue(prefs::kUserFeedbackAllowed,
+                                base::Value(false));
+
   // Disables WebRTC logs collection.
   registry->SetDefaultPrefValue(prefs::kWebRtcEventLogCollectionAllowed,
                                 base::Value(false));
