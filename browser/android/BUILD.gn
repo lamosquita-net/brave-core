@@ -17,6 +17,7 @@ source_set("android_browser_process") {
     "brave_shields_content_settings.h",
     "brave_sync_worker.cc",
     "brave_sync_worker.h",
+    "safe_browsing_lists_android.cc",
   ]
 
   deps = [
@@ -25,6 +26,7 @@ source_set("android_browser_process") {
     "//brave/browser/android/browsing_data",
     "//brave/browser/android/preferences",
     "//brave/browser/android/safe_browsing",
+    "//brave/browser/safe_browsing/android:jni_headers",
     # FlyWeb A1: brave_shields browser sources go into //chrome/browser via
     # brave/browser/brave_shields/sources.gni here; there is no such target.
 

@@ -1,0 +1,26 @@
+# Copyright (c) 2026 lamosquita. All rights reserved.
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this file,
+# You can obtain one at https://mozilla.org/MPL/2.0/.
+
+import("//build/config/android/rules.gni")
+import("//third_party/jni_zero/jni_zero.gni")
+
+android_library("java") {
+  srcjar_deps = [
+    ":jni_headers",
+    "//brave/browser/android/safe_browsing:local_lists_state_enum",
+  ]
+  sources = [ "java/src/org/chromium/chrome/browser/safe_browsing/BraveSafeBrowsingLists.java" ]
+  deps = [
+    "//base:base_java",
+    "//brave/build/android:android_brave_strings_grd",
+    "//third_party/androidx:androidx_annotation_annotation_java",
+    "//third_party/jni_zero:jni_zero_java",
+  ]
+  resources_package = "org.chromium.chrome.browser.safe_browsing"
+}
+
+generate_jni("jni_headers") {
+  sources = [ "java/src/org/chromium/chrome/browser/safe_browsing/BraveSafeBrowsingLists.java" ]
+}

@@ -1,0 +1,13 @@
+diff --git a/components/safe_browsing/core/browser/db/sb_local_database_manager.cc b/components/safe_browsing/core/browser/db/sb_local_database_manager.cc
+index f8542a2d30ecc65011a378b921dd73a426f07b7a..b6bc56e9776985a5474ccaf62998d224394f56b1 100644
+--- a/components/safe_browsing/core/browser/db/sb_local_database_manager.cc
++++ b/components/safe_browsing/core/browser/db/sb_local_database_manager.cc
+@@ -83,7 +83,7 @@ ListInfos GetListInfos() {
+   const bool kIsChromeBranded = false;
+ #endif
+ 
+-  const bool kSyncOnDesktopBuilds = !kSyncOnIos;
++  const bool kSyncOnDesktopBuilds = !kSyncOnIos && !BUILDFLAG(IS_ANDROID);
+   const bool kSyncOnChromeDesktopBuilds =
+       kIsChromeBranded && kSyncOnDesktopBuilds;
+   const bool kSyncAlways = true;

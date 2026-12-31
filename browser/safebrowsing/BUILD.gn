@@ -5,6 +5,11 @@ declare_args() {
   safebrowsing_api_endpoint = ""
 }
 
+# FlyWeb A1: without a server the lists never arrive and Safe Browsing protects
+# nobody, so an Android build must name it.
+assert(!is_android || safebrowsing_api_endpoint != "",
+       "Android needs safebrowsing_api_endpoint")
+
 buildflag_header("buildflags") {
   header = "buildflags.h"
   flags = [ "SAFEBROWSING_ENDPOINT=\"$safebrowsing_api_endpoint\"" ]

@@ -3,26 +3,42 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this file,
 # You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import("//build/buildflag_header.gni")
 import("//build/config/android/rules.gni")
+import("//testing/test.gni")
 
-declare_args() {
-  brave_safebrowsing_api_key = ""
-}
-
-buildflag_header("buildflags") {
-  header = "buildflags.h"
-  flags = [ "SAFEBROWSING_API_KEY=\"$brave_safebrowsing_api_key\"" ]
+java_cpp_enum("local_lists_state_enum") {
+  sources = [ "local_lists.h" ]
 }
 
 source_set("safe_browsing") {
   sources = [
     "features.cc",
     "features.h",
+    "local_lists.cc",
+    "local_lists.h",
   ]
 
   deps = [
-    ":buildflags",
     "//base",
+    "//components/prefs",
+    "//components/safe_browsing/core/browser/db:database_manager",
+    "//components/safe_browsing/core/browser/db:sb_protocol_manager_util",
+    "//components/safe_browsing/core/browser/db:util",
+  ]
+}
+
+# FlyWeb A1: small on purpose, so that it can be run after every port.
+test("flyweb_safe_browsing_unittests") {
+  testonly = true
+  sources = [ "local_lists_unittest.cc" ]
+  deps = [
+    ":safe_browsing",
+    "//base",
+    "//base/test:run_all_unittests",
+    "//brave/browser/safebrowsing",
+    "//components/safe_browsing/core/browser/db:sb_protocol_manager_util",
+    "//components/safe_browsing/core/browser/db:util",
+    "//testing/gtest",
+    "//third_party/icu:icu_assets",
   ]
 }

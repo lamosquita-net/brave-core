@@ -11,6 +11,7 @@ import android.view.View;
 
 import androidx.preference.PreferenceViewHolder;
 
+import org.chromium.chrome.browser.safe_browsing.BraveSafeBrowsingLists;
 import org.chromium.components.browser_ui.widget.RadioButtonWithDescription;
 import org.chromium.components.browser_ui.widget.RadioButtonWithDescriptionAndAuxButton;
 
@@ -36,6 +37,16 @@ public class BraveRadioButtonGroupSafeBrowsingPreference
         if (enhancedProtection != null) {
             enhancedProtection.setVisibility(View.GONE);
         }
+
+        // FlyWeb A1: local lists. The details page only offers reports to Google, which FlyWeb blocks.
+        RadioButtonWithDescriptionAndAuxButton standardProtection =
+                (RadioButtonWithDescriptionAndAuxButton)
+                        holder.findViewById(R.id.standard_protection);
+        String summary = getContext().getString(R.string.flyweb_safe_browsing_standard_summary);
+        String warning = BraveSafeBrowsingLists.getWarning(getContext());
+        standardProtection.setDescriptionText(
+                warning == null ? summary : warning + "\n\n" + summary);
+        standardProtection.findViewById(R.id.expand_arrow).setVisibility(View.GONE);
 
         RadioButtonWithDescription noProtection =
                 (RadioButtonWithDescription) holder.findViewById(R.id.no_protection);

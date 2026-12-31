@@ -41,6 +41,9 @@ import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.preferences.website.BraveShieldsContentSettings;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.safe_browsing.BraveSafeBrowsingLists;
+import org.chromium.chrome.browser.safe_browsing.SafeBrowsingBridge;
+import org.chromium.chrome.browser.safe_browsing.SafeBrowsingState;
 import org.chromium.chrome.browser.safety_hub.SafetyHubExpandablePreference;
 import org.chromium.chrome.browser.settings.BraveDialogPreference;
 import org.chromium.chrome.browser.settings.BravePreferenceDialogFragment;
@@ -468,11 +471,21 @@ public class BravePrivacySettings extends PrivacySettings {
         removePreferenceIfPresent(PREF_ENS);
         removePreferenceIfPresent(PREF_SNS);
 
-        // FlyWeb A1: Safe Browsing on Android asks Google Play Services with an empty key, so it
-        // protects nobody. The row stays hidden until it works with local lists, as on desktop.
-        removePreferenceIfPresent(PREF_SAFE_BROWSING);
-
         updateBravePreferences();
+    }
+
+    // FlyWeb A1: do not say that Safe Browsing is on while its local lists are missing or old.
+    @Override
+    public void updatePreferences() {
+        super.updatePreferences();
+        Preference preference = findPreference(PREF_SAFE_BROWSING);
+        if (preference == null
+                || new SafeBrowsingBridge(getProfile()).getSafeBrowsingState()
+                        == SafeBrowsingState.NO_SAFE_BROWSING) {
+            return;
+        }
+        String warning = BraveSafeBrowsingLists.getWarning(getContext());
+        if (warning != null) preference.setSummary(warning);
     }
 
     // used for displaying BraveDialogPreference

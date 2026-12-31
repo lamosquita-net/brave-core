@@ -241,7 +241,6 @@ const Config = function () {
   this.extraGnArgs = {}
   this.extraGnGenOpts = getEnvConfig(['brave_extra_gn_gen_opts']) || ''
   this.extraNinjaOpts = []
-  this.braveAndroidSafeBrowsingApiKey = getEnvConfig(['brave_safebrowsing_api_key']) || ''
   this.braveSafetyNetApiKey = getEnvConfig(['brave_safetynet_api_key']) || ''
   this.braveAndroidDeveloperOptionsCode = getEnvConfig(['brave_android_developer_options_code']) || ''
   this.braveAndroidKeystorePath = getEnvConfig(['brave_android_keystore_path'])
@@ -584,7 +583,6 @@ Config.prototype.buildArgs = function () {
 
     args.brave_android_developer_options_code = this.braveAndroidDeveloperOptionsCode
     args.brave_safetynet_api_key = this.braveSafetyNetApiKey
-    args.brave_safebrowsing_api_key = this.braveAndroidSafeBrowsingApiKey
     args.safe_browsing_mode = 2
 
     // Required since cr126 to use Chrome password store
@@ -882,10 +880,6 @@ Config.prototype.update = function (options) {
 
   if (options.brave_google_api_key) {
     this.braveGoogleApiKey = options.brave_google_api_key
-  }
-
-  if (options.brave_safebrowsing_api_key) {
-    this.braveAndroidSafeBrowsingApiKey = options.brave_safebrowsing_api_key
   }
 
   if (options.brave_safetynet_api_key) {

@@ -31,6 +31,10 @@
 #include "brave/browser/onboarding/onboarding_tab_helper.h"
 #endif
 
+#if BUILDFLAG(IS_ANDROID)
+#include "brave/browser/android/safe_browsing/local_lists.h"
+#endif
+
 #if BUILDFLAG(ENABLE_WIDEVINE)
 #include "brave/browser/widevine/widevine_utils.h"
 #endif
@@ -52,6 +56,9 @@ void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
 }
 
 void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
+#if BUILDFLAG(IS_ANDROID)
+  safe_browsing::RegisterLocalListsPrefs(registry);
+#endif
   brave_shields::RegisterPrefsForAdBlockService(registry);
   brave_l10n::RegisterL10nLocalStatePrefs(registry);
 #if BUILDFLAG(IS_MAC)

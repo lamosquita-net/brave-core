@@ -132,8 +132,6 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.rate.BraveRateDialogFragment;
 import org.chromium.chrome.browser.rate.RateUtils;
-import org.chromium.chrome.browser.safe_browsing.SafeBrowsingBridge;
-import org.chromium.chrome.browser.safe_browsing.SafeBrowsingState;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.set_default_browser.BraveSetDefaultBrowserUtils;
 import org.chromium.chrome.browser.settings.BraveSearchEngineUtils;
@@ -166,7 +164,6 @@ import org.chromium.components.browser_ui.util.motion.MotionEventInfo;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.omnibox.AutocompleteRequestType;
-import org.chromium.components.safe_browsing.BraveSafeBrowsingApiHandler;
 import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.user_prefs.UserPrefs;
@@ -187,7 +184,6 @@ import java.util.Set;
 @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
 public abstract class BraveActivity extends ChromeActivity
         implements BrowsingDataBridge.OnClearBrowsingDataListener,
-                BraveSafeBrowsingApiHandler.BraveSafeBrowsingApiHandlerDelegate,
                 QuickSearchEnginesCallback,
                 KeyboardVisibilityHelper.KeyboardVisibilityListener,
                 OnSharedPreferenceChangeListener,
@@ -238,7 +234,6 @@ public abstract class BraveActivity extends ChromeActivity
     public boolean mComesFromNewTab;
     private int mLastTabId;
     private boolean mNativeInitialized;
-    private boolean mSafeBrowsingFlagEnabled;
     private NewTabPageManager mNewTabPageManager;
     private NotificationPermissionController mNotificationPermissionController;
     private AppUpdateManager mAppUpdateManager;
@@ -287,16 +282,6 @@ public abstract class BraveActivity extends ChromeActivity
             // Reset the flag tracking whether a full screen custom tab was closed
             FullScreenCustomTabActivity.sIsFullScreenCustomTabActivityClosed = false;
         }
-
-        BraveSafeBrowsingApiHandler.getInstance()
-                .setDelegate(BraveActivityJni.get().getSafeBrowsingApiKey(), this);
-
-        // We can store a state of that flag as a browser has to be restarted
-        // when the flag state is changed in any case
-        mSafeBrowsingFlagEnabled =
-                ChromeFeatureList.isEnabled(BraveFeatureList.BRAVE_ANDROID_SAFE_BROWSING);
-
-        executeInitSafeBrowsing(0);
 
         if (mAppUpdateManager == null) {
             mAppUpdateManager = AppUpdateManagerFactory.create(BraveActivity.this);
@@ -397,7 +382,6 @@ public abstract class BraveActivity extends ChromeActivity
             mApplicationStateListener = null;
         }
 
-        BraveSafeBrowsingApiHandler.getInstance().shutdownSafeBrowsing();
         if (mAppUpdateManager != null) {
             mAppUpdateManager.unregisterListener(mInstallStateUpdatedListener);
         }
@@ -538,31 +522,6 @@ public abstract class BraveActivity extends ChromeActivity
         // Disable FRE for arm64 builds where ChromeActivity is the one that
         // triggers FRE instead of ChromeLauncherActivity on arm32 build.
         BraveHelper.disableFREDRP();
-    }
-
-    @Override
-    public void turnSafeBrowsingOff() {
-        SafeBrowsingBridge safeBrowsingBridge = new SafeBrowsingBridge(getCurrentProfile());
-        safeBrowsingBridge.setSafeBrowsingState(SafeBrowsingState.NO_SAFE_BROWSING);
-    }
-
-    // Shows SafeBrowsing errors if the switch in Developer Options is on
-    @Override
-    public void maybeShowSafeBrowsingError(String error) {
-        if (ChromeSharedPreferences.getInstance()
-                .readBoolean(BravePreferenceKeys.BRAVE_SAFE_BROWSING_ERRORS, false)) {
-            Toast.makeText(BraveActivity.this, error, Toast.LENGTH_LONG).show();
-        }
-    }
-
-    @Override
-    public boolean isSafeBrowsingEnabled() {
-        return mSafeBrowsingFlagEnabled;
-    }
-
-    @Override
-    public Activity getActivity() {
-        return this;
     }
 
     @Override
@@ -1488,7 +1447,6 @@ public abstract class BraveActivity extends ChromeActivity
     @NativeMethods
     interface Natives {
         void restartStatsUpdater();
-        String getSafeBrowsingApiKey();
     }
 
     @NonNull
@@ -1507,31 +1465,6 @@ public abstract class BraveActivity extends ChromeActivity
         if (mBookmarkManagerOpenerSupplier.get() != null) {
             mBookmarkManagerOpenerSupplier.get().showBookmarkManager(this, currentTab, profile);
         }
-    }
-
-    // We call that method with an interval
-    // BraveSafeBrowsingApiHandler.SAFE_BROWSING_INIT_INTERVAL_MS,
-    // as upstream does, to keep the GmsCore process alive.
-    private void executeInitSafeBrowsing(long delay) {
-        // SafeBrowsingBridge.getSafeBrowsingState() has to be executed on a main thread
-        PostTask.postDelayedTask(
-                TaskTraits.UI_DEFAULT,
-                () -> {
-                    SafeBrowsingBridge safeBrowsingBridge =
-                            new SafeBrowsingBridge(getCurrentProfile());
-                    if (safeBrowsingBridge.getSafeBrowsingState()
-                            != SafeBrowsingState.NO_SAFE_BROWSING) {
-                        // initSafeBrowsing could be executed on a background thread
-                        PostTask.postTask(
-                                TaskTraits.USER_VISIBLE_MAY_BLOCK,
-                                () -> {
-                                    BraveSafeBrowsingApiHandler.getInstance().initSafeBrowsing();
-                                });
-                    }
-                    executeInitSafeBrowsing(
-                            BraveSafeBrowsingApiHandler.SAFE_BROWSING_INIT_INTERVAL_MS);
-                },
-                delay);
     }
 
     public void updateBottomSheetPosition(int orientation) {
