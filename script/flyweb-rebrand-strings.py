@@ -25,14 +25,15 @@ Idempotent: running it twice changes nothing the second time.
 
 Usage: flyweb-rebrand-strings.py [--check]
   --check  report what would change and exit 1 if anything would.
-Needs lxml and Chromium's tools/grit (for FP) in the checkout, or FP.py on
-PYTHONPATH when run from a bare brave-core clone.
+Needs lxml and, in the checkout, Chromium's tools/grit (for FP) and its git
+HEAD, with the strings Brave's were made from.
 """
 
 import argparse
 import os
 import re
 import sys
+from collections import Counter
 
 import lxml.etree  # pylint: disable=import-error
 
@@ -42,15 +43,24 @@ sys.path.insert(1, os.path.join(SRC_ROOT, 'tools', 'grit', 'grit', 'extern'))
 sys.path.insert(1, os.path.join(BRAVE_ROOT, 'script'))
 
 # pylint: disable=wrong-import-position
+from lib.l10n.flyweb_google import (ChromiumStrings,
+                                    flyweb_restore_google)
+from lib.l10n.flyweb_inflections import flyweb_rebrand_inflected
 from lib.l10n.grd_string_replacements import (flyweb_message_kind,
                                               flyweb_rebrand,
                                               flyweb_rebrand_as)
-from lib.l10n.grd_utils import get_fingerprint_for_xtb  # needs FP
+from lib.l10n.grd_utils import (get_fingerprint_for_xtb,  # needs FP
+                                get_original_grd)
 
 XTB_ID_RE = re.compile(r'(<translation id=")(\d+)(")')
 XTB_LANG_RE = re.compile(r'<translationbundle lang="([^"]+)"')
 XTB_MSG_RE = re.compile(r'(<translation id="(\d+)"[^>]*>)(.*?)(</translation>)',
                         re.S)
+
+
+def read(path):
+    with open(path, encoding='utf-8') as f:
+        return f.read()
 
 
 def rebrand(text):
@@ -67,10 +77,12 @@ def message_fps(xml_bytes):
     return [get_fingerprint_for_xtb(m) for m in parse_messages(xml_bytes)]
 
 
-def message_kinds(old_bytes, new_fps):
-    """{new fingerprint: kind}, the kind judged on the original English."""
-    return {fp: flyweb_message_kind(inner_xml(m))
-            for m, fp in zip(parse_messages(old_bytes), new_fps)}
+def message_kinds(old_bytes, new_bytes, new_fps):
+    """{new fingerprint: (kind, new English)}, the kind judged on the original
+    English."""
+    return {fp: (flyweb_message_kind(inner_xml(o)), inner_xml(n))
+            for o, n, fp in zip(parse_messages(old_bytes),
+                                parse_messages(new_bytes), new_fps)}
 
 
 def inner_xml(elem):
@@ -79,13 +91,44 @@ def inner_xml(elem):
         lxml.etree.tostring(c, encoding='unicode') for c in elem)
 
 
-def rebrand_xtb(text, kinds):
+def message_names(messages, count):
+    """[(name, nth message with that name)], as ChromiumStrings names them."""
+    names = []
+    for m in messages:
+        count[m.get('name')] += 1
+        names.append((m.get('name'), count[m.get('name')]))
+    return names
+
+
+def originals_of(grd, grd_names):
+    """{lang: {new fingerprint: Chromium's (English, translation)}}"""
+    source = get_original_grd('', grd) or os.path.relpath(grd, BRAVE_ROOT)
+    messages, translations = ChromiumStrings(SRC_ROOT).load(
+        source, get_fingerprint_for_xtb)
+    return {
+        lang: {fp: (messages[name][0], by_fp.get(messages[name][1]))
+               for fp, name in grd_names.items() if name in messages}
+        for lang, by_fp in translations.items()}
+
+
+def rebrand_xtb(text, kinds, originals):
     """Rebrands each translation as its English message was rebranded."""
     lang = XTB_LANG_RE.search(text).group(1)
-    return XTB_MSG_RE.sub(
-        lambda m: m.group(1) + flyweb_rebrand_as(
-            kinds.get(m.group(2)), m.group(3), lang) + m.group(4),
-        text)
+
+    def translation(m):
+        if m.group(2) not in kinds:
+            # Orphan: no English message, so it is not shipped, and it cannot
+            # be told whether it is a legal notice that keeps "Brave".
+            return m.group(0)
+        kind, english = kinds[m.group(2)]
+        body = flyweb_rebrand_as(kind, m.group(3), lang)
+        if kind is None:
+            body = flyweb_rebrand_inflected(lang, english, body)
+            body = flyweb_restore_google(
+                english, body, originals.get(lang, {}).get(m.group(2)))
+        return m.group(1) + body + m.group(4)
+
+    return XTB_MSG_RE.sub(translation, text)
 
 
 def parts_of(path, root):
@@ -100,7 +143,7 @@ def parts_of(path, root):
 
 def process(check):
     fp_maps = {}      # file path -> {old_fp: new_fp}
-    kind_maps = {}    # file path -> {new_fp: kind}
+    kind_maps = {}    # file path -> {new_fp: (kind, English)}
     new_content = {}  # file path -> rebranded text (grd/grdp)
     grds = []
     for dirpath, dirnames, filenames in os.walk(BRAVE_ROOT):
@@ -123,6 +166,8 @@ def process(check):
             continue  # resources only, no translated strings
         grd_map = {}
         grd_kinds = {}
+        grd_names = {}  # new fingerprint -> name, as in Chromium's .grd
+        count = Counter()
         for path in parts_of(grd, grd_root):
             if path not in fp_maps:
                 with open(path, encoding='utf-8') as f:
@@ -133,11 +178,17 @@ def process(check):
                 assert len(old_fps) == len(new_fps), path
                 fp_maps[path] = {o: n for o, n in zip(old_fps, new_fps)
                                  if o != n}
-                kind_maps[path] = message_kinds(old.encode('utf-8'), new_fps)
+                kind_maps[path] = message_kinds(
+                    old.encode('utf-8'), new.encode('utf-8'), new_fps)
                 if new != old:
                     new_content[path] = new
             grd_map.update(fp_maps[path])
             grd_kinds.update(kind_maps[path])
+            messages = parse_messages(
+                (new_content.get(path) or read(path)).encode('utf-8'))
+            for m, name in zip(messages, message_names(messages, count)):
+                grd_names.setdefault(get_fingerprint_for_xtb(m), name)
+        originals = originals_of(grd, grd_names)
 
         for xtb in xtbs:
             if not os.path.exists(xtb):
@@ -147,7 +198,7 @@ def process(check):
             new = XTB_ID_RE.sub(
                 lambda m: m.group(1) + grd_map.get(m.group(2), m.group(2)) +
                 m.group(3), old)
-            new = rebrand_xtb(new, grd_kinds)
+            new = rebrand_xtb(new, grd_kinds, originals)
             if new != old:
                 changed_files.add(xtb)
                 if not check:
