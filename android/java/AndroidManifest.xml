@@ -97,26 +97,11 @@
     </intent-filter>
 </service>
 
-<service
-    android:name="org.chromium.chrome.browser.playlist.hls_content.HlsService"
-    android:exported="false">
-</service>
-
 <activity
     android:name="com.brave.playlist.activity.PlaylistMenuOnboardingActivity"
     android:exported="false"
     android:launchMode="singleTask"
     android:theme="@style/Theme.Chromium.Activity.Fullscreen" />
-
-<service
-    android:name="com.brave.playlist.playback_service.VideoPlaybackService"
-    android:foregroundServiceType="mediaPlayback"
-    android:exported="false">
-    <intent-filter>
-        <action android:name="androidx.media3.session.MediaSessionService"/>
-        <action android:name="android.media.browse.MediaBrowserService"/>
-    </intent-filter>
-</service>
 
 <service android:name="org.chromium.chrome.browser.media.ui.BraveMediaNotificationControllerServices$PlaybackListenerMicService"
     android:foregroundServiceType="mediaPlayback|microphone" android:exported="false">
