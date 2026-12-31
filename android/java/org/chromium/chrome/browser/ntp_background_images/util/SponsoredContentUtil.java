@@ -5,13 +5,18 @@
 
 package org.chromium.chrome.browser.ntp_background_images.util;
 
+import android.content.res.TypedArray;
+
+import org.chromium.base.ContextUtils;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ntp_background_images.model.BackgroundImage;
 import org.chromium.chrome.browser.ntp_background_images.model.ImageCredit;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
@@ -29,8 +34,8 @@ public class SponsoredContentUtil {
     public static final int MAX_TABS = 10;
 
     // FlyWeb: the photos of the new tab page, each with the point to keep in view when it is
-    // cropped, in pixels of the photo. For portrait versions, add them with the same names under
-    // drawable-port-nodpi and give them their own points.
+    // cropped, in pixels of the photo. Phones in portrait have their own photos, which are not
+    // versions of these: see R.array.flyweb_fondos_verticales.
     private static final ImageCredit sFlyWebCredit =
             new ImageCredit("© fotografía @lamosquita", "https://www.lamosquita.net/");
 
@@ -53,6 +58,10 @@ public class SponsoredContentUtil {
                                     R.drawable.flyweb_fondo_7, 1587, 1020, sFlyWebCredit)));
 
     private static int sBackgroundImageIndex = getRandomIndex(sBackgroundImages.size());
+
+    // FlyWeb: photos for phones in portrait, in random order; empty until the first one is needed.
+    private static final List<BackgroundImage> sPortraitImages = new ArrayList<>();
+    private static int sPortraitImageIndex;
 
     private static int sTabIndex = 1;
 
@@ -80,6 +89,30 @@ public class SponsoredContentUtil {
 
         BackgroundImage backgroundImage = sBackgroundImages.get(sBackgroundImageIndex);
         sBackgroundImageIndex++;
-        return backgroundImage;
+
+        // FlyWeb: each new tab gets both photos, so that it keeps them when the phone is rotated.
+        BackgroundImage portrait = getPortraitImage();
+        return portrait == null ? backgroundImage : backgroundImage.withPortrait(portrait);
+    }
+
+    /** FlyWeb: the next photo for phones in portrait, or null if there are none. */
+    private static @Nullable BackgroundImage getPortraitImage() {
+        if (sPortraitImages.isEmpty()) {
+            TypedArray ids =
+                    ContextUtils.getApplicationContext()
+                            .getResources()
+                            .obtainTypedArray(R.array.flyweb_fondos_verticales);
+            for (int i = 0; i < ids.length(); i++) {
+                sPortraitImages.add(
+                        new BackgroundImage(ids.getResourceId(i, 0), 0, 0, sFlyWebCredit));
+            }
+            ids.recycle();
+            Collections.shuffle(sPortraitImages);
+        }
+        if (sPortraitImages.isEmpty()) return null;
+
+        BackgroundImage portrait = sPortraitImages.get(sPortraitImageIndex);
+        sPortraitImageIndex = (sPortraitImageIndex + 1) % sPortraitImages.size();
+        return portrait;
     }
 }

@@ -11,6 +11,8 @@ public class BackgroundImage extends NTPImage {
     private final int mCenterPointY;
     private String mImagePath;
     private ImageCredit mImageCredit;
+    // FlyWeb: the photo to show instead of this one on a phone in portrait, or null.
+    private BackgroundImage mPortrait;
 
     public BackgroundImage(
             int imageDrawable, int centerPointX, int centerPointY, ImageCredit imageCredit) {
@@ -34,6 +36,19 @@ public class BackgroundImage extends NTPImage {
         mImageDrawable = imageDrawable;
         mCenterPointX = centerPointX;
         mCenterPointY = centerPointY;
+    }
+
+    /** FlyWeb: this photo, with the one to show instead of it on a phone in portrait. */
+    public BackgroundImage withPortrait(BackgroundImage portrait) {
+        BackgroundImage image =
+                new BackgroundImage(mImageDrawable, mCenterPointX, mCenterPointY, mImageCredit);
+        image.mPortrait = portrait;
+        return image;
+    }
+
+    /** FlyWeb: the photo to show instead of this one on a phone in portrait, or null. */
+    public BackgroundImage getPortrait() {
+        return mPortrait;
     }
 
     public int getImageDrawable() {

@@ -6,6 +6,7 @@
 package org.chromium.chrome.browser.ntp_background_images.util;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
@@ -21,6 +22,7 @@ import org.chromium.chrome.browser.ntp_background_images.model.NTPImage;
 import org.chromium.chrome.browser.ntp_background_images.model.Wallpaper;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.util.ImageUtils;
+import org.chromium.ui.base.DeviceFormFactor;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -60,6 +62,10 @@ public class NTPImageUtil {
                                                             : mWallpaper.getFocalPointY();
         } else {
             BackgroundImage mBackgroundImage = (BackgroundImage) ntpImage;
+            // FlyWeb: phones in portrait have their own photos.
+            if (mBackgroundImage.getPortrait() != null && isPhoneInPortrait(mContext)) {
+                mBackgroundImage = mBackgroundImage.getPortrait();
+            }
             String imagePath = mBackgroundImage.getImagePath();
 
             // Bundled Background Images
@@ -67,8 +73,13 @@ public class NTPImageUtil {
                 imageBitmap = BitmapFactory.decodeResource(
                         mContext.getResources(), mBackgroundImage.getImageDrawable(), options);
 
-                centerPointX = mBackgroundImage.getCenterPointX();
-                centerPointY = mBackgroundImage.getCenterPointY();
+                // FlyWeb: 0 is the middle, as for the images below.
+                centerPointX = mBackgroundImage.getCenterPointX() == 0
+                        ? (imageBitmap.getWidth() / 2)
+                        : mBackgroundImage.getCenterPointX();
+                centerPointY = mBackgroundImage.getCenterPointY() == 0
+                        ? (imageBitmap.getHeight() / 2)
+                        : mBackgroundImage.getCenterPointY();
             } else {
                 imageBitmap = getBitmapFromImagePath(imagePath, options);
                 if (imageBitmap == null) return null;
@@ -83,6 +94,13 @@ public class NTPImageUtil {
         }
         return getCalculatedBitmap(
                 imageBitmap, centerPointX, centerPointY, layoutWidth, layoutHeight);
+    }
+
+    // FlyWeb: from the configuration, not from the size of the page, which the keyboard changes.
+    private static boolean isPhoneInPortrait(Context context) {
+        return context.getResources().getConfiguration().orientation
+                        == Configuration.ORIENTATION_PORTRAIT
+                && !DeviceFormFactor.isNonMultiDisplayContextOnTablet(context);
     }
 
     private static Bitmap getBitmapFromImagePath(String imagePath, BitmapFactory.Options options) {
