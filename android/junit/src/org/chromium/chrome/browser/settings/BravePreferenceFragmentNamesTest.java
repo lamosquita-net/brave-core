@@ -23,6 +23,7 @@ import org.chromium.components.browser_ui.settings.search.PreferenceParser;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Checks that every `android:fragment` in Brave's preference screens names a real Fragment.
@@ -49,13 +50,10 @@ public class BravePreferenceFragmentNamesTest {
 
     private static final Screen[] BRAVE_PREFERENCE_SCREENS = {
         new Screen(R.xml.brave_appearance_preferences),
-        new Screen(R.xml.brave_leo_default_model_preferences),
-        new Screen(R.xml.brave_leo_preferences),
         new Screen(R.xml.brave_main_preferences),
         new Screen(R.xml.brave_privacy_preferences),
         new Screen(R.xml.brave_search_engines_preferences),
         new Screen(R.xml.brave_tabs_and_tab_groups_preferences),
-        new Screen(R.xml.brave_wallet_preferences),
         new Screen(
                 org.chromium.components.browser_ui.site_settings.R.xml
                         .brave_site_settings_preferences),
@@ -68,6 +66,22 @@ public class BravePreferenceFragmentNamesTest {
                 R.xml.legal_information_preferences,
                 "org.chromium.chrome.browser.settings.BraveLicensePreferences"),
     };
+
+    // FlyWeb A1: screens FlyWeb removed. Their rows are still in the XML and the settings code
+    // drops them when it opens the screen.
+    private static final Set<String> REMOVED_FRAGMENTS =
+            Set.of(
+                    "org.chromium.chrome.browser.decentralized_dns.settings.ENSSettingsFragment",
+                    "org.chromium.chrome.browser.decentralized_dns.settings.SnsSettingsFragment",
+                    "org.chromium.chrome.browser.decentralized_dns.settings.UnstoppableDomainsSettingsFragment",
+                    "org.chromium.chrome.browser.playlist.settings.BravePlaylistPreferences",
+                    "org.chromium.chrome.browser.settings.BraveLeoPreferences",
+                    "org.chromium.chrome.browser.settings.BraveNewsPreferencesV2",
+                    "org.chromium.chrome.browser.settings.BraveWalletPreferences",
+                    "org.chromium.chrome.browser.settings.developer.BraveRewardsDebugPreferences",
+                    "org.chromium.chrome.browser.site_settings.BraveWalletEthereumConnectedSites",
+                    "org.chromium.chrome.browser.site_settings.BraveWalletSolanaConnectedSites",
+                    "org.chromium.chrome.browser.vpn.settings.BraveVpnPreferences");
 
     @Test
     public void testFragmentAttributesNameRealFragments() throws Exception {
@@ -86,6 +100,7 @@ public class BravePreferenceFragmentNamesTest {
             }
 
             for (String fragment : fragments) {
+                if (REMOVED_FRAGMENTS.contains(fragment)) continue;
                 Class<?> clazz;
                 try {
                     // Loaded without initializing: static initializers of real settings fragments

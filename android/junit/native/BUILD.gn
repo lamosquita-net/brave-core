@@ -1,0 +1,21 @@
+# Copyright (c) 2026 lamosquita. All rights reserved.
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this file,
+# You can obtain one at https://mozilla.org/MPL/2.0/.
+
+import("//build/config/android/config.gni")
+import("//chrome/android/feed/feed_java_sources.gni")
+import("//third_party/jni_zero/jni_zero.gni")
+
+# FlyWeb A1: same native code as Chromium's libchrome_junit_tests, whose
+# visibility is limited to Chromium's own test targets.
+shared_library_with_jni("libbrave_junit_tests") {
+  testonly = true
+  enable_target = is_robolectric
+  java_targets = [ "//brave/android/junit:brave_junit_tests" ]
+  deps = [
+    "//components/embedder_support/android:util($robolectric_toolchain)",
+    "//components/url_formatter($robolectric_toolchain)",
+    "//url:robolectric_jni_onload($robolectric_toolchain)",
+  ]
+}

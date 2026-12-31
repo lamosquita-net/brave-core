@@ -98,14 +98,13 @@ public class BraveStatusBarColorControllerUnitTest {
 
     @Test
     @Config(sdk = Build.VERSION_CODES.S)
-    public void testBackgroundColorForNtp_dynamicColorsUserEnabled_returnsUpstreamDefault() {
+    public void testBackgroundColorForNtp_dynamicColorsUserEnabled_returnsWhite() {
+        // FlyWeb A1: dynamic colors are always off, whatever the preference says.
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(BravePreferenceKeys.BRAVE_ANDROID_DYNAMIC_COLORS_ENABLED, true);
         BraveStatusBarColorController controller =
                 newControllerWithUpstreamNtpBackground(TEST_UPSTREAM_NTP_BACKGROUND_COLOR);
-        assertEquals(
-                TEST_UPSTREAM_NTP_BACKGROUND_COLOR,
-                controller.getBackgroundColorForNtpForTesting());
+        assertEquals(Color.WHITE, controller.getBackgroundColorForNtpForTesting());
     }
 
     @Test

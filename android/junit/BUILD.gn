@@ -3,13 +3,58 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this file,
 # You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import("//brave/build/android/flyweb_quitado.gni")
 import("//build/config/android/config.gni")
+import("//build/config/android/rules.gni")
+import("//chrome/android/chrome_public_apk_tmpl.gni")
 import("//third_party/jni_zero/jni_zero.gni")
 
 testonly = true
 
 if (is_android) {
+  # FlyWeb A1: runs every library below. No other target depends on it, so add
+  # "//brave/android/junit:brave_junit_tests" to root_extra_deps to build it.
+  # Tests of features FlyWeb removed (Leo, wallet, VPN, news, referrer, Origin,
+  # YouTube picture in picture, URL sanitizer) stay on disk but are not listed.
+  robolectric_binary("brave_junit_tests") {
+    android_manifest = "//chrome/android/junit/AndroidManifest.xml"
+    package_name = chrome_public_manifest_package
+    shared_libraries = [ "native:libbrave_junit_tests($robolectric_toolchain)" ]
+    deps = [
+      ":brave_junit_tests_org.chromium.base",
+      ":brave_junit_tests_org.chromium.chrome.browser",
+      ":brave_junit_tests_org.chromium.chrome.browser.app",
+      ":brave_junit_tests_org.chromium.chrome.browser.autofill",
+      ":brave_junit_tests_org.chromium.chrome.browser.compositor",
+      ":brave_junit_tests_org.chromium.chrome.browser.custom_search_engines",
+      ":brave_junit_tests_org.chromium.chrome.browser.fullscreen",
+      ":brave_junit_tests_org.chromium.chrome.browser.homepage",
+      ":brave_junit_tests_org.chromium.chrome.browser.hub",
+      ":brave_junit_tests_org.chromium.chrome.browser.media",
+      ":brave_junit_tests_org.chromium.chrome.browser.messages",
+      ":brave_junit_tests_org.chromium.chrome.browser.native_page",
+      ":brave_junit_tests_org.chromium.chrome.browser.ntp",
+      ":brave_junit_tests_org.chromium.chrome.browser.omnibox",
+      ":brave_junit_tests_org.chromium.chrome.browser.omnibox.geo",
+      ":brave_junit_tests_org.chromium.chrome.browser.preferences.website",
+      ":brave_junit_tests_org.chromium.chrome.browser.quick_search_engines",
+      ":brave_junit_tests_org.chromium.chrome.browser.rate",
+      ":brave_junit_tests_org.chromium.chrome.browser.settings",
+      ":brave_junit_tests_org.chromium.chrome.browser.shields",
+      ":brave_junit_tests_org.chromium.chrome.browser.suggestions",
+      ":brave_junit_tests_org.chromium.chrome.browser.suggestions.mostvisited",
+      ":brave_junit_tests_org.chromium.chrome.browser.suggestions.tile",
+      ":brave_junit_tests_org.chromium.chrome.browser.tab_group_sync",
+      ":brave_junit_tests_org.chromium.chrome.browser.tabbed_mode",
+      ":brave_junit_tests_org.chromium.chrome.browser.tabmodel",
+      ":brave_junit_tests_org.chromium.chrome.browser.tasks",
+      ":brave_junit_tests_org.chromium.chrome.browser.tasks.tab_management",
+      ":brave_junit_tests_org.chromium.chrome.browser.toolbar",
+      ":brave_junit_tests_org.chromium.chrome.browser.ui",
+      ":brave_junit_tests_org.chromium.chrome.browser.ui.bottombar",
+      ":brave_junit_tests_org.chromium.chrome.browser.ui.messages.snackbar",
+    ]
+  }
+
   robolectric_library("brave_junit_tests_org.chromium.base") {
     sources = [
       "src/org/chromium/base/BraveCommandLineInitUtilTest.java",
@@ -91,44 +136,6 @@ if (is_android) {
     ]
   }
 
-  robolectric_library("brave_junit_tests_org.chromium.chrome.browser.vpn") {
-    resources_package = "org.chromium.chrome.browser.vpn"
-    sources = [ "src/org/chromium/chrome/browser/vpn/activities/BraveVpnParentActivityTest.java" ]
-
-    deps = [ "//chrome/android/junit:chrome_junit_tests_helper" ]
-  }
-
-  if (enable_brave_wallet) {
-    robolectric_library(
-        "brave_junit_tests_org.chromium.chrome.browser.crypto_wallet") {
-      sources = [
-      ]
-
-      deps = [
-        "//chrome/android/junit:chrome_junit_tests_helper",
-      ]
-    }
-  }
-
-  robolectric_library(
-      "brave_junit_tests_org.chromium.chrome.browser.referrer") {
-    sources =
-        [ "src/org/chromium/chrome/browser/referrer/BraveReferrerTest.java" ]
-
-    deps = [ "//chrome/android/junit:chrome_junit_tests_helper" ]
-  }
-
-  robolectric_library(
-      "brave_junit_tests_org.chromium.chrome.browser.brave_origin") {
-    sources = [
-    ]
-
-    deps = [
-      "//brave/browser/android/preferences:pref_names_java",
-      "//chrome/android/junit:chrome_junit_tests_helper",
-    ]
-  }
-
   robolectric_library("brave_junit_tests_org.chromium.chrome.browser") {
     sources = [
       "src/org/chromium/chrome/browser/BraveIntentHandlerUnitTest.java",
@@ -182,7 +189,6 @@ if (is_android) {
   robolectric_library("brave_junit_tests_org.chromium.chrome.browser.ntp") {
     resources_package = "org.chromium.chrome.browser.ntp"
     sources = [
-      "src/org/chromium/chrome/browser/ntp/BraveNewTabTakeoverInfobarTest.java",
       "src/org/chromium/chrome/browser/ntp/BraveNtpTopSitesModeUnitTest.java",
       "src/org/chromium/chrome/browser/ntp/BraveRecentTabsCoordinatorTest.java",
     ]
@@ -338,13 +344,9 @@ if (is_android) {
       "src/org/chromium/chrome/browser/shields/BraveUnifiedPanelFaviconPriorityTest.java",
       "src/org/chromium/chrome/browser/shields/BraveUnifiedPanelHandlerLifecycleTest.java",
       "src/org/chromium/chrome/browser/shields/BraveUnifiedPanelHandlerStatTest.java",
-      "src/org/chromium/chrome/browser/shields/UrlSanitizerServiceFactoryUnitTest.java",
     ]
 
-    deps = [
-      "//brave/browser/url_sanitizer/android:java",
-      "//chrome/android/junit:chrome_junit_tests_helper",
-    ]
+    deps = [ "//chrome/android/junit:chrome_junit_tests_helper" ]
   }
 
   robolectric_library("brave_junit_tests_org.chromium.chrome.browser.hub") {
@@ -413,9 +415,7 @@ if (is_android) {
   }
 
   robolectric_library("brave_junit_tests_org.chromium.chrome.browser.media") {
-    sources = [
-      "src/org/chromium/chrome/browser/media/BraveFullscreenVideoPictureInPictureControllerTest.java",
-    ]
+    sources = [ "src/org/chromium/chrome/browser/media/BraveFullscreenVideoPictureInPictureControllerTest.java" ]
 
     deps = [
       "//brave/components/browser_ui/media/android:java",

@@ -72,7 +72,6 @@ import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.multiwindow.MultiWindowModeStateDispatcher;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestUtils;
 import org.chromium.chrome.browser.offlinepages.OfflinePageUtils;
-import org.chromium.chrome.browser.preferences.BravePref;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -323,6 +322,7 @@ public class BraveTabbedAppMenuPropertiesDelegateUnitTest {
                 .writeBoolean(BravePreferenceKeys.BRAVE_TAB_GROUPS_FEATURE_ENABLED, true);
     }
 
+    // FlyWeb A1: wallet, Leo, News and VPN are never in the menu.
     private void assertMenuItemsAreEqual(
             MVCListAdapter.ModelList modelList, Integer... expectedItems) {
         List<Integer> actualItems = new ArrayList<>();
@@ -367,15 +367,11 @@ public class BraveTabbedAppMenuPropertiesDelegateUnitTest {
             // (shouldShowPageInfoItem returns false for NTP pages).
             R.id.downloads_menu_id,
             R.id.all_bookmarks_menu_id,
-            R.id.brave_wallet_id,
-            R.id.brave_leo_id,
             R.id.recent_tabs_menu_id,
             R.id.divider_line_id,
             R.id.preferences_id,
             R.id.divider_line_id,
             R.id.default_browser_promo_menu_id,
-            R.id.brave_news_id,
-            R.id.request_brave_vpn_id,
             R.id.brave_customize_menu_id,
             R.id.exit_id,
         };
@@ -409,15 +405,11 @@ public class BraveTabbedAppMenuPropertiesDelegateUnitTest {
             R.id.open_history_menu_id,
             R.id.downloads_menu_id,
             R.id.all_bookmarks_menu_id,
-            R.id.brave_wallet_id,
-            R.id.brave_leo_id,
             R.id.recent_tabs_menu_id,
             R.id.divider_line_id,
             R.id.preferences_id,
             R.id.divider_line_id,
             R.id.default_browser_promo_menu_id,
-            R.id.brave_news_id,
-            R.id.request_brave_vpn_id,
             R.id.brave_customize_menu_id,
             R.id.exit_id,
         };
@@ -481,8 +473,6 @@ public class BraveTabbedAppMenuPropertiesDelegateUnitTest {
         expectedItems.add(R.id.open_history_menu_id);
         expectedItems.add(R.id.downloads_menu_id);
         expectedItems.add(R.id.all_bookmarks_menu_id);
-        expectedItems.add(R.id.brave_wallet_id);
-        expectedItems.add(R.id.brave_leo_id);
         expectedItems.add(R.id.recent_tabs_menu_id);
         expectedItems.add(R.id.divider_line_id);
         expectedItems.add(R.id.find_in_page_id);
@@ -495,8 +485,6 @@ public class BraveTabbedAppMenuPropertiesDelegateUnitTest {
         expectedItems.add(R.id.preferences_id);
         expectedItems.add(R.id.divider_line_id);
         expectedItems.add(R.id.default_browser_promo_menu_id);
-        expectedItems.add(R.id.brave_news_id);
-        expectedItems.add(R.id.request_brave_vpn_id);
         expectedItems.add(R.id.brave_customize_menu_id);
         expectedItems.add(R.id.exit_id);
 
@@ -552,68 +540,6 @@ public class BraveTabbedAppMenuPropertiesDelegateUnitTest {
                         R.id.offline_page_id,
                         R.id.share_menu_id,
                         R.id.reload_menu_id));
-    }
-
-    @Test
-    @Config(qualifiers = "sw320dp")
-    public void testBravePageMenuItems_FeaturesDisabledByPolicy() {
-        setUpMocksForPageMenu();
-        when(mTab.getUrl()).thenReturn(JUnitTestGURLs.NTP_URL);
-        when(mTab.isNativePage()).thenReturn(true);
-        when(mNativePage.isPdf()).thenReturn(false);
-        when(mTab.getNativePage()).thenReturn(mNativePage);
-        doReturn(false)
-                .when(mTabbedAppMenuPropertiesDelegate)
-                .shouldShowTranslateMenuItem(any(Tab.class));
-
-        // Set features as disabled by policy via UserPrefs
-        // News: BRAVE_NEWS_DISABLED_BY_POLICY = true means disabled
-        when(mPrefService.isManagedPreference(BravePref.BRAVE_NEWS_DISABLED_BY_POLICY))
-                .thenReturn(true);
-        when(mPrefService.getBoolean(BravePref.BRAVE_NEWS_DISABLED_BY_POLICY)).thenReturn(true);
-        // Leo: ENABLED_BY_POLICY = false means disabled (inverted)
-        when(mPrefService.isManagedPreference(BravePref.ENABLED_BY_POLICY)).thenReturn(true);
-        when(mPrefService.getBoolean(BravePref.ENABLED_BY_POLICY)).thenReturn(false);
-        // Rewards: DISABLED_BY_POLICY = true means disabled
-        when(mPrefService.isManagedPreference(BravePref.DISABLED_BY_POLICY)).thenReturn(true);
-        when(mPrefService.getBoolean(BravePref.DISABLED_BY_POLICY)).thenReturn(true);
-        // VPN: MANAGED_BRAVE_VPN_DISABLED = true means disabled
-        when(mPrefService.isManagedPreference(BravePref.MANAGED_BRAVE_VPN_DISABLED))
-                .thenReturn(true);
-        when(mPrefService.getBoolean(BravePref.MANAGED_BRAVE_VPN_DISABLED)).thenReturn(true);
-        // Wallet: BRAVE_WALLET_DISABLED_BY_POLICY = true means disabled
-        when(mPrefService.isManagedPreference(BravePref.BRAVE_WALLET_DISABLED_BY_POLICY))
-                .thenReturn(true);
-        when(mPrefService.getBoolean(BravePref.BRAVE_WALLET_DISABLED_BY_POLICY)).thenReturn(true);
-
-        assertEquals(MenuGroup.PAGE_MENU, mTabbedAppMenuPropertiesDelegate.getMenuGroup());
-        MVCListAdapter.ModelList modelList = mTabbedAppMenuPropertiesDelegate.getMenuItems();
-
-        // Policy-disabled items should NOT be in the menu
-        Integer[] expectedItems = {
-            R.id.new_tab_menu_id,
-            R.id.new_incognito_tab_menu_id,
-            R.id.add_to_group_menu_id,
-            R.id.divider_line_id,
-            R.id.open_history_menu_id,
-            // info_menu_id and page_info_divider_line_id are not shown on NTP
-            // (shouldShowPageInfoItem returns false for NTP pages).
-            R.id.downloads_menu_id,
-            R.id.all_bookmarks_menu_id,
-            // R.id.brave_wallet_id is NOT included - disabled by policy
-            // R.id.brave_leo_id is NOT included - disabled by policy
-            // R.id.brave_rewards_id is NOT included - disabled by policy
-            R.id.recent_tabs_menu_id,
-            R.id.divider_line_id,
-            R.id.preferences_id,
-            R.id.divider_line_id,
-            R.id.default_browser_promo_menu_id,
-            // R.id.brave_news_id is NOT included - disabled by policy
-            // R.id.request_brave_vpn_id is NOT included - disabled by policy
-            R.id.brave_customize_menu_id,
-            R.id.exit_id,
-        };
-        assertMenuItemsAreEqual(modelList, expectedItems);
     }
 
     private void setUpMocksForPageMenu() {
