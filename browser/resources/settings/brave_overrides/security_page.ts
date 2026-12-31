@@ -83,5 +83,16 @@ RegisterPolymerTemplateModifications({
         chromeCertificates.setAttribute('hidden', 'true')
       }
     }
+  },
+  // The security page of the "Bundled Security Settings" flag, off by default.
+  'settings-security-page-v2': (templateContent) => {
+    const link = templateContent.getElementById('advancedProtectionProgramLinkRow')
+    if (!link) {
+      console.error('[Brave Settings Overrides] Could not find advancedProtectionProgramLinkRow id on security page v2.')
+    } else {
+      // It is alone in its section: hide the whole card.
+      const section = link.closest('settings-section') || link
+      section.setAttribute('hidden', 'true')
+    }
   }
 })
