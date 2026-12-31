@@ -446,9 +446,10 @@ flyweb_icons = [
   "product-brave-monochrome.svg",
 ]
 
-if (is_android) {
+if (target_os == "android") {
   # FlyWeb A1: leo c5f9c8f7 (brave-core 1.98.63) no longer ships this icon and
   # nothing uses it. Android only, so the desktop gn output does not change.
+  # Not is_android: official builds also load this file in a host toolchain.
   leo_icons -= [ "social-dribbble.svg" ]
 }
 
