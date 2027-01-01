@@ -10,13 +10,24 @@
 #undef IsDecoderSupportedVideoType
 #undef IsDefaultDecoderSupportedVideoType
 
+#include "build/build_config.h"
+
 namespace media {
 
+#if BUILDFLAG(IS_ANDROID)
+// FlyWeb A1: on. The reason to hide them is the old Intel Macs; Android has
+// required a VP9 decoder since version 10, and sites such as Wikipedia only
+// offer VP9 here.
+BASE_FEATURE(kFlyWebSoftwareVp9Av1,
+             "FlyWebSoftwareVp9Av1",
+             base::FEATURE_ENABLED_BY_DEFAULT);
+#else
 // Off: pages get H.264. --enable-features=FlyWebSoftwareVp9Av1 brings VP9 and
 // AV1 back (software decoding).
 BASE_FEATURE(kFlyWebSoftwareVp9Av1,
              "FlyWebSoftwareVp9Av1",
              base::FEATURE_DISABLED_BY_DEFAULT);
+#endif
 
 namespace {
 bool FlyWebHidesCodec(const VideoType& type) {
